@@ -1,6 +1,6 @@
-// J1b 单测（API 没有单测框架，和 check-schema-drift.ts 一样用 ts-node 跑、node:assert 断言）：
+// J1b 单测（API 没有单测框架，和 check-schema-drift.ts 一样经 tsc 预编译跑、node:assert 断言）：
 // 内核的门面注册表、事务内钩子注册表，以及从插件目录搬进 @family/shared 的两个纯函数。
-// run-api-tests.mjs 全量模式里执行；单独跑：node -r ts-node/register scripts/kernel-units.check.ts
+// run-api-tests.mjs 全量模式里执行；单独跑：node scripts/build-scripts.mjs && node dist-scripts/scripts/kernel-units.check.js
 import assert from 'node:assert/strict';
 import { buildRecipeSnapshot, taskOccursOn, type TaskRecurrenceRule } from '@family/shared';
 import type { EntityManager } from 'typeorm';

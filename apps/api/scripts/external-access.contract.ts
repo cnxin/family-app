@@ -1,10 +1,10 @@
-// M5-E 外部访问单测与控制面契约测试（ts-node + node:assert）：
+// M5-E 外部访问单测与控制面契约测试（tsc 预编译 + node:assert）：
 // 覆盖 Tailscale 双栈入口识别、URL/tailnet/主机名归一化、设备脱敏与告警、OAuth/API 令牌客户端与只读核验探针。
-// 单独运行：node -r ts-node/register scripts/external-access.contract.ts
+// 单独运行：corepack pnpm --filter api test:external-access
 import assert from 'node:assert/strict';
 import { rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   extractTailscaleIngress,
@@ -40,7 +40,7 @@ import {
   tailscaleServerDefaultConfigured,
 } from '../src/external-access/tailscale.config';
 
-const FAKE_TS_MODULE = pathToFileURL(join(__dirname, 'fake-tailscale.mjs')).href;
+const FAKE_TS_MODULE = pathToFileURL(join(basename(dirname(__dirname)) === 'dist-scripts' ? resolve(__dirname, '../../scripts') : __dirname, 'fake-tailscale.mjs')).href;
 const importEsm = new Function('specifier', 'return import(specifier)') as (
   specifier: string,
 ) => Promise<Record<string, unknown>>;

@@ -7,6 +7,7 @@ import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import pg from 'pg';
+import { buildApiScripts } from './build-scripts.mjs';
 
 const { Client } = pg;
 // 起隔离库 + 隔离 API，再跑 apps/web 的 Playwright；额外参数原样交给 Playwright（如文件名过滤）。
@@ -175,7 +176,7 @@ function startApi() {
   apiOutput = '';
   const child = spawn(
     process.execPath,
-    ['-r', 'ts-node/register', 'src/main.ts'],
+    ['dist-scripts/src/main.js'],
     {
       cwd: apiRoot,
       env: testEnvironment,
@@ -251,6 +252,8 @@ for (const [signal, code] of [
 }
 
 try {
+  buildApiScripts();
+  testEnvironment.FAMILY_SCRIPTS_BUILT = '1';
   await admin.connect();
   await admin.query(`CREATE DATABASE "${TEST_DATABASE}"`);
   databaseCreated = true;
@@ -258,7 +261,7 @@ try {
 
   await runProcess(
     process.execPath,
-    ['-r', 'ts-node/register', 'src/seed.ts'],
+    ['dist-scripts/src/seed.js'],
     apiRoot,
   );
   api = startApi();

@@ -7,6 +7,7 @@ import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildApiScripts } from './build-scripts.mjs';
 import { startFakeTailscale } from './fake-tailscale.mjs';
 
 async function resolvePort(envValue) {
@@ -126,7 +127,7 @@ async function waitForApi(processHandle) {
       try {
         const response = await fetch(`${API_URL}/health/ready`);
         if (response.ok) {
-          // 启动耗时进日志：ts-node 随代码变多会变慢，超时前能先看出趋势
+          // 启动耗时进日志：超时前能先看出趋势
           console.log(`  ✓ API 就绪用时 ${Date.now() - startedAt}ms`);
           return;
         }
@@ -278,6 +279,8 @@ if (cliOptions.list) {
   console.log(BUSINESS_SCRIPTS.join('\n'));
   process.exit(0);
 }
+buildApiScripts();
+testEnvironment.FAMILY_SCRIPTS_BUILT = '1';
 // pg 延迟加载，让 --list / 参数错误在没有 node_modules 时也能工作
 const { Client } = (await import('pg')).default;
 const selectedScripts = cliOptions.only
@@ -292,7 +295,7 @@ const nativeSecondPass = (fullRun || cliOptions.agentRuntime === 'both') && AGEN
 function startApi() {
   activeApiOutput = '';
   writeFileSync(API_LOG_FILE, '');
-  const child = spawn(process.execPath, ['-r', 'ts-node/register', 'src/main.ts'], {
+  const child = spawn(process.execPath, ['dist-scripts/src/main.js'], {
     env: testEnvironment,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -484,32 +487,22 @@ try {
   if (fullRun) {
     await runScript('scripts/hermes-config-contract.mjs');
     await runProcess(process.execPath, [
-      '-r',
-      'ts-node/register',
-      'scripts/agent-runtime.contract.ts',
+      'dist-scripts/scripts/agent-runtime.contract.js',
     ]);
   }
   await admin.connect();
   if (fullRun) {
     await runProcess(process.execPath, [
-      '-r',
-      'ts-node/register',
-      'scripts/media-connectors.contract.ts',
+      'dist-scripts/scripts/media-connectors.contract.js',
     ]);
     await runProcess(process.execPath, [
-      '-r',
-      'ts-node/register',
-      'scripts/moviepilot-reconciliation.contract.ts',
+      'dist-scripts/scripts/moviepilot-reconciliation.contract.js',
     ]);
     await runProcess(process.execPath, [
-      '-r',
-      'ts-node/register',
-      'scripts/media-metadata.contract.ts',
+      'dist-scripts/scripts/media-metadata.contract.js',
     ]);
     await runProcess(process.execPath, [
-      '-r',
-      'ts-node/register',
-      'scripts/external-access.contract.ts',
+      'dist-scripts/scripts/external-access.contract.js',
     ]);
   }
   await admin.query(`CREATE DATABASE "${TEST_DATABASE}"`);
@@ -530,13 +523,11 @@ try {
     console.log('  ✓ 全新数据库初始化演练完成，已重建业务测试库');
 
     await runProcess(process.execPath, [
-      '-r',
-      'ts-node/register',
-      'scripts/prepare-legacy-pin-migration.ts',
+      'dist-scripts/scripts/prepare-legacy-pin-migration.js',
     ]);
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'src/seed.ts']);
+    await runProcess(process.execPath, ['dist-scripts/src/seed.js']);
     await runScript('scripts/verify-legacy-pin-migration.mjs');
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'src/seed.ts']);
+    await runProcess(process.execPath, ['dist-scripts/src/seed.js']);
     // 迁移演练一律在有数据的库上跑（教训 29）：先经 API 灌夹具，再停 API 做 up → down → up。
     api = startApi();
     await waitForApi(api);
@@ -545,38 +536,34 @@ try {
     await runScript('scripts/agent-proposal-groups.mjs', '--migration');
     await runScript('scripts/agent-routines.mjs', '--migration');
     await runScript('scripts/agent-profiles.mjs', '--migration');
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'scripts/check-module-migration.ts']);
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'scripts/check-upgrade-migration.ts']);
+    await runProcess(process.execPath, ['dist-scripts/scripts/check-module-migration.js']);
+    await runProcess(process.execPath, ['dist-scripts/scripts/check-upgrade-migration.js']);
     await runProcess(process.execPath, [
-      '-r',
-      'ts-node/register',
-      'scripts/check-schema-drift.ts',
+      'dist-scripts/scripts/check-schema-drift.js',
     ]);
     await runScript('scripts/usage-report-native.integration.mjs');
     // J1b：内核注册表与共享纯函数的单测
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'scripts/kernel-units.check.ts']);
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'scripts/finance-recurring.check.ts']);
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'scripts/finance-import.check.ts']);
+    await runProcess(process.execPath, ['dist-scripts/scripts/kernel-units.check.js']);
+    await runProcess(process.execPath, ['dist-scripts/scripts/finance-recurring.check.js']);
+    await runProcess(process.execPath, ['dist-scripts/scripts/finance-import.check.js']);
     // J4 第四批 K2：截图记账的纯函数（付款方式 → 账户、回复解析、日期归一、文件头）
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'scripts/finance-screenshot.check.ts']);
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'scripts/multipart.check.ts']);
+    await runProcess(process.execPath, ['dist-scripts/scripts/finance-screenshot.check.js']);
+    await runProcess(process.execPath, ['dist-scripts/scripts/multipart.check.js']);
     // J4.0：packages/agent-core 的单测（录制回放，不打真模型）
     await runProcess(process.execPath, [
-      '-r',
-      'ts-node/register',
-      '../../packages/agent-core/tests/agent-core.check.ts',
+      'dist-scripts/agent-core/tests/agent-core.check.js',
     ]);
     // J4.1：小管家工具注册表（MCP tools/list 快照、schema、工具集合 == manifest、别名）
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'scripts/agent-tools.check.ts']);
+    await runProcess(process.execPath, ['dist-scripts/scripts/agent-tools.check.js']);
     // packages/shared 的单测（node:test，测 dist）：家庭日期、设备一句状态（第四批收尾从 web 挪来）
     const sharedTests = join(dirname(fileURLToPath(import.meta.url)), '../../../packages/shared/tests');
     const sharedFiles = readdirSync(sharedTests).filter((name) => name.endsWith('.test.mjs')).map((name) => join(sharedTests, name));
     await runProcess(process.execPath, ['--test', ...sharedFiles]);
     // J4.3：发给云端模型前的脱敏
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'scripts/agent-redact.check.ts']);
+    await runProcess(process.execPath, ['dist-scripts/scripts/agent-redact.check.js']);
   } else {
     // --only：跳过契约、初始化演练与旧 PIN 迁移，只灌种子后直接跑选中的业务脚本
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'src/seed.ts']);
+    await runProcess(process.execPath, ['dist-scripts/src/seed.js']);
     console.log(`  ✓ --only 模式，只运行：${selectedScripts.join(', ')}`);
   }
 
@@ -664,7 +651,7 @@ try {
     await admin.query('SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1', [TEST_DATABASE]);
     await admin.query(`DROP DATABASE "${TEST_DATABASE}"`);
     await admin.query(`CREATE DATABASE "${TEST_DATABASE}"`);
-    await runProcess(process.execPath, ['-r', 'ts-node/register', 'src/seed.ts']);
+    await runProcess(process.execPath, ['dist-scripts/src/seed.js']);
     testEnvironment.AGENT_TEST_RUNTIME = 'native';
     timingLabel = '（native）';
     console.log(`\n第二遍：${AGENT_SCRIPTS.join('、')} 在 native 运行时下（干净的库）`);

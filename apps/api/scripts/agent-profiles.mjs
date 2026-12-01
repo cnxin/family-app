@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import pg from 'pg';
+import { ensureApiScriptsBuilt } from './build-scripts.mjs';
 
+ensureApiScriptsBuilt();
 const require = createRequire(import.meta.url);
-require('ts-node/register');
-const AppDataSource = require('../src/database/data-source.ts').default;
+const AppDataSource = require('../dist-scripts/src/database/data-source.js').default;
 const {
   decryptAgentContent,
   encryptAgentContent,
-} = require('../src/agent/agent.crypto.ts');
+} = require('../dist-scripts/src/agent/agent.crypto.js');
 
 const { Client } = pg;
 const BASE = process.env.API_URL || 'http://127.0.0.1:3100';

@@ -1,6 +1,6 @@
-// K2 截图记账的纯函数单测（和 finance-import.check.ts 同一写法：ts-node 跑、node:assert 断言）：
+// K2 截图记账的纯函数单测（和 finance-import.check.ts 同一写法：tsc 预编译跑、node:assert 断言）：
 // 付款方式 → 账户的猜测规则表、模型回复的解析、交易时间 → 记账日期、按文件头认图片。
-// run-api-tests.mjs 全量模式里执行；单独跑：node -r ts-node/register scripts/finance-screenshot.check.ts
+// run-api-tests.mjs 全量模式里执行；单独跑：node scripts/build-scripts.mjs && node dist-scripts/scripts/finance-screenshot.check.js
 import assert from 'node:assert/strict';
 import {
   guessAccount,
