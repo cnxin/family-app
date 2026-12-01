@@ -18,8 +18,8 @@ import {
   Visit,
 } from '../entities';
 import { PluginFacadeRegistry } from '../system/plugin-facades.registry';
+import type { CreateCalendarEventBody, UpdateCalendarEventBody } from '@family/contracts';
 import { addDays, householdToday, parseDateOnly, startOfHouseholdDay } from '@family/shared';
-import { CreateCalendarEventDto, UpdateCalendarEventDto } from './calendar.dto';
 
 interface NormalizedCalendarEventInput {
   date: string;
@@ -42,7 +42,7 @@ const MEAL_ORDER: Record<MealType, number> = {
 };
 
 function normalizeEventInput(
-  input: CreateCalendarEventDto | UpdateCalendarEventDto,
+  input: CreateCalendarEventBody | UpdateCalendarEventBody,
   current?: CalendarEvent,
 ): NormalizedCalendarEventInput {
   const date = input.date ?? current?.date;
@@ -364,7 +364,7 @@ export class CalendarService {
     });
   }
 
-  create(dto: CreateCalendarEventDto, user: JwtUser) {
+  create(dto: CreateCalendarEventBody, user: JwtUser) {
     return this.events.save(
       this.events.create({
         ...normalizeEventInput(dto),
@@ -374,7 +374,7 @@ export class CalendarService {
     );
   }
 
-  async update(id: string, dto: UpdateCalendarEventDto, user: JwtUser) {
+  async update(id: string, dto: UpdateCalendarEventBody, user: JwtUser) {
     const event = await this.findOwnedEvent(id, user);
     if (!Object.keys(dto).length) {
       throw new BadRequestException('至少需要修改一个字段');

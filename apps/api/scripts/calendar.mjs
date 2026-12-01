@@ -38,17 +38,55 @@ const dadToken = await login('爸爸');
 const createdIds = [];
 
 try {
-  const invalidDate = await request(
-    '/calendar?start=2199-12-29&end=2199-12-28',
-    momToken,
-  );
-  const oversizedRange = await request(
-    '/calendar?start=2199-01-01&end=2200-12-31',
-    momToken,
+  const [
+    invalidDate,
+    oversizedRange,
+    nonExistentCalendarDate,
+    endsWithoutStarts,
+    blankTitleEvent,
+    overlongTitleEvent,
+    overlongNoteEvent,
+    badIdPatch,
+    badIdDelete,
+  ] = await Promise.all([
+    request('/calendar?start=2199-12-29&end=2199-12-28', momToken),
+    request('/calendar?start=2199-01-01&end=2200-12-31', momToken),
+    request('/calendar?start=2026-02-29&end=2026-03-01', momToken),
+    request('/calendar-events', momToken, 'POST', {
+      date: TEST_DATE,
+      title: '缺少开始时间',
+      endsAt: `${TEST_DATE}T12:00:00.000Z`,
+    }),
+    request('/calendar-events', momToken, 'POST', {
+      date: TEST_DATE,
+      title: '   ',
+    }),
+    request('/calendar-events', momToken, 'POST', {
+      date: TEST_DATE,
+      title: '超'.repeat(121),
+    }),
+    request('/calendar-events', momToken, 'POST', {
+      date: TEST_DATE,
+      title: '超长备注事件',
+      note: '备'.repeat(1001),
+    }),
+    request('/calendar-events/not-a-uuid', momToken, 'PATCH', { title: '非法ID' }),
+    request('/calendar-events/not-a-uuid', momToken, 'DELETE'),
+  ]);
+  assert(
+    invalidDate.status === 400 &&
+      oversizedRange.status === 400 &&
+      nonExistentCalendarDate.status === 400,
+    '统一日历拒绝倒置日期、不存在的日历日和过大的查询范围',
   );
   assert(
-    invalidDate.status === 400 && oversizedRange.status === 400,
-    '统一日历拒绝倒置日期和过大的查询范围',
+    endsWithoutStarts.status === 400 &&
+      blankTitleEvent.status === 400 &&
+      overlongTitleEvent.status === 400 &&
+      overlongNoteEvent.status === 400 &&
+      badIdPatch.status === 400 &&
+      badIdDelete.status === 400,
+    '家庭事件创建与路径参数校验拦截缺开始时间、空白/超长标题备注及非 UUID 路径参数',
   );
 
   const invalidTime = await request('/calendar-events', momToken, 'POST', {
@@ -131,6 +169,9 @@ try {
     ),
     '停用维护计划后会立即退出统一日历',
   );
+
+  const emptyPatch = await request(`/calendar-events/${momEventId}`, momToken, 'PATCH', {});
+  assert(emptyPatch.status === 400, '修改家庭事件拒绝空载荷');
 
   const adminUpdate = await request(
     `/calendar-events/${momEventId}`,
