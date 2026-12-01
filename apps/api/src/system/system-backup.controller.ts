@@ -1,6 +1,13 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Controller, Get, Patch, Post, Put } from '@nestjs/common';
+import {
+  queueBackupRunBody,
+  updateBackupPolicyBody,
+  uuid,
+  type QueueBackupRunBody,
+  type UpdateBackupPolicyBody,
+} from '@family/contracts';
 import { CurrentUser, JwtUser } from '../auth/jwt.guard';
-import { UpdateBackupPolicyDto, QueueBackupRunDto } from './system.dto';
+import { ZodBody, ZodParam } from '../common/zod';
 import { SystemBackupService } from './system-backup.service';
 
 @Controller('system/backups')
@@ -14,20 +21,23 @@ export class SystemBackupController {
 
   @Put('policy')
   updatePolicy(
-    @Body() dto: UpdateBackupPolicyDto,
+    @ZodBody(updateBackupPolicyBody) dto: UpdateBackupPolicyBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.updatePolicy(dto, user);
   }
 
   @Post('runs')
-  queueBackup(@Body() dto: QueueBackupRunDto, @CurrentUser() user: JwtUser) {
+  queueBackup(
+    @ZodBody(queueBackupRunBody) dto: QueueBackupRunBody,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.queueBackup(dto, user);
   }
 
   @Post('capacity-checks')
   queueCapacityCheck(
-    @Body() dto: QueueBackupRunDto,
+    @ZodBody(queueBackupRunBody) dto: QueueBackupRunBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.queueCapacityCheck(dto, user);
@@ -35,15 +45,18 @@ export class SystemBackupController {
 
   @Post('runs/:id/restore-drills')
   queueRestoreDrill(
-    @Param('id') id: string,
-    @Body() dto: QueueBackupRunDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(queueBackupRunBody) dto: QueueBackupRunBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.queueRestoreDrill(id, dto, user);
   }
 
   @Patch('runs/:id/cancel')
-  cancelRun(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  cancelRun(
+    @ZodParam('id', uuid) id: string,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.cancelRun(id, user);
   }
 }

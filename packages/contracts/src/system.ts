@@ -126,25 +126,43 @@ export const healthSchema = z.object({ status: z.literal('ok') });
 
 // ---- 请求 -------------------------------------------------------------------
 
-export const updateBackupPolicyBody = z.object({
-  scheduleEnabled: z.boolean(),
-  frequency: backupScheduleFrequency,
-  weeklyDay: z.number().int().min(0).max(6).nullish(),
-  scheduledHour: z.number().int().min(0).max(23),
-  scheduledMinute: z.number().int().min(0).max(59),
-  retentionDays: z.number().int().min(1).max(3650),
-  retentionCount: z.number().int().min(1).max(365),
-  capacityWarningPercent: z.number().int().min(1).max(98),
-  capacityCriticalPercent: z.number().int().min(2).max(99),
-  restoreDrillEnabled: z.boolean(),
-  restoreDrillDay: z.number().int().min(1).max(28),
-  restoreDrillHour: z.number().int().min(0).max(23),
-});
+export const updateBackupPolicyBody = z
+  .object({
+    scheduleEnabled: z.boolean(),
+    frequency: backupScheduleFrequency,
+    weeklyDay: z.number().int().min(0).max(6).nullish(),
+    scheduledHour: z.number().int().min(0).max(23),
+    scheduledMinute: z.number().int().min(0).max(59),
+    retentionDays: z.number().int().min(1).max(3650),
+    retentionCount: z.number().int().min(1).max(365),
+    capacityWarningPercent: z.number().int().min(1).max(98),
+    capacityCriticalPercent: z.number().int().min(2).max(99),
+    restoreDrillEnabled: z.boolean(),
+    restoreDrillDay: z.number().int().min(1).max(28),
+    restoreDrillHour: z.number().int().min(0).max(23),
+  })
+  .superRefine((value, ctx) => {
+    if (value.frequency === 'weekly' && value.weeklyDay == null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['weeklyDay'],
+        message: '每周备份需要选择星期',
+      });
+    }
+    if (value.capacityWarningPercent >= value.capacityCriticalPercent) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['capacityWarningPercent'],
+        message: '容量警告阈值必须低于严重阈值',
+      });
+    }
+  });
 export type UpdateBackupPolicyBody = z.infer<typeof updateBackupPolicyBody>;
 
 export const queueBackupRunBody = z.object({
   idempotencyKey: z.string().regex(/^[A-Za-z0-9_.:-]{8,180}$/),
 });
+export type QueueBackupRunBody = z.infer<typeof queueBackupRunBody>;
 
 // ---- 端点 -------------------------------------------------------------------
 
