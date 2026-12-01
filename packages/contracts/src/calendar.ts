@@ -107,22 +107,69 @@ export const calendarEventSchema = z
   });
 export type CalendarEvent = z.infer<typeof calendarEventSchema>;
 
-export const calendarRangeQuery = z.object({
-  start: dateOnly,
-  end: dateOnly,
-});
+export const calendarRangeQuery = z
+  .object({
+    start: dateOnly,
+    end: dateOnly,
+  })
+  .superRefine((value, ctx) => {
+    const startMs = Date.parse(`${value.start}T00:00:00Z`);
+    const endMs = Date.parse(`${value.end}T00:00:00Z`);
+    if (startMs > endMs) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['start'],
+        message: '开始日期不能晚于结束日期',
+      });
+    } else if ((endMs - startMs) / 86_400_000 > 370) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['end'],
+        message: '单次最多查询 371 天',
+      });
+    }
+  });
 export type CalendarRangeQuery = z.infer<typeof calendarRangeQuery>;
 
-export const createCalendarEventBody = z.object({
+const eventTitle = z
+  .string()
+  .max(120)
+  .refine((value) => value.trim().length > 0, '日期和事件名称不能为空');
+
+const calendarEventFields = z.object({
   date: dateOnly,
   startsAt: isoDateOrDateTime.nullish(),
   endsAt: isoDateOrDateTime.nullish(),
-  title: z.string().max(120),
+  title: eventTitle,
   note: z.string().max(1000).nullish(),
 });
+
+export const createCalendarEventBody = calendarEventFields.superRefine(
+  (value, ctx) => {
+    if (value.endsAt && !value.startsAt) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['endsAt'],
+        message: '设置结束时间前需要先设置开始时间',
+      });
+    } else if (
+      value.startsAt &&
+      value.endsAt &&
+      new Date(value.endsAt).getTime() <= new Date(value.startsAt).getTime()
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['endsAt'],
+        message: '结束时间必须晚于开始时间',
+      });
+    }
+  },
+);
 export type CreateCalendarEventBody = z.infer<typeof createCalendarEventBody>;
 
-export const updateCalendarEventBody = createCalendarEventBody.partial();
+export const updateCalendarEventBody = calendarEventFields
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, '至少需要修改一个字段');
 export type UpdateCalendarEventBody = z.infer<typeof updateCalendarEventBody>;
 
 export const calendar = {
