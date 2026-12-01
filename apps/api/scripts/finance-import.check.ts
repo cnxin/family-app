@@ -1,8 +1,8 @@
-// K1 账单导入解析器的单测（与 kernel-units.check.ts 一样用 ts-node 跑、node:assert 断言，不碰数据库）。
-// run-api-tests.mjs 全量模式里执行；单独跑：node -r ts-node/register scripts/finance-import.check.ts
+// K1 账单导入解析器的单测（与 kernel-units.check.ts 一样经 tsc 预编译跑、node:assert 断言，不碰数据库）。
+// run-api-tests.mjs 全量模式里执行；单独跑：node scripts/build-scripts.mjs && node dist-scripts/scripts/finance-import.check.js
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { decodeText, decodeUnknown, parseCsv } from '../src/finance/import/csv';
 import { IMPORT_MAX_ROWS, STATEMENT_FORMATS } from '../src/finance/import/import-formats';
 import {
@@ -18,7 +18,8 @@ import {
 } from '../src/finance/import/import-parser';
 import { normalizeMerchant, suggestCategory } from '../src/finance/import/merchant-rules';
 
-const FIXTURES = join(__dirname, '../test/fixtures/finance');
+const API_ROOT = basename(dirname(__dirname)) === 'dist-scripts' ? resolve(__dirname, '../..') : resolve(__dirname, '..');
+const FIXTURES = join(API_ROOT, 'test/fixtures/finance');
 const fixture = (name: string) => readFileSync(join(FIXTURES, name));
 const count = <T>(rows: readonly T[], test: (row: T) => boolean) => rows.filter(test).length;
 

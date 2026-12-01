@@ -1,6 +1,6 @@
 // J4.3 单测（kernel-units.check.ts 写法）：发给云端模型前的脱敏 redactForModel。
 // 每类各 3 条正例、3 条反例；金额、日期、地址、位置名不动。run-api-tests.mjs 全量模式里执行；
-// 单独跑：node -r ts-node/register scripts/agent-redact.check.ts
+// 单独跑：node scripts/build-scripts.mjs && node dist-scripts/scripts/agent-redact.check.js
 import assert from 'node:assert/strict';
 import { redactForModel, redactionNames, type RedactionContext } from '../src/agent/redact';
 

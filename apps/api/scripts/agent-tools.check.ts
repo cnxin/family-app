@@ -1,12 +1,12 @@
-// J4.1 单测（和 kernel-units.check.ts 同一写法：ts-node 跑、node:assert 断言）：小管家工具注册表与 MCP 暴露。
+// J4.1 单测（和 kernel-units.check.ts 同一写法：tsc 预编译跑、node:assert 断言）：小管家工具注册表与 MCP 暴露。
 // - MCP tools/list 的前 30 个与 J4.1 之前逐字节一致（agent-mcp-tools.snapshot.json 是改造前 main 016dacf 的输出），
 //   第四批新增的 5 个读工具追加在末尾（agent-mcp-tools.added.snapshot.json）；
 // - 每个注册表工具的 zod → JSON Schema 与 MCP 暴露的一致；工具集合 == manifest 推导；30 个现名（含字面量类型）不变；
 // - 旧名别名能解析；propose_plan 的步骤联合由 manifest 推导；提案工具只把 proposalId 交给模型。
-// run-api-tests.mjs 全量模式里执行；单独跑：node -r ts-node/register scripts/agent-tools.check.ts
+// run-api-tests.mjs 全量模式里执行；单独跑：node scripts/build-scripts.mjs && node dist-scripts/scripts/agent-tools.check.js
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ToolRegistry, providerQuirks, toJsonSchema, type ModelEvent } from '@family/agent-core';
@@ -126,8 +126,9 @@ void (async () => {
   console.log('MCP 暴露');
   const raw = await listToolsRaw(registry);
   await check('tools/list：前 30 个与 J4.1 之前的快照逐字节一致（含顺序），第四批的 5 个追加在末尾', () => {
-    const snapshot = readFileSync(join(__dirname, 'agent-mcp-tools.snapshot.json'), 'utf8');
-    const added = readFileSync(join(__dirname, 'agent-mcp-tools.added.snapshot.json'), 'utf8').trim();
+    const scriptsDir = basename(dirname(__dirname)) === 'dist-scripts' ? resolve(__dirname, '../../scripts') : __dirname;
+    const snapshot = readFileSync(join(scriptsDir, 'agent-mcp-tools.snapshot.json'), 'utf8');
+    const added = readFileSync(join(scriptsDir, 'agent-mcp-tools.added.snapshot.json'), 'utf8').trim();
     const tail = snapshot.slice(snapshot.lastIndexOf(']},"jsonrpc"'));
     const head = snapshot.slice(0, snapshot.length - tail.length);
     assert.ok(raw.startsWith(`${head},`), '前 30 个工具与快照逐字节一致');

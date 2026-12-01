@@ -1,9 +1,9 @@
-// J4.0 单测（和 apps/api/scripts/kernel-units.check.ts 同一写法：ts-node 跑、node:assert 断言）。
+// J4.0 单测（和 apps/api/scripts/kernel-units.check.ts 同一写法：tsc 预编译跑、node:assert 断言）。
 // 全部走录制回放，不打真模型。run-api-tests.mjs 全量模式里执行；单独跑（在 apps/api 下）：
-//   node -r ts-node/register ../../packages/agent-core/tests/agent-core.check.ts
+//   node scripts/build-scripts.mjs && node dist-scripts/agent-core/tests/agent-core.check.js
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import {
   MODEL_LIST_LIMIT,
@@ -147,8 +147,12 @@ const doneText = (events: AgentEvent[]) => { const end = last(events); return en
 const ofType = <T extends AgentEvent['type']>(events: AgentEvent[], type: T) =>
   events.filter((event): event is Extract<AgentEvent, { type: T }> => event.type === type);
 
+const AGENT_CORE_ROOT = existsSync(join(__dirname, 'recordings'))
+  ? resolve(__dirname, '..')
+  : resolve(__dirname, '../../../../../packages/agent-core');
+
 function loadRecording(name: string): Recording {
-  return JSON.parse(readFileSync(join(__dirname, 'recordings', name), 'utf8')) as Recording;
+  return JSON.parse(readFileSync(join(AGENT_CORE_ROOT, 'tests', 'recordings', name), 'utf8')) as Recording;
 }
 
 /** 一段 SSE（generic 格式）：内容片、工具调用片、结束片。 */
@@ -609,7 +613,7 @@ void (async () => {
 
   console.log('包的边界');
   await check('src 只 import zod 与包内相对路径（无 Nest / HTTP 框架 / 数据库 / node: 内置模块）', () => {
-    const dir = join(__dirname, '..', 'src');
+    const dir = join(AGENT_CORE_ROOT, 'src');
     for (const file of readdirSync(dir)) {
       const source = readFileSync(join(dir, file), 'utf8');
       for (const [, spec] of source.matchAll(/(?:\bfrom\s+|\bimport\(\s*|\brequire\(\s*)'([^']+)'/g)) {

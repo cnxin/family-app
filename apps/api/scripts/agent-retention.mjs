@@ -1,15 +1,16 @@
 import { createCipheriv, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import pg from 'pg';
+import { ensureApiScriptsBuilt } from './build-scripts.mjs';
 
+ensureApiScriptsBuilt();
 const require = createRequire(import.meta.url);
-require('ts-node/register');
 const {
   decryptAgentContent,
   decryptAgentMemoryContent,
   encryptAgentMemoryContent,
-} = require('../src/agent/agent.crypto.ts');
-const { agentDataKey } = require('../src/common/config.ts');
+} = require('../dist-scripts/src/agent/agent.crypto.js');
+const { agentDataKey } = require('../dist-scripts/src/common/config.js');
 
 const { Client } = pg;
 const BASE = process.env.API_URL || 'http://127.0.0.1:3100';

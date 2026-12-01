@@ -24,6 +24,6 @@
     "seed": "corepack pnpm --filter api seed",
     "test:api": "corepack pnpm --filter api test:api",
     "test:web": "corepack pnpm --filter api test:web",
-    "typecheck": "node scripts/build-packages.mjs --check && corepack pnpm --filter api exec tsc --noEmit && corepack pnpm --filter web typecheck"
+    "typecheck": "node scripts/build-packages.mjs --check && node apps/api/scripts/build-scripts.mjs --check && corepack pnpm --filter api exec tsc --noEmit && corepack pnpm --filter web typecheck"
   }
 }

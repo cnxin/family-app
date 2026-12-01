@@ -1,10 +1,10 @@
-// C2 单测（同 finance-import.check.ts：ts-node + node:assert，不碰数据库）：multer 错误按 code 映射成 400 / 413、
+// C2 单测（同 finance-import.check.ts：tsc 预编译 + node:assert，不碰数据库）：multer 错误按 code 映射成 400 / 413、
 // 拦截点 limits 带字段名防护且一个不漏、Nest 实际加载的那份 multer ≥ 2.4.0，且和 api 直接依赖是同一份（Nest 12 起精确依赖 2.5.0，不再需要 override）。
-// run-api-tests.mjs 全量模式里执行；单独跑（apps/api 下）：node -r ts-node/register scripts/multipart.check.ts
+// run-api-tests.mjs 全量模式里执行；单独跑（apps/api 下）：node scripts/build-scripts.mjs && node dist-scripts/scripts/multipart.check.js
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import multer, { MulterError } from 'multer';
 import { multerErrorToHttp, multipartLimits } from '../src/common/multipart';
@@ -56,7 +56,8 @@ check('Nest 那份 multer 构造时校验 limits（2.4.0 行为），六处的�
   assert.throws(() => nestMulter({ limits: { fileSize: 1.5 } }), /non-negative integer/);
 });
 check('src 里每个 multer 拦截点都用 multipartLimits 包了 limits', () => {
-  const src = join(__dirname, '../src');
+  const apiRoot = basename(dirname(__dirname)) === 'dist-scripts' ? resolve(__dirname, '../..') : resolve(__dirname, '..');
+  const src = join(apiRoot, 'src');
   const offenders: string[] = [];
   for (const entry of readdirSync(src, { recursive: true, encoding: 'utf8' })) {
     if (!entry.endsWith('.ts') || entry.endsWith(join('common', 'multipart.ts'))) continue;

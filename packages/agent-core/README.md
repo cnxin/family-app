@@ -24,7 +24,7 @@
 `tests/agent-core.check.ts`（录制回放，不打真模型），在 `run-api-tests.mjs` 全量模式里跑；单独跑：
 
 ```bash
-cd apps/api && node -r ts-node/register ../../packages/agent-core/tests/agent-core.check.ts
+cd apps/api && node scripts/build-scripts.mjs && node dist-scripts/agent-core/tests/agent-core.check.js
 ```
 
 `tests/recordings/` 下的 DeepSeek、通义千问两条录制目前是按公开文档手写的模拟（`"source": "simulated"`），拿到测试 key 后用 `RecordingProvider` 真录替换。

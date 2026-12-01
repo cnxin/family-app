@@ -1,0 +1,16 @@
+{
+  "extends": "../../packages/agent-core/tsconfig.json",
+  "compilerOptions": {
+    "declaration": false,
+    "types": ["node"],
+    "typeRoots": ["./node_modules/@types"],
+    "rootDir": "../../packages/agent-core",
+    "outDir": "./dist-scripts/agent-core",
+    "incremental": true,
+    "tsBuildInfoFile": "./dist-scripts/agent-core/tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "../../packages/agent-core/src",
+    "../../packages/agent-core/tests/*.ts"
+  ]
+}

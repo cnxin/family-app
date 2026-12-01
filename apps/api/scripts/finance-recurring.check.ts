@@ -1,5 +1,5 @@
-// K3 周期账单日期推算的单测（与 kernel-units.check.ts 一样用 ts-node 跑、node:assert 断言）。
-// run-api-tests.mjs 全量模式里执行；单独跑：node -r ts-node/register scripts/finance-recurring.check.ts
+// K3 周期账单日期推算的单测（与 kernel-units.check.ts 一样经 tsc 预编译跑、node:assert 断言）。
+// run-api-tests.mjs 全量模式里执行；单独跑：node scripts/build-scripts.mjs && node dist-scripts/scripts/finance-recurring.check.js
 import assert from 'node:assert/strict';
 import {
   firstOccurrenceOnOrAfter,

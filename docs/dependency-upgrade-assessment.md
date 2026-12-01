@@ -169,7 +169,7 @@ Nest 11 / 12 其他破坏性变更对照：
 1. ~~现在就做 **5a（TS 6）**：半天，纯配置。~~ 2026-11-11 已做。
 2. ~~接着做 **3（Nest 12）**：代码 1 行 + 类型若干，重点是黑盒和 13 个 `@Res` 端点。~~ 2026-11-12 已做。
 3. ~~然后 **4（TypeORM 1.1）**：代码 2 处 + `NamingStrategyV03` + `invalidWhereValuesBehavior: 'ignore'`，四项迁移验收；之后单独一笔改回 `throw`。~~ 2026-11-12 已做（没用 `NamingStrategyV03`），where 空值行为也已独立一笔恢复默认的 `throw` 并通过全量黑盒。
-4. **5b 不做**，等 TS 7.1 + typescript-eslint 支持；ts-node 替换（方案 ③）可以在任何时候单独做。
+4. **5b（TypeScript 7）暂缓**，等 TS 7.1 + typescript-eslint 支持；**ts-node 运行时依赖替换（方案 ③）已于 2026-12-01 完成**（新增 `apps/api/tsconfig.scripts.json`、`apps/api/tsconfig.agent-core-test.json` 与 `apps/api/scripts/build-scripts.mjs` 预编译至 `dist-scripts/`，`run-api-tests.mjs`、`run-web-tests.mjs`、4 个加载 API 模块的 `.mjs` 脚本及 `package.json` 的 `seed` / `migration:*` / `test:*` 均改为直接 `node` / `typeorm` 运行并移除 `ts-node` 开发依赖）。
 
 每步一个分支、一次合并、一次演示栈升级，改动清单在动手前再按当天的 npm 版本核一遍。
 
