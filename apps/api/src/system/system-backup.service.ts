@@ -6,10 +6,10 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
+import type { QueueBackupRunBody, UpdateBackupPolicyBody } from '@family/contracts';
 import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
 import { BackupPolicy, BackupRun, BackupRunKind } from '../entities';
-import { UpdateBackupPolicyDto, QueueBackupRunDto } from './system.dto';
 import {
   assertBackupAdmin,
   runLabel,
@@ -54,7 +54,7 @@ export class SystemBackupService {
     };
   }
 
-  async updatePolicy(dto: UpdateBackupPolicyDto, user: JwtUser) {
+  async updatePolicy(dto: UpdateBackupPolicyBody, user: JwtUser) {
     assertBackupAdmin(user);
     if (dto.frequency === 'weekly' && dto.weeklyDay == null) {
       throw new BadRequestException('每周备份需要选择星期');
@@ -101,17 +101,17 @@ export class SystemBackupService {
     return presentPolicy(policy);
   }
 
-  queueBackup(dto: QueueBackupRunDto, user: JwtUser) {
+  queueBackup(dto: QueueBackupRunBody, user: JwtUser) {
     return this.queueManualRun('backup', dto.idempotencyKey, null, user);
   }
 
-  queueCapacityCheck(dto: QueueBackupRunDto, user: JwtUser) {
+  queueCapacityCheck(dto: QueueBackupRunBody, user: JwtUser) {
     return this.queueManualRun('capacity_check', dto.idempotencyKey, null, user);
   }
 
   async queueRestoreDrill(
     sourceId: string,
-    dto: QueueBackupRunDto,
+    dto: QueueBackupRunBody,
     user: JwtUser,
   ) {
     assertBackupAdmin(user);

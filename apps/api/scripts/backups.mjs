@@ -83,21 +83,56 @@ try {
     '普通成员不能读取或修改家庭备份控制面',
   );
 
-  const invalid = await request('/system/backups/policy', ownerToken, 'PUT', {
-    scheduleEnabled: true,
-    frequency: 'weekly',
-    weeklyDay: 2,
-    scheduledHour: 3,
-    scheduledMinute: 10,
-    retentionDays: 30,
-    retentionCount: 14,
-    capacityWarningPercent: 91,
-    capacityCriticalPercent: 90,
-    restoreDrillEnabled: true,
-    restoreDrillDay: 2,
-    restoreDrillHour: 4,
-  });
-  assert(invalid.status === 400, '容量警告阈值不能高于严重阈值');
+  const [invalid, missingWeeklyDay, outOfRangePolicy] = await Promise.all([
+    request('/system/backups/policy', ownerToken, 'PUT', {
+      scheduleEnabled: true,
+      frequency: 'weekly',
+      weeklyDay: 2,
+      scheduledHour: 3,
+      scheduledMinute: 10,
+      retentionDays: 30,
+      retentionCount: 14,
+      capacityWarningPercent: 91,
+      capacityCriticalPercent: 90,
+      restoreDrillEnabled: true,
+      restoreDrillDay: 2,
+      restoreDrillHour: 4,
+    }),
+    request('/system/backups/policy', ownerToken, 'PUT', {
+      scheduleEnabled: true,
+      frequency: 'weekly',
+      weeklyDay: null,
+      scheduledHour: 3,
+      scheduledMinute: 10,
+      retentionDays: 30,
+      retentionCount: 14,
+      capacityWarningPercent: 80,
+      capacityCriticalPercent: 90,
+      restoreDrillEnabled: false,
+      restoreDrillDay: 1,
+      restoreDrillHour: 4,
+    }),
+    request('/system/backups/policy', ownerToken, 'PUT', {
+      scheduleEnabled: true,
+      frequency: 'daily',
+      weeklyDay: null,
+      scheduledHour: 24,
+      scheduledMinute: 0,
+      retentionDays: 1.5,
+      retentionCount: 14,
+      capacityWarningPercent: 80,
+      capacityCriticalPercent: 90,
+      restoreDrillEnabled: true,
+      restoreDrillDay: 29,
+      restoreDrillHour: 4,
+    }),
+  ]);
+  assert(
+    invalid.status === 400 &&
+      missingWeeklyDay.status === 400 &&
+      outOfRangePolicy.status === 400,
+    '容量阈值倒挂、每周缺星期与越界非整数策略字段均返回 400',
+  );
 
   const updated = await request('/system/backups/policy', ownerToken, 'PUT', {
     scheduleEnabled: true,
@@ -122,6 +157,19 @@ try {
   );
 
   console.log('2. 手动备份幂等、并发和取消');
+  const [shortKeyRun, badCharKeyCapacity, badIdRestore, badIdCancel] = await Promise.all([
+    request('/system/backups/runs', ownerToken, 'POST', { idempotencyKey: 'short' }),
+    request('/system/backups/capacity-checks', ownerToken, 'POST', { idempotencyKey: 'invalid key with spaces' }),
+    request('/system/backups/runs/not-a-uuid/restore-drills', ownerToken, 'POST', { idempotencyKey: `restore:${randomUUID()}` }),
+    request('/system/backups/runs/not-a-uuid/cancel', ownerToken, 'PATCH'),
+  ]);
+  assert(
+    shortKeyRun.status === 400 &&
+      badCharKeyCapacity.status === 400 &&
+      badIdRestore.status === 400 &&
+      badIdCancel.status === 400,
+    '非法幂等键与非 UUID 任务路径参数均经契约校验拦截返回 400',
+  );
   const backupKey = `backup:${randomUUID()}`;
   const [first, duplicate] = await Promise.all([
     request('/system/backups/runs', ownerToken, 'POST', {
