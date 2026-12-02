@@ -103,13 +103,59 @@ try {
     '提醒来源统一返回菜单、任务、事件和投票',
   );
 
+  const invertedSources = await request(
+    '/reminder-sources?start=2199-12-24&end=2199-12-23',
+    dad.token,
+  );
+  const wideSources = await request(
+    '/reminder-sources?start=2198-01-01&end=2199-12-23',
+    dad.token,
+  );
+  const invalidDateSources = await request(
+    '/reminder-sources?start=2026-02-29&end=2026-03-01',
+    dad.token,
+  );
+  const invalidStatusList = await request('/reminders?status=invalid', dad.token);
+  assert(
+    invertedSources.status === 400 &&
+      wideSources.status === 400 &&
+      invalidDateSources.status === 400 &&
+      invalidStatusList.status === 400,
+    '提醒来源区间（顺序/跨度/非法日期）与列表状态非法参数返回 400',
+  );
+
   const missingOccurrence = await request('/reminders', mom.token, 'POST', {
     sourceModule: 'task',
     sourceId: task.data.id,
     remindAt: '2199-12-22T12:00:00.000Z',
     recipientIds: [momMember.id],
   });
-  assert(missingOccurrence.status === 400, '周期任务提醒必须指定发生日期');
+  const unexpectedOccurrence = await request('/reminders', mom.token, 'POST', {
+    sourceModule: 'calendar',
+    sourceId: event.data.id,
+    occurrenceDate: TEST_DATE,
+    remindAt: '2199-12-22T12:00:00.000Z',
+    recipientIds: [momMember.id],
+  });
+  const duplicateCreateRecipients = await request('/reminders', mom.token, 'POST', {
+    sourceModule: 'calendar',
+    sourceId: event.data.id,
+    remindAt: '2199-12-22T12:00:00.000Z',
+    recipientIds: [momMember.id, momMember.id],
+  });
+  const emptyCreateRecipients = await request('/reminders', mom.token, 'POST', {
+    sourceModule: 'calendar',
+    sourceId: event.data.id,
+    remindAt: '2199-12-22T12:00:00.000Z',
+    recipientIds: [],
+  });
+  assert(
+    missingOccurrence.status === 400 &&
+      unexpectedOccurrence.status === 400 &&
+      duplicateCreateRecipients.status === 400 &&
+      emptyCreateRecipients.status === 400,
+    '创建提醒校验发生日期规则、接收人非空与去重均返回 400',
+  );
 
   for (const sourceModule of ['menu', 'task', 'poll']) {
     const source = sources.data.find((item) => item.module === sourceModule);
@@ -154,6 +200,32 @@ try {
       edited.status === 200 &&
       edited.data.recipients.length === 2,
     '只有创建者或管理员可编辑，接收人整组更新',
+  );
+  const emptyPatch = await request(
+    `/reminders/${privateReminder.data.id}`,
+    dad.token,
+    'PATCH',
+    {},
+  );
+  const duplicatePatchRecipients = await request(
+    `/reminders/${privateReminder.data.id}`,
+    dad.token,
+    'PATCH',
+    { recipientIds: [dadMember.id, dadMember.id] },
+  );
+  const badPatchId = await request(
+    '/reminders/not-a-uuid',
+    dad.token,
+    'PATCH',
+    { remindAt: '2199-12-22T11:30:00.000Z' },
+  );
+  const badCancelId = await request('/reminders/not-a-uuid', dad.token, 'DELETE');
+  assert(
+    emptyPatch.status === 400 &&
+      duplicatePatchRecipients.status === 400 &&
+      badPatchId.status === 400 &&
+      badCancelId.status === 400,
+    '编辑提醒空载荷、重复接收人及非法路径 UUID 均返回 400',
   );
   const cancelled = await request(
     `/reminders/${privateReminder.data.id}`,
