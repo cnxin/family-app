@@ -7,15 +7,15 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Between, EntityManager, In, Repository } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
-import type { CalendarEntryView } from '@family/contracts';
+import type {
+  CalendarEntryView,
+  CreateReminderBody,
+  ReminderListQuery,
+  ReminderSourceRangeQuery,
+  UpdateReminderBody,
+} from '@family/contracts';
 import { PluginFacadeRegistry } from '../system/plugin-facades.registry';
 import { MaintenancePlan, Poll, Reminder, ReminderRecipient, ReminderStatus } from '../entities';
-import {
-  ReminderSourceRangeDto,
-  ReminderQueryDto,
-  CreateReminderDto,
-  UpdateReminderDto,
-} from './reminders.dto';
 import {
   ReminderSource,
   parseRemindAt,
@@ -38,7 +38,7 @@ export class RemindersService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async listSources(query: ReminderSourceRangeDto, user: JwtUser) {
+  async listSources(query: ReminderSourceRangeQuery, user: JwtUser) {
     const [calendarEntries, polls, maintenancePlans] = await Promise.all([
       // 日历条目走日历门面（J1b），不 import 日历目录
       this.facades.get('calendar').listEntries(query.start, query.end, user),
@@ -123,7 +123,7 @@ export class RemindersService {
     });
   }
 
-  async list(query: ReminderQueryDto, user: JwtUser) {
+  async list(query: ReminderListQuery, user: JwtUser) {
     const reminders = await this.reminders.find({
       where: {
         householdId: user.householdId,
@@ -165,7 +165,7 @@ export class RemindersService {
     );
   }
 
-  async create(dto: CreateReminderDto, user: JwtUser) {
+  async create(dto: CreateReminderBody, user: JwtUser) {
     const id = await this.dataSource.transaction((manager) =>
       this.createWithinTransaction(dto, user, manager),
     );
@@ -173,7 +173,7 @@ export class RemindersService {
   }
 
   async createWithinTransaction(
-    dto: CreateReminderDto,
+    dto: CreateReminderBody,
     user: JwtUser,
     manager: EntityManager,
   ) {
@@ -221,7 +221,7 @@ export class RemindersService {
     return reminder.id;
   }
 
-  async previewSource(dto: CreateReminderDto, user: JwtUser) {
+  async previewSource(dto: CreateReminderBody, user: JwtUser) {
     assertOccurrenceDate(dto.sourceModule, dto.occurrenceDate);
     const source = await resolveSource(
       this.dataSource.manager,
@@ -242,7 +242,7 @@ export class RemindersService {
     return { source, members };
   }
 
-  async update(id: string, dto: UpdateReminderDto, user: JwtUser) {
+  async update(id: string, dto: UpdateReminderBody, user: JwtUser) {
     if (!Object.keys(dto).length) {
       throw new BadRequestException('至少需要修改一个字段');
     }

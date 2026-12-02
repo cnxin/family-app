@@ -1,11 +1,17 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { CurrentUser, JwtUser } from '../auth/jwt.guard';
+import { Controller, Delete, Get, Patch, Post } from '@nestjs/common';
 import {
-  ReminderSourceRangeDto,
-  ReminderQueryDto,
-  CreateReminderDto,
-  UpdateReminderDto,
-} from './reminders.dto';
+  createReminderBody,
+  reminderListQuery,
+  reminderSourceRangeQuery,
+  updateReminderBody,
+  uuid,
+  type CreateReminderBody,
+  type ReminderListQuery,
+  type ReminderSourceRangeQuery,
+  type UpdateReminderBody,
+} from '@family/contracts';
+import { CurrentUser, JwtUser } from '../auth/jwt.guard';
+import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
 import { RemindersService } from './reminders.service';
 
 @Controller()
@@ -14,33 +20,39 @@ export class RemindersController {
 
   @Get('reminder-sources')
   listSources(
-    @Query() query: ReminderSourceRangeDto,
+    @ZodQuery(reminderSourceRangeQuery) query: ReminderSourceRangeQuery,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.listSources(query, user);
   }
 
   @Get('reminders')
-  list(@Query() query: ReminderQueryDto, @CurrentUser() user: JwtUser) {
+  list(
+    @ZodQuery(reminderListQuery) query: ReminderListQuery,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.list(query, user);
   }
 
   @Post('reminders')
-  create(@Body() dto: CreateReminderDto, @CurrentUser() user: JwtUser) {
+  create(
+    @ZodBody(createReminderBody) dto: CreateReminderBody,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.create(dto, user);
   }
 
   @Patch('reminders/:id')
   update(
-    @Param('id') id: string,
-    @Body() dto: UpdateReminderDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateReminderBody) dto: UpdateReminderBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.update(id, dto, user);
   }
 
   @Delete('reminders/:id')
-  cancel(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  cancel(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.cancel(id, user);
   }
 }

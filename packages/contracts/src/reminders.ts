@@ -84,29 +84,77 @@ export const householdReminderSchema = z
   });
 export type HouseholdReminder = z.infer<typeof householdReminderSchema>;
 
-export const reminderSourceRangeQuery = z.object({
-  start: dateOnly,
-  end: dateOnly,
-});
+export const reminderSourceRangeQuery = z
+  .object({
+    start: dateOnly,
+    end: dateOnly,
+  })
+  .superRefine((value, ctx) => {
+    const startMs = Date.parse(`${value.start}T00:00:00Z`);
+    const endMs = Date.parse(`${value.end}T00:00:00Z`);
+    if (startMs > endMs) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['start'],
+        message: '开始日期不能晚于结束日期',
+      });
+    } else if ((endMs - startMs) / 86_400_000 > 370) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['end'],
+        message: '单次最多查询 371 天',
+      });
+    }
+  });
+export type ReminderSourceRangeQuery = z.infer<typeof reminderSourceRangeQuery>;
 
 export const reminderListQuery = z.object({
   status: z.enum([...REMINDER_STATUSES, 'all']).optional(),
 });
 export type ReminderListQuery = z.infer<typeof reminderListQuery>;
 
-export const createReminderBody = z.object({
-  sourceModule: reminderSourceModule,
-  sourceId: uuid,
-  occurrenceDate: dateOnly.nullish(),
-  remindAt: isoDateOrDateTime,
-  recipientIds: z.array(uuid).min(1).max(20),
-});
+// 去重约束来自原 CreateReminderDto / UpdateReminderDto 的 `@ArrayUnique()`，
+// 避免重复接收人 ID 落到服务层被误判为“家庭成员不存在（404）”。
+const recipientIdsSchema = z
+  .array(uuid)
+  .min(1)
+  .max(20)
+  .refine((ids) => new Set(ids).size === ids.length, '提醒接收人不能重复');
+
+export const createReminderBody = z
+  .object({
+    sourceModule: reminderSourceModule,
+    sourceId: uuid,
+    occurrenceDate: dateOnly.nullish(),
+    remindAt: isoDateOrDateTime,
+    recipientIds: recipientIdsSchema,
+  })
+  .superRefine((value, ctx) => {
+    if (value.sourceModule === 'task' && !value.occurrenceDate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['occurrenceDate'],
+        message: '周期任务提醒需要指定发生日期',
+      });
+    } else if (value.sourceModule !== 'task' && value.occurrenceDate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['occurrenceDate'],
+        message: '只有任务提醒可以指定发生日期',
+      });
+    }
+  });
 export type CreateReminderBody = z.infer<typeof createReminderBody>;
 
-export const updateReminderBody = z.object({
-  remindAt: isoDateOrDateTime.optional(),
-  recipientIds: z.array(uuid).min(1).max(20).optional(),
-});
+export const updateReminderBody = z
+  .object({
+    remindAt: isoDateOrDateTime.optional(),
+    recipientIds: recipientIdsSchema.optional(),
+  })
+  .refine(
+    (value) => value.remindAt !== undefined || value.recipientIds !== undefined,
+    '至少需要修改一个字段',
+  );
 export type UpdateReminderBody = z.infer<typeof updateReminderBody>;
 
 export const reminders = {
