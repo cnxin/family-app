@@ -55,7 +55,7 @@ export function GuestsPage() {
       subtitle={upcoming.length ? `${upcoming.length} 次来访安排着` : '访客名册、来访安排和访客 Wi-Fi'}
       actions={
         <Button
-          className="h-9 px-3 text-[13px]"
+          className="h-9 rounded-full px-3.5 text-[13px]"
           onClick={() =>
             view === 'guests'
               ? setGuestForm('new')
@@ -79,7 +79,7 @@ export function GuestsPage() {
         />
       }
     >
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5">
         <QueryFrame
           query={view === 'visits' ? visits : view === 'guests' ? guests : wifi}
           skeleton={<ListSkeleton rows={3} />}
@@ -114,14 +114,19 @@ export function GuestsPage() {
           guestRows.length === 0 ? (
             <EmptyState emoji="👋" title="还没有访客" hint="把常来的人记在这儿，安排来访时直接选" />
           ) : (
-            <div className="overflow-hidden rounded-card border border-border">
+            <div className="surface-card overflow-hidden rounded-card border border-border bg-surface">
               {guestRows.map((one, index) => (
                 <div
                   key={one.id}
                   aria-label={one.name}
-                  className={'flex flex-wrap items-center gap-3 px-3.5 py-3 ' + (index ? 'border-t border-border' : '')}
+                  className={
+                    'flex flex-wrap items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/35 ' +
+                    (index ? 'border-t border-border/80' : '')
+                  }
                 >
-                  <span className="text-xl">{one.avatarEmoji}</span>
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted/70 text-xl">
+                    {one.avatarEmoji}
+                  </span>
                   <div className="min-w-[140px] flex-1">
                     <p className="text-[14px] font-medium">
                       {one.name}
@@ -131,10 +136,10 @@ export function GuestsPage() {
                     {one.note ? <p className="mt-0.5 text-[12px] text-ink-soft">{one.note}</p> : null}
                   </div>
                   {one.anonymizedAt ? null : (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1">
                       <Button
                         variant="ghost"
-                        className="h-8 px-2 text-[13px]"
+                        className="h-8 rounded-full px-2.5 text-[13px]"
                         aria-label={`编辑${one.name}`}
                         onClick={() => setGuestForm(one)}
                       >
@@ -142,7 +147,7 @@ export function GuestsPage() {
                       </Button>
                       <Button
                         variant="ghost"
-                        className="h-8 px-2 text-[13px] text-ink-soft"
+                        className="h-8 rounded-full px-2.5 text-[13px] text-ink-soft"
                         aria-label={`${one.isActive ? '停用' : '恢复'}${one.name}`}
                         onClick={() =>
                           upsertGuest.mutate({ id: one.id, body: { isActive: !one.isActive } })
@@ -152,7 +157,7 @@ export function GuestsPage() {
                       </Button>
                       <Button
                         variant="ghost"
-                        className="h-8 px-2 text-[13px] text-danger"
+                        className="h-8 rounded-full px-2.5 text-[13px] text-danger"
                         aria-label={`匿名化${one.name}`}
                         onClick={() => setAnonymizing(one)}
                       >
@@ -167,14 +172,22 @@ export function GuestsPage() {
         ) : wifiRows.length === 0 ? (
           <EmptyState emoji="📶" title="还没有访客 Wi-Fi" hint="配好之后，访客在邀请页扫码就能连" />
         ) : (
-          <div className="overflow-hidden rounded-card border border-border">
+          <div className="surface-card overflow-hidden rounded-card border border-border bg-surface">
             {wifiRows.map((one, index) => (
               <div
                 key={one.id}
                 aria-label={one.name}
-                className={'flex flex-wrap items-center gap-3 px-3.5 py-3 ' + (index ? 'border-t border-border' : '')}
+                className={
+                  'flex flex-wrap items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/35 ' +
+                  (index ? 'border-t border-border/80' : '')
+                }
               >
-                <span className="text-xl">📶</span>
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl tint-sky">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="block shrink-0">
+                    <path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0" />
+                    <circle cx="12" cy="19.5" r="1.1" fill="currentColor" stroke="none" />
+                  </svg>
+                </span>
                 <div className="min-w-[140px] flex-1">
                   <p className="text-[14px] font-medium">
                     {one.name}
@@ -187,7 +200,7 @@ export function GuestsPage() {
                 </div>
                 <Button
                   variant="ghost"
-                  className="h-8 px-2 text-[13px]"
+                  className="h-8 rounded-full px-2.5 text-[13px]"
                   aria-label={`编辑${one.name}`}
                   onClick={() => setWifiForm(one)}
                 >
@@ -195,7 +208,7 @@ export function GuestsPage() {
                 </Button>
                 <Button
                   variant="ghost"
-                  className="h-8 px-2 text-[13px] text-ink-soft"
+                  className="h-8 rounded-full px-2.5 text-[13px] text-ink-soft"
                   aria-label={`${one.isActive ? '停用' : '恢复'}${one.name}`}
                   onClick={() => upsertWifi.mutate({ id: one.id, body: { isActive: !one.isActive } })}
                 >
@@ -212,25 +225,25 @@ export function GuestsPage() {
         <Panel title={pendingMeals.length ? `待处理的点菜 ${pendingMeals.length}` : '访客点的菜'}>
           <QueryFrame query={visits} skeleton={<ListSkeleton rows={2} />}>
           {pendingMeals.length === 0 ? (
-            <p className="px-3.5 py-6 text-center text-[13px] text-ink-soft">
+            <p className="px-4 py-7 text-center text-[13px] leading-relaxed text-ink-soft">
               访客从邀请页点的菜会出现在这儿，等你接受或婉拒。
             </p>
           ) : (
             pendingMeals.map(({ visit, request }, index) => (
               <div
                 key={request.id}
-                className={'px-3.5 py-3 ' + (index ? 'border-t border-border' : '')}
+                className={'px-4 py-3.5 ' + (index ? 'border-t border-border/80' : '')}
               >
-                <p className="text-[14px] font-medium">{request.dishName}</p>
+                <p className="text-[14px] font-semibold">{request.dishName}</p>
                 <p className="mt-0.5 text-[12px] text-ink-soft">
                   {request.guest?.name ?? '访客'} · {visit.title} · {request.mealDate}
                 </p>
                 {request.note ? (
                   <p className="mt-0.5 text-[12px] text-ink-soft">{request.note}</p>
                 ) : null}
-                <div className="mt-2 flex gap-1.5">
+                <div className="mt-2.5 flex gap-1.5">
                   <Button
-                    className="h-8 px-2.5 text-[13px]"
+                    className="h-8 rounded-full px-3 text-[13px]"
                     aria-label={`接受${request.dishName}`}
                     disabled={review.isPending}
                     onClick={() =>
@@ -244,7 +257,7 @@ export function GuestsPage() {
                   </Button>
                   <Button
                     variant="outline"
-                    className="h-8 px-2.5 text-[13px]"
+                    className="h-8 rounded-full px-3 text-[13px]"
                     aria-label={`婉拒${request.dishName}`}
                     disabled={review.isPending}
                     onClick={() =>

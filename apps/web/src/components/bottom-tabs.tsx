@@ -10,6 +10,7 @@ import type { NavScene, NavSegment } from '../lib/nav';
 import { segmentHref, usePrefetch } from './nav-prefetch';
 import { SoftLink, useSoftNavigate } from './soft-link';
 import { useUnreadCount } from '../lib/queries/notifications';
+import { NavIcon } from './nav-icon';
 
 // ---- 手机：底部标签 + 上弹面板 -------------------------------------------------
 
@@ -135,7 +136,7 @@ function SceneMenu({
                 active={current}
                 onNavigate={requestClose}
                 className={
-                  'relative flex min-h-11 items-center justify-center px-3 py-[9px] text-[13.5px] ' +
+                  'relative flex min-h-11 items-center justify-center px-3.5 py-[9px] text-[13.5px] ' +
                   'tracking-[0.01em] transition-colors duration-100 ' +
                   // 分隔线内缩一点，不顶到两边——顶满会把每一行框成一个格子
                   'after:pointer-events-none after:absolute after:inset-x-2.5 after:bottom-0 ' +
@@ -145,7 +146,8 @@ function SceneMenu({
                     : 'font-medium text-ink active:bg-ink/[0.06]')
                 }
               >
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-2">
+                  <NavIcon name={segment.key} size={15} className={current ? 'text-accent' : 'text-ink-soft'} />
                   <span className="truncate">{segment.label}</span>
                   {segment.key === 'notifications' && unread > 0 ? (
                     <span data-unread-badge className="min-w-5 rounded-full bg-danger px-1.5 text-center text-[11px] font-semibold tabular-nums text-on-danger">{unread}</span>
@@ -183,7 +185,7 @@ function TabBar({
   return (
     <nav
       ref={navRef}
-      className="vt-chrome-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 lg:hidden"
+      className="vt-chrome-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border/70 bg-surface/84 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-180 lg:hidden"
       aria-label="主导航"
     >
       {/* 四项等宽，今天不再凸出；栏高与现有页面底部避让保持一致。 */}
@@ -226,21 +228,30 @@ function TabBar({
               aria-current={isActive ? 'page' : undefined}
               aria-haspopup={segments.length ? 'menu' : undefined}
               className={
-                'flex h-14 min-w-0 flex-1 select-none touch-manipulation flex-col items-center justify-center gap-1 py-2 ' +
+                'flex h-14 min-w-0 flex-1 select-none touch-manipulation flex-col items-center justify-center gap-0.5 py-1.5 ' +
                 'text-[11px] transition-[color,transform] duration-150 active:scale-[0.94] ' +
-                (isActive ? 'font-medium text-accent' : 'text-ink-soft')
+                (isActive ? 'font-semibold text-accent' : 'text-ink-soft')
               }
             >
-              <span className="relative text-[17px] leading-none">
-                {scene.icon}
+              <span
+                className={
+                  'relative flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-150 ' +
+                  (isActive ? 'bg-accent-soft text-accent' : '')
+                }
+              >
+                <NavIcon name={scene.key} size={19} strokeWidth={isActive ? 2.1 : 1.75} />
                 {scene.key === 'schedule' && unread > 0 ? (
-                  <span data-unread-dot aria-hidden="true" className="absolute -right-1.5 -top-0.5 size-2 rounded-full bg-danger" />
+                  <span
+                    data-unread-dot
+                    aria-hidden="true"
+                    className="absolute right-1.5 top-0.5 h-2 w-2 rounded-full bg-danger ring-2 ring-surface"
+                  />
                 ) : null}
               </span>
-              <span className="flex items-center gap-0.5">
+              <span className="flex items-center gap-0.5 leading-none">
                 {scene.label}
                 {/* 有下级的挂个小三角，让人知道点了会弹出来 */}
-                {segments.length ? <span className="text-[7px] leading-none">▲</span> : null}
+                {segments.length ? <span aria-hidden="true" className="text-[6.5px] leading-none opacity-70">▲</span> : null}
               </span>
             </button>
           );

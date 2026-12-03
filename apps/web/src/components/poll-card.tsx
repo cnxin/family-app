@@ -1,10 +1,19 @@
 import { useState } from 'react';
-import type { HouseholdPoll } from '@family/contracts';
+import type { HouseholdPoll, PollCategory } from '@family/contracts';
 import { useVotePoll } from '../lib/queries';
 import { pushToast } from '../lib/toast';
+import { NavIcon, domainTint } from './nav-icon';
 import { SoftLink } from './soft-link';
 import { Button } from './ui';
-import { POLL_CATEGORY_ICON, POLL_CATEGORY_LABEL } from './poll-form';
+import { POLL_CATEGORY_LABEL } from './poll-form';
+
+const POLL_ICON_KEY: Record<PollCategory, string> = {
+  general: 'polls',
+  meal: 'eat',
+  activity: 'travel',
+  movie: 'media',
+  shopping: 'shopping',
+};
 
 function sameSelection(left: string[], right: string[]) {
   return [...left].sort().join(',') === [...right].sort().join(',');
@@ -79,24 +88,26 @@ export function PollCard({
     );
   }
 
+  const iconKey = POLL_ICON_KEY[poll.category];
+
   return (
     <article
       aria-label={poll.title}
       className={
-        'flex flex-col overflow-hidden rounded-card border border-border bg-surface transition-shadow duration-300 ' +
+        'surface-card flex flex-col overflow-hidden rounded-card border border-border bg-surface transition-shadow duration-300 ' +
         (focused ? 'ring-2 ring-accent/50' : '')
       }
     >
-      <div className="flex items-start gap-3 px-4 pt-3.5">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-[17px]">
-          {POLL_CATEGORY_ICON[poll.category]}
+      <div className="flex items-start gap-3 px-4 pt-4">
+        <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${domainTint(iconKey)}`}>
+          <NavIcon name={iconKey} size={19} />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="text-[15px] font-semibold leading-tight">{poll.title}</h3>
+            <h3 className="text-[15px] font-semibold leading-tight tracking-[-0.01em]">{poll.title}</h3>
             <span
               className={
-                'rounded-full px-2 py-0.5 text-[11px] font-medium ' +
+                'rounded-full px-2.5 py-0.5 text-[11px] font-medium ' +
                 (open ? 'bg-accent-soft text-accent' : 'bg-muted text-ink-soft')
               }
             >
@@ -113,7 +124,7 @@ export function PollCard({
         </div>
       </div>
 
-      <div className="mt-3 flex flex-col" role={poll.voteMode === 'single' ? 'radiogroup' : 'group'} aria-label={`${poll.title}的候选项`}>
+      <div className="mt-3.5 flex flex-col" role={poll.voteMode === 'single' ? 'radiogroup' : 'group'} aria-label={`${poll.title}的候选项`}>
         {poll.options.map((option) => {
           const active = selected.includes(option.id);
           return (
@@ -126,26 +137,35 @@ export function PollCard({
               disabled={!poll.canVote}
               onClick={() => toggle(option.id)}
               className={
-                'relative flex items-center gap-3 border-t border-border px-4 py-2.5 text-left transition-colors duration-150 ' +
+                'relative flex items-center gap-3 overflow-hidden border-t border-border/80 px-4 py-2.5 text-left transition-colors duration-150 ' +
                 'disabled:cursor-default ' +
-                (active ? 'bg-accent-soft/60' : poll.canVote ? 'hover:bg-muted' : '')
+                (active ? 'bg-accent-soft/45' : poll.canVote ? 'hover:bg-muted/45' : '')
               }
             >
               <span
                 aria-hidden
+                className="pointer-events-none absolute inset-y-0 left-0 bg-accent/8 transition-[width] duration-500"
+                style={{ width: `${option.percentage}%` }}
+              />
+              <span
+                aria-hidden
                 className={
-                  'grid size-5 shrink-0 place-items-center border text-[11px] transition-colors duration-150 ' +
-                  (poll.voteMode === 'single' ? 'rounded-full ' : 'rounded-[5px] ') +
-                  (active ? 'border-accent bg-accent text-on-accent' : 'border-ink-soft/40 bg-surface')
+                  'relative flex size-5 shrink-0 items-center justify-center border transition-all duration-150 ' +
+                  (poll.voteMode === 'single' ? 'rounded-full ' : 'rounded-[6px] ') +
+                  (active ? 'scale-105 border-accent bg-accent text-on-accent' : 'border-ink-soft/35 bg-surface')
                 }
               >
-                {active ? '✓' : ''}
+                {active ? (
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width={12} height={12} fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" className="block shrink-0">
+                    <path d="m5 12.5 4.5 4.5 9.5-10" />
+                  </svg>
+                ) : null}
               </span>
               {option.media?.mediaTitle.posterUrl ? (
-                <img src={option.media.mediaTitle.posterUrl} alt="" className="h-12 w-8 shrink-0 rounded object-cover" />
+                <img src={option.media.mediaTitle.posterUrl} alt="" className="relative h-12 w-8 shrink-0 rounded-md object-cover ring-1 ring-border/60" />
               ) : null}
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px]">{option.label}</span>
+              <span className="relative min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-medium">{option.label}</span>
                 {option.description ? (
                   <span className="block truncate text-[12px] text-ink-soft">{option.description}</span>
                 ) : null}
@@ -155,12 +175,12 @@ export function PollCard({
                   </span>
                 ) : null}
               </span>
-              <span className="shrink-0 text-[12px] tabular-nums text-ink-soft">
+              <span className="relative shrink-0 rounded-full bg-surface/85 px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink-soft ring-1 ring-border/70">
                 {option.voteCount} 票 · {option.percentage}%
               </span>
               <span
                 aria-hidden
-                className="absolute inset-x-0 bottom-0 h-0.5 bg-accent/60 transition-[width] duration-500"
+                className="absolute inset-x-0 bottom-0 h-0.5 bg-accent/65 transition-[width] duration-500"
                 style={{ width: `${option.percentage}%` }}
               />
             </button>
@@ -170,10 +190,10 @@ export function PollCard({
 
       {hint ? <p className="px-4 pt-2 text-[12px] text-warm">{hint}</p> : null}
 
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-2.5">
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-border bg-muted/20 px-3.5 py-2.5">
         {poll.canVote ? (
           <Button
-            className="h-9 px-3 text-[13px]"
+            className="h-9 rounded-full px-3.5 text-[13px]"
             variant={changed ? 'primary' : 'outline'}
             disabled={!changed || vote.isPending}
             onClick={submit}
@@ -189,16 +209,18 @@ export function PollCard({
         )}
         <SoftLink
           to={`/schedule/reminders?sourceModule=poll&sourceId=${poll.id}`}
-          className="h-9 rounded-lg px-2 text-[13px] leading-9 text-ink-soft transition-colors duration-150 hover:bg-muted"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-ink"
         >
-          🔔 提醒
+          <NavIcon name="reminders" size={14} />
+          提醒
         </SoftLink>
         {poll.sourceModule === 'media' && poll.sourceId ? (
           <SoftLink
             to={`/life/media/watchlist?mediaId=${poll.sourceId}`}
-            className="h-9 rounded-lg px-2 text-[13px] leading-9 text-ink-soft transition-colors duration-150 hover:bg-muted"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-ink"
           >
-            🎬 看片单
+            <NavIcon name="media" size={14} />
+            看片单
           </SoftLink>
         ) : null}
         {poll.canManage ? (

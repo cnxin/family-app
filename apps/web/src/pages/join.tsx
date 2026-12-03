@@ -5,7 +5,8 @@ import type { InvitationPreview } from '@family/contracts';
 import { useAuth } from '../lib/auth';
 import { api, ApiError } from '../lib/api';
 import { memberRoleLabel } from '../components/member-editor';
-import { Button, Input } from '../components/ui';
+import { NavIcon } from '../components/nav-icon';
+import { Button, Card, Input } from '../components/ui';
 import { applyTheme, readTheme } from '../lib/theme';
 
 const MIN_PASSWORD = 8;
@@ -93,30 +94,47 @@ export function JoinPage() {
   }
 
   return (
-    <div className="grid min-h-full place-items-center px-5 py-10">
-      <div className="w-full max-w-[360px]">
-        <h1 className="text-2xl font-semibold tracking-tight">加入家庭</h1>
-        <p className="mt-1.5 text-sm text-ink-soft">用家里人发给你的邀请链接或邀请码</p>
+    <div className="relative grid min-h-full place-items-center overflow-hidden px-5 py-10">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_60%_70%_at_50%_0%,var(--color-accent-soft),transparent)] opacity-75"
+      />
+      <Card className="relative w-full max-w-[400px] rounded-2xl p-6 sm:p-8">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-[0_4px_12px_oklch(0.25_0.06_158/0.25),inset_0_1px_0_oklch(1_0_0/0.2)]"
+          >
+            <NavIcon name="brand" size={22} strokeWidth={1.85} />
+          </span>
+          <div>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">加入家庭</h1>
+            <p className="mt-0.5 text-[13px] text-ink-soft">用家里人发给你的邀请链接或邀请码</p>
+          </div>
+        </div>
 
         {session ? (
-          <p className="mt-4 rounded-lg bg-muted px-3 py-2 text-[13px] text-ink-soft">
+          <p className="mt-4 rounded-xl bg-muted/70 px-3.5 py-2.5 text-[13px] text-ink-soft">
             这台设备已经登录了「{session.member.name}」，加入后会换成新账号。
           </p>
         ) : null}
 
         {preview ? (
-          <div className="mt-6 rounded-xl border border-border bg-surface px-4 py-3" data-invitation-preview>
-            <p className="text-[13px] text-ink-soft">{preview.householdName} 邀请你加入</p>
-            <p className="mt-1 text-lg font-semibold">
-              {preview.avatarEmoji} {preview.memberName}
+          <div className="mt-5 rounded-xl border border-accent/25 bg-accent-soft/45 px-4 py-3.5" data-invitation-preview>
+            <p className="text-[12px] font-medium text-accent">{preview.householdName} 邀请你加入</p>
+            <p className="mt-1 flex items-center gap-2 text-lg font-semibold">
+              <span className="flex size-8 items-center justify-center rounded-full bg-surface text-base ring-1 ring-border/60">
+                {preview.avatarEmoji}
+              </span>
+              {preview.memberName}
             </p>
-            <p className="mt-0.5 text-[12px] text-ink-soft">
+            <p className="mt-1 text-[12px] text-ink-soft">
               {memberRoleLabel(preview.role)} · {new Date(preview.expiresAt).toLocaleString('zh-CN')} 前有效
             </p>
-            <p className="mt-2 text-[12px] text-ink-soft">家里怎么称呼你是邀请时定的，进去以后在成员页能改。</p>
+            <p className="mt-1.5 text-[12px] text-ink-soft">家里怎么称呼你是邀请时定的，进去以后在成员页能改。</p>
           </div>
         ) : (
-          <div className="mt-6 flex flex-col gap-2">
+          <div className="mt-6 flex flex-col gap-3">
             <label className="flex flex-col gap-1.5">
               <span className="text-[13px] font-medium text-ink-soft">邀请码</span>
               <Input
@@ -127,10 +145,13 @@ export function JoinPage() {
               />
             </label>
             {previewError ? (
-              <p role="alert" className="text-[13px] text-danger">{previewError}</p>
+              <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger">
+                {previewError}
+              </p>
             ) : null}
             <Button
               variant="outline"
+              className="h-11"
               disabled={checking || code.length < 32}
               onClick={() => void check()}
             >
@@ -140,7 +161,7 @@ export function JoinPage() {
         )}
 
         {preview ? (
-          <form onSubmit={submit} className="mt-5 flex flex-col gap-3">
+          <form onSubmit={submit} className="mt-5 flex flex-col gap-3.5">
             <label className="flex flex-col gap-1.5">
               <span className="text-[13px] font-medium text-ink-soft">登录名（以后用它登录）</span>
               <Input
@@ -171,17 +192,24 @@ export function JoinPage() {
                 onChange={(e) => setConfirm(e.target.value)}
               />
             </label>
-            {error ? <p role="alert" className="text-[13px] text-danger">{error}</p> : null}
-            <Button type="submit" disabled={busy || loginName.trim().length < 2 || !password}>
+            {error ? (
+              <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger">
+                {error}
+              </p>
+            ) : null}
+            <Button type="submit" className="mt-1 h-11 w-full" disabled={busy || loginName.trim().length < 2 || !password}>
               {busy ? '加入中…' : '加入并登录'}
             </Button>
           </form>
         ) : null}
 
-        <p className="mt-6 text-center text-[13px] text-ink-soft">
-          已经有账号？<Link to="/" className="text-accent">去登录</Link>
+        <p className="mt-5 border-t border-border/65 pt-4 text-center text-[13px] text-ink-soft">
+          已经有账号？
+          <Link to="/" className="ml-1 font-medium text-accent hover:underline">
+            去登录
+          </Link>
         </p>
-      </div>
+      </Card>
     </div>
   );
 }

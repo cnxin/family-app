@@ -27,9 +27,9 @@ function ConsumableRow({
   // 关联时记下的单位和库存现在的单位对不上，扣库就会算错——这种时候先说出来
   const mismatch = consumable.unit !== consumable.inventoryItem.unit;
   return (
-    <div className="flex items-center gap-2 rounded-lg bg-muted px-2.5 py-1.5">
+    <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-muted/45 px-3 py-2">
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[12px]">
+        <p className="truncate text-[12px] font-medium">
           {consumable.inventoryItem.name} · 每次 {Number(consumable.quantity)} {consumable.unit}
         </p>
         <p className={'text-[12px] ' + (mismatch ? 'text-warm' : 'text-ink-soft')}>
@@ -140,10 +140,10 @@ export function AssetPlansPanel({ asset }: { asset: HomeAsset }) {
                 ))}
               </div>
 
-              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                 <Button
                   variant="outline"
-                  className="h-8 px-2.5 text-[12px]"
+                  className="h-8 rounded-full px-3 text-[12px]"
                   disabled={!active || !plan.isEnabled}
                   onClick={() => setCompleting(plan)}
                 >
@@ -151,7 +151,7 @@ export function AssetPlansPanel({ asset }: { asset: HomeAsset }) {
                 </Button>
                 <Button
                   variant="ghost"
-                  className="h-8 px-2.5 text-[12px]"
+                  className="h-8 rounded-full px-2.5 text-[12px]"
                   disabled={!active}
                   aria-label={`给${plan.title}关联耗材`}
                   onClick={() => setEditingConsumable({ plan, consumable: null })}
@@ -161,14 +161,14 @@ export function AssetPlansPanel({ asset }: { asset: HomeAsset }) {
                 {active && plan.isEnabled ? (
                   <SoftLink
                     to={`/schedule/reminders?sourceModule=maintenance&sourceId=${plan.id}`}
-                    className="rounded-lg px-2.5 py-1.5 text-[12px] text-ink-soft hover:bg-muted hover:text-ink"
+                    className="inline-flex h-8 items-center rounded-full px-2.5 text-[12px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-ink"
                   >
                     设置提醒
                   </SoftLink>
                 ) : null}
                 <Button
                   variant="ghost"
-                  className={'h-8 px-2.5 text-[12px] ' + (plan.isEnabled ? '' : 'text-accent')}
+                  className={'h-8 rounded-full px-2.5 text-[12px] ' + (plan.isEnabled ? '' : 'text-accent')}
                   disabled={update.isPending}
                   aria-label={`${plan.isEnabled ? '停用' : '启用'}${plan.title}`}
                   onClick={() => togglePlan(plan)}

@@ -10,10 +10,11 @@ import {
   useNotifications,
 } from '../lib/queries';
 import { MISSING_TARGET, toNewRoute } from '../lib/routes';
-import { MODULE_ICON, MODULE_LABEL } from '../lib/notification-meta';
+import { MODULE_LABEL } from '../lib/notification-meta';
 import { pushToast } from '../lib/toast';
 import { useAuth } from '../lib/auth';
 import { ChannelCard, ChannelEditor, DeliveryList } from '../components/channel-settings';
+import { NavIcon, domainTint } from '../components/nav-icon';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { Button, Dialog, EmptyState, Page, Panel, Segmented } from '../components/ui';
@@ -35,9 +36,52 @@ function when(value: string) {
   }).format(date);
 }
 
+function moduleNavIcon(module: NotificationModule): string {
+  switch (String(module)) {
+    case 'menu':
+    case 'kitchen':
+      return 'kitchen';
+    case 'task':
+    case 'tasks':
+      return 'tasks';
+    case 'calendar':
+      return 'calendar';
+    case 'reminder':
+    case 'reminders':
+      return 'reminders';
+    case 'poll':
+    case 'polls':
+      return 'polls';
+    case 'points':
+      return 'points';
+    case 'guest':
+    case 'guests':
+      return 'guests';
+    case 'inventory':
+      return 'inventory';
+    case 'asset':
+    case 'assets':
+    case 'maintenance':
+      return 'assets';
+    case 'finance':
+      return 'finance';
+    case 'media':
+      return 'media';
+    case 'travel':
+      return 'travel';
+    case 'agent':
+      return 'assistant';
+    case 'system':
+      return 'settings';
+    default:
+      return 'notifications';
+  }
+}
+
 function NotificationRow({ item, onRead }: { item: AppNotification; onRead: () => void }) {
   const navigate = useNavigate();
   const unread = !item.readAt;
+  const iconName = moduleNavIcon(item.module);
 
   // 点开就顺手标已读——看过了还留着未读，下次还得再扫一遍
   const open = () => {
@@ -50,12 +94,12 @@ function NotificationRow({ item, onRead }: { item: AppNotification; onRead: () =
   return (
     <div
       className={
-        'flex items-start gap-2.5 border-b border-border px-3.5 py-3 last:border-b-0 ' +
-        (unread ? 'bg-accent-soft/40' : '')
+        'flex items-start gap-3 border-b border-border/80 px-4 py-3 transition-colors duration-150 last:border-b-0 ' +
+        (unread ? 'bg-accent-soft/35 hover:bg-accent-soft/55' : 'hover:bg-muted/35')
       }
     >
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-[15px]">
-        {MODULE_ICON[item.module]}
+      <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${domainTint(iconName)}`}>
+        <NavIcon name={iconName} size={17} />
       </span>
 
       <button type="button" onClick={open} className="min-w-0 flex-1 text-left">
@@ -67,10 +111,10 @@ function NotificationRow({ item, onRead }: { item: AppNotification; onRead: () =
           >
             {item.title}
           </span>
-          {unread ? <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" /> : null}
+          {unread ? <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent ring-2 ring-accent/20" /> : null}
         </span>
         {item.body ? (
-          <span className="mt-0.5 line-clamp-2 block text-[12px] text-ink-soft">{item.body}</span>
+          <span className="mt-0.5 line-clamp-2 block text-[12px] leading-relaxed text-ink-soft">{item.body}</span>
         ) : null}
         <span className="mt-1 block text-[11px] text-ink-soft/80">
           {MODULE_LABEL[item.module]} · {when(item.createdAt)}
@@ -82,9 +126,11 @@ function NotificationRow({ item, onRead }: { item: AppNotification; onRead: () =
           type="button"
           aria-label={`标记「${item.title}」为已读`}
           onClick={onRead}
-          className="grid size-8 shrink-0 place-items-center rounded-lg text-[13px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-accent"
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-accent"
         >
-          ✓
+          <svg aria-hidden="true" viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="block shrink-0">
+            <path d="m5 12.5 4.5 4.5 9.5-10" />
+          </svg>
         </button>
       ) : null}
     </div>
@@ -150,7 +196,7 @@ export function NotificationsPage() {
           {view === 'inbox' && unread ? (
             <Button
               variant="outline"
-              className="h-9 px-3 text-[13px]"
+              className="h-9 rounded-full px-3.5 text-[13px]"
               disabled={markAll.isPending}
               onClick={() =>
                 markAll.mutate(undefined, {
@@ -162,7 +208,7 @@ export function NotificationsPage() {
             </Button>
           ) : null}
           {view === 'channels' && manager ? (
-            <Button className="h-9 px-3 text-[13px]" onClick={() => setChannelForm('new')}>
+            <Button className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setChannelForm('new')}>
               + 新增渠道
             </Button>
           ) : null}
@@ -229,7 +275,7 @@ export function NotificationsPage() {
           </QueryFrame>
         </Panel>
       ) : view === 'channels' ? (
-        <Panel className="p-3">
+        <Panel className="bg-muted/20 p-3.5">
           <QueryFrame query={channels} skeleton={<ListSkeleton rows={2} />}>
             {channelRows.length === 0 ? (
             <EmptyState
@@ -257,7 +303,7 @@ export function NotificationsPage() {
           </QueryFrame>
         </Panel>
       ) : (
-        <Panel className="p-3">
+        <Panel className="bg-muted/20 p-3.5">
           <QueryFrame query={deliveries} skeleton={<ListSkeleton rows={4} />}>
             <DeliveryList deliveries={deliveries.data ?? []} />
           </QueryFrame>

@@ -78,7 +78,7 @@ export function MembersPage() {
       title="家庭成员"
       subtitle={`${activeCount} 位在家成员的档案和权限`}
       actions={
-        <Button className="h-9 px-3 text-[13px]" onClick={() => setInviteOpen(true)}>
+        <Button className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setInviteOpen(true)}>
           + 邀请成员
         </Button>
       }
@@ -93,13 +93,13 @@ export function MembersPage() {
         />
       }
     >
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5">
         <QueryFrame query={members} skeleton={<ListSkeleton rows={3} />}>
           {visible.length === 0 ? (
           <EmptyState emoji="👤" title="没有这样的成员" hint="点右上角邀请一位家人进来" />
         ) : (
           <div className="flex flex-col gap-3">
-            <div className="overflow-hidden rounded-card border border-border">
+            <div className="surface-card overflow-hidden rounded-card border border-border bg-surface">
               {visible.map((one, index) => {
                 const isSelf = one.id === meId;
                 return (
@@ -107,18 +107,24 @@ export function MembersPage() {
                     key={one.id}
                     aria-label={one.name}
                     className={
-                      'flex flex-wrap items-center gap-3 px-3.5 py-3 ' +
-                      (index ? 'border-t border-border' : '')
+                      'flex flex-wrap items-center gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-muted/35 ' +
+                      (index ? 'border-t border-border/80' : '')
                     }
                   >
-                    <span className="text-2xl">{one.avatarEmoji}</span>
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted/70 text-2xl ring-1 ring-border/60">
+                      {one.avatarEmoji}
+                    </span>
                     <div className="min-w-[160px] flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="truncate text-[15px] font-semibold">{one.name}</span>
-                        {isSelf ? <span className="text-[12px] text-accent">我</span> : null}
+                        {isSelf ? (
+                          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent">
+                            我
+                          </span>
+                        ) : null}
                         <span
                           className={
-                            'rounded-full px-2 py-0.5 text-[11px] font-medium ' +
+                            'rounded-full px-2.5 py-0.5 text-[11px] font-medium ' +
                             (one.disabledAt ? 'bg-muted text-ink-soft' : 'bg-accent-soft text-accent')
                           }
                         >
@@ -134,10 +140,10 @@ export function MembersPage() {
                       </p>
                     </div>
                     {canManage(one) ? (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1">
                         <Button
                           variant="ghost"
-                          className="h-9 px-2 text-[13px]"
+                          className="h-9 rounded-full px-3 text-[13px]"
                           aria-label={`编辑${one.name}`}
                           onClick={() => setEditing(one)}
                         >
@@ -146,7 +152,7 @@ export function MembersPage() {
                         {isSelf ? null : (
                           <Button
                             variant="ghost"
-                            className={'h-9 px-2 text-[13px] ' + (one.disabledAt ? 'text-accent' : 'text-danger')}
+                            className={'h-9 rounded-full px-3 text-[13px] ' + (one.disabledAt ? 'text-accent' : 'text-danger')}
                             aria-label={`${one.disabledAt ? '恢复' : '停用'}${one.name}`}
                             onClick={() => setAsk({ kind: 'status', member: one })}
                           >
@@ -161,7 +167,7 @@ export function MembersPage() {
             </div>
 
             {/* 谁能做什么，写在页面上比让人猜要好——这一页本来就是解释权限的地方 */}
-            <dl className="rounded-card bg-muted/50 px-3.5 py-3 text-[12px] leading-relaxed text-ink-soft">
+            <dl className="surface-card rounded-card border border-border bg-surface/90 px-4 py-3.5 text-[12px] leading-relaxed text-ink-soft">
               <div className="flex gap-2">
                 <dt className="w-[70px] shrink-0 font-medium text-ink">家庭管理员</dt>
                 <dd>全部功能：成员、财务、备份，也能指定新的家庭管理员</dd>
@@ -191,18 +197,20 @@ export function MembersPage() {
             pendingInvites.map((one, index) => (
               <div
                 key={one.id}
-                className={'flex items-center gap-2.5 px-3.5 py-3 ' + (index ? 'border-t border-border' : '')}
+                className={'flex items-center gap-3 px-4 py-3 ' + (index ? 'border-t border-border/80' : '')}
               >
-                <span className="text-xl">{one.avatarEmoji}</span>
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warm-soft text-lg">
+                  {one.avatarEmoji}
+                </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px]">{one.memberName}</p>
+                  <p className="truncate text-[14px] font-medium">{one.memberName}</p>
                   <p className="mt-0.5 text-[12px] text-ink-soft">
                     {memberRoleLabel(one.role)} · {expiryLabel(one.expiresAt)}
                   </p>
                 </div>
                 <Button
                   variant="ghost"
-                  className="h-8 shrink-0 px-2 text-[13px] text-ink-soft"
+                  className="h-8 shrink-0 rounded-full px-2.5 text-[13px] text-ink-soft"
                   aria-label={`撤销${one.memberName}的邀请`}
                   onClick={() => setAsk({ kind: 'revoke', invitation: one })}
                 >

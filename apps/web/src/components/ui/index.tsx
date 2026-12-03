@@ -6,15 +6,19 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react
    形状和 shadcn 对齐，等接入真正的 shadcn 组件时可以平替。 */
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium ' +
-  'transition-[background-color,color,box-shadow,transform] duration-150 ' +
+  'inline-flex items-center justify-center gap-2 rounded-[10px] text-sm font-medium ' +
+  'transition-[background-color,border-color,color,box-shadow,transform,filter] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 ' +
-  'focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-50 active:scale-[.985]';
+  'focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-50 active:scale-[.97]';
 
 const variants = {
-  primary: 'bg-accent text-on-accent hover:brightness-110 active:brightness-95',
-  ghost: 'text-ink-soft hover:bg-muted hover:text-ink',
-  outline: 'border border-border bg-surface text-ink hover:bg-muted',
+  primary:
+    'bg-accent text-on-accent shadow-[0_1px_2px_oklch(0.2_0.04_158/0.2),inset_0_1px_0_oklch(1_0_0/0.14)] ' +
+    'hover:brightness-108 active:brightness-95',
+  ghost: 'text-ink-soft hover:bg-muted/80 hover:text-ink',
+  outline:
+    'border border-border/85 bg-surface text-ink shadow-[0_1px_2px_oklch(0.25_0.02_60/0.03)] ' +
+    'hover:border-border hover:bg-muted/65',
 } as const;
 
 export function buttonClass(variant: keyof typeof variants = 'primary', className = '') {
@@ -33,9 +37,10 @@ export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInpu
   return (
     <input
       className={
-        'h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm text-ink ' +
-        'placeholder:text-ink-soft/70 transition-[border-color,box-shadow] duration-150 ' +
-        'hover:border-ink-soft/40 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 ' +
+        'h-10 w-full rounded-[10px] border border-border/85 bg-surface px-3.5 text-sm text-ink ' +
+        'placeholder:text-ink-soft/65 shadow-[inset_0_1px_2px_oklch(0.25_0.02_60/0.025)] ' +
+        'transition-[border-color,box-shadow] duration-150 ' +
+        'hover:border-ink-soft/40 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/20 ' +
         `disabled:opacity-50 ${className}`
       }
       {...props}
@@ -45,14 +50,14 @@ export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInpu
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-card border border-border bg-surface ${className}`}>{children}</div>
+    <div className={`surface-card rounded-card border border-border/80 bg-surface ${className}`}>{children}</div>
   );
 }
 
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
-    <div className="mb-2 flex items-baseline justify-between px-1">
-      <h2 className="text-[13px] font-semibold tracking-wide text-ink-soft">{children}</h2>
+    <div className="mb-2.5 flex items-baseline justify-between px-1">
+      <h2 className="text-[13px] font-semibold tracking-[0.02em] text-ink-soft">{children}</h2>
       {right}
     </div>
   );
@@ -76,15 +81,25 @@ export function Checkbox({
       aria-checked={checked}
       aria-label={label}
       disabled={disabled}
-      onClick={onChange}
+      onClick={() => {
+        navigator.vibrate?.(8);
+        onChange();
+      }}
       className={
-        'grid size-[22px] shrink-0 place-items-center rounded-full border transition-[background-color,border-color,transform] ' +
-        'duration-150 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ' +
+        'grid size-[22px] shrink-0 place-items-center rounded-full border transition-[background-color,border-color,transform,box-shadow] ' +
+        'duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ' +
         'disabled:opacity-40 ' +
-        (checked ? 'border-accent bg-accent text-on-accent' : 'border-border hover:border-ink-soft/50')
+        (checked
+          ? 'border-accent bg-accent text-on-accent shadow-[0_1px_3px_oklch(0.3_0.07_158/0.25)]'
+          : 'border-border bg-surface hover:border-accent/60')
       }
     >
-      <svg viewBox="0 0 24 24" className={`size-3 ${checked ? 'opacity-100' : 'opacity-0'}`}>
+      <svg
+        viewBox="0 0 24 24"
+        className={`size-3 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+          checked ? 'scale-100 opacity-100' : 'scale-75 opacity-0'
+        }`}
+      >
         <path
           d="M4 12.5l5.2 5.2L20 6.8"
           fill="none"
@@ -99,9 +114,9 @@ export function Checkbox({
 }
 
 export const selectClass =
-  'h-9 rounded-lg border border-border bg-surface px-2 text-[13px] text-ink ' +
-  'transition-colors duration-150 hover:border-ink-soft/40 focus:border-accent focus:outline-none ' +
-  'focus:ring-2 focus:ring-accent/25 disabled:opacity-50';
+  'h-9 rounded-[10px] border border-border/85 bg-surface px-2.5 text-[13px] text-ink ' +
+  'transition-[border-color,box-shadow] duration-150 hover:border-ink-soft/40 focus:border-accent focus:outline-none ' +
+  'focus:ring-[3px] focus:ring-accent/20 disabled:opacity-50';
 
 /** 分段控件：同一页里切视图用，不占一个导航位。 */
 export function Segmented<T extends string>({
@@ -117,7 +132,7 @@ export function Segmented<T extends string>({
   label?: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="inline-flex rounded-lg border border-border bg-muted p-0.5">
+    <div role="tablist" aria-label={label} className="inline-flex rounded-[10px] border border-border/75 bg-muted/85 p-1">
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -128,9 +143,10 @@ export function Segmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(option.value)}
             className={
-              'rounded-[7px] px-3 py-1.5 text-[13px] transition-colors duration-150 ' +
+              'rounded-[7px] px-3 py-1.5 text-[13px] transition-[background-color,color,box-shadow,transform] duration-150 ' +
+              'ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[.97] ' +
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ' +
-              (active ? 'bg-surface font-medium text-ink shadow-sm' : 'text-ink-soft hover:text-ink')
+              (active ? 'bg-surface font-medium text-ink shadow-xs' : 'text-ink-soft hover:text-ink')
             }
           >
             {option.label}
@@ -198,7 +214,7 @@ export function Dialog({
   return createPortal(
     <div
       className={
-        'fixed inset-0 z-50 flex justify-center bg-black/35 backdrop-blur-[2px] ' +
+        'fixed inset-0 z-50 flex justify-center bg-black/40 backdrop-blur-[3px] animate-[scrim-in_180ms_ease-out_both] ' +
         (centered ? 'items-center p-4' : 'items-end p-0 sm:items-center sm:p-4')
       }
       onMouseDown={(event) => {
@@ -212,26 +228,35 @@ export function Dialog({
         data-dialog-place={place}
         style={{ maxWidth, maxHeight }}
         className={
-          'flex w-full flex-col border border-border bg-surface shadow-xl ' +
-          (centered ? 'rounded-card' : 'rounded-t-card sm:rounded-card')
+          'flex w-full flex-col border border-border/85 bg-surface shadow-2xl ' +
+          (centered
+            ? 'rounded-2xl animate-[dialog-modal-in_200ms_cubic-bezier(0.23,1,0.32,1)_both]'
+            : 'rounded-t-[20px] animate-[dialog-sheet-in_240ms_cubic-bezier(0.32,0.72,0,1)_both] sm:rounded-2xl sm:animate-[dialog-modal-in_200ms_cubic-bezier(0.23,1,0.32,1)_both]')
         }
       >
+        {!centered ? (
+          <div aria-hidden="true" className="flex justify-center pt-2 sm:hidden">
+            <span className="h-1 w-9 rounded-full bg-border" />
+          </div>
+        ) : null}
         {titleBar ? (
-        <div className="flex items-start gap-3 border-b border-border px-4 py-3">
-          <h2 className="flex-1 text-[15px] font-semibold">{title}</h2>
+        <div className="flex items-center gap-3 border-b border-border/70 px-4 py-3">
+          <h2 className="flex-1 text-[15px] font-semibold tracking-[-0.01em]">{title}</h2>
           <button
             type="button"
             aria-label="关闭"
             onClick={onClose}
-            className="-mr-2.5 -my-1.5 grid size-11 place-items-center rounded-lg text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-ink"
+            className="-mr-2.5 -my-1.5 grid size-11 shrink-0 place-items-center rounded-xl text-ink-soft transition-[background-color,color,transform] duration-150 hover:bg-muted hover:text-ink active:scale-95"
           >
-            ✕
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
           </button>
         </div>
         ) : null}
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">{children}</div>
         {footer ? (
-          <div className="border-t border-border px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] sm:pb-3">
+          <div className="border-t border-border/70 bg-muted/20 px-4 py-3 pb-[calc(12px+env(safe-area-inset-bottom))] sm:pb-3">
             {footer}
           </div>
         ) : null}
@@ -260,16 +285,16 @@ export function Page({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1160px] flex-col px-4 pb-24 pt-6 lg:mx-0 lg:px-8 lg:pb-8">
+    <div className="mx-auto flex min-h-full w-full max-w-[1180px] flex-col px-4 pb-24 pt-6 lg:mx-0 lg:px-8 lg:pb-8 lg:pt-7">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          {subtitle ? <p className="mt-1 text-sm text-ink-soft">{subtitle}</p> : null}
+          <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.025em] sm:text-[26px]">{title}</h1>
+          {subtitle ? <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-soft">{subtitle}</p> : null}
         </div>
         {actions}
       </header>
       {toolbar ? <div className="mt-4 shrink-0">{toolbar}</div> : null}
-      <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:items-stretch">
+      <div className="mt-5 flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:items-stretch">
         {children}
       </div>
     </div>
@@ -294,14 +319,14 @@ export function Panel({
   return (
     <section
       className={
-        'flex min-h-0 flex-col overflow-hidden rounded-card border border-border bg-surface ' +
+        'surface-card flex min-h-0 flex-col overflow-hidden rounded-card border border-border/80 bg-surface ' +
         (grow ? 'flex-1 ' : 'flex-none ') +
         className
       }
     >
       {title ? (
-        <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-border px-3.5 py-2.5">
-          <h2 className="truncate text-[13px] font-semibold text-ink-soft">{title}</h2>
+        <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-border/65 bg-muted/20 px-4 py-2.5">
+          <h2 className="truncate text-[13px] font-semibold tracking-[0.015em] text-ink-soft">{title}</h2>
           {right}
         </div>
       ) : null}
@@ -321,10 +346,12 @@ export function EmptyState({
   hint?: ReactNode;
 }) {
   return (
-    <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-      <span className="text-3xl opacity-80">{emoji}</span>
-      <p className="text-sm font-medium">{title}</p>
-      {hint ? <p className="text-[13px] text-ink-soft">{hint}</p> : null}
+    <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-2.5 px-6 py-10 text-center">
+      <span className="grid size-12 place-items-center rounded-2xl bg-muted/75 text-2xl shadow-[inset_0_0_0_1px_oklch(0.5_0.02_60/0.08)]">
+        {emoji}
+      </span>
+      <p className="text-sm font-medium text-ink">{title}</p>
+      {hint ? <p className="max-w-[260px] text-[13px] leading-relaxed text-ink-soft">{hint}</p> : null}
     </div>
   );
 }

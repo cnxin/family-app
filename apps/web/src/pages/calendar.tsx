@@ -9,8 +9,9 @@ import {
   startOfMonth,
   toDateStr,
 } from '../components/calendar-month';
-import { AgendaFlow, MODULE_ICON, MonthBoard, WeekColumns } from '../components/calendar-views';
+import { AgendaFlow, MODULE_NAV_KEY, MODULE_TINT, MonthBoard, WeekColumns } from '../components/calendar-views';
 import { EventForm } from '../components/event-form';
+import { NavIcon } from '../components/nav-icon';
 import { useCalendarEntries, useDeleteCalendarEvent } from '../lib/queries';
 import { MISSING_TARGET, toNewRoute } from '../lib/routes';
 import { pushToast } from '../lib/toast';
@@ -115,23 +116,23 @@ function EntryRow({
   const canRemind = entry.date >= toDateStr(new Date()) && entry.status !== 'done';
 
   return (
-    <div className="flex items-start gap-2 border-b border-border px-3 py-2.5 last:border-b-0">
+    <div className="flex items-start gap-2.5 border-b border-border/70 px-4 py-3 last:border-b-0">
       <button
         type="button"
         disabled={own}
         onClick={() => open(entry)}
         className={
-          'flex min-w-0 flex-1 items-start gap-2.5 rounded-lg text-left transition-colors duration-150 ' +
-          (own ? 'cursor-default' : 'hover:bg-muted')
+          'flex min-w-0 flex-1 items-start gap-3 rounded-lg text-left transition-colors duration-150 ' +
+          (own ? 'cursor-default' : 'hover:text-accent')
         }
       >
-        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-[13px]">
-          {MODULE_ICON[entry.module]}
+        <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${MODULE_TINT[entry.module]}`}>
+          <NavIcon name={MODULE_NAV_KEY[entry.module]} size={15} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">{entry.title}</span>
-            <span className="shrink-0 text-[12px] text-ink-soft">{metaOf(entry)}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{entry.title}</span>
+            <span className="shrink-0 rounded-full bg-muted/75 px-2 py-0.5 text-[11px] text-ink-soft">{metaOf(entry)}</span>
           </span>
           {entry.module !== 'menu' && entry.summary ? (
             <span className="mt-0.5 line-clamp-2 block text-[12px] text-ink-soft">
@@ -149,9 +150,9 @@ function EntryRow({
               (entry.module === 'task' ? `&occurrenceDate=${entry.date}` : '')
             }
             aria-label={`提醒${entry.title}`}
-            className="grid size-8 place-items-center rounded-lg text-[13px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-accent"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-accent"
           >
-            🔔
+            <NavIcon name="reminders" size={15} />
           </Link>
         ) : null}
         {canManage ? (
@@ -160,17 +161,21 @@ function EntryRow({
               type="button"
               aria-label={`编辑${entry.title}`}
               onClick={onEdit}
-              className="grid size-8 place-items-center rounded-lg text-[13px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-accent"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-accent"
             >
-              ✎
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="block h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M16.5 4.5a2.12 2.12 0 0 1 3 3L8 19l-4 1 1-4Z" />
+              </svg>
             </button>
             <button
               type="button"
               aria-label={`删除${entry.title}`}
               onClick={onDelete}
-              className="grid size-8 place-items-center rounded-lg text-[13px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-danger"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft transition-colors duration-150 hover:bg-danger/10 hover:text-danger"
             >
-              🗑
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="block h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4.5 7h15M9.5 7V4.75a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M6.75 7l.8 11.5a1.75 1.75 0 0 0 1.75 1.65h5.4a1.75 1.75 0 0 0 1.75-1.65L17.25 7" />
+              </svg>
             </button>
           </>
         ) : null}
@@ -273,29 +278,33 @@ export function CalendarPage() {
           />
           {view === 'agenda' ? null : (
             <>
-              <button
-                type="button"
-                aria-label="上一段"
-                onClick={() => step(-1)}
-                className="grid size-8 place-items-center rounded-lg text-ink-soft transition-colors duration-150 hover:bg-muted"
-              >
-                ‹
-              </button>
-              <span className="min-w-[7.5rem] text-center text-sm font-medium">{periodLabel}</span>
-              <button
-                type="button"
-                aria-label="下一段"
-                onClick={() => step(1)}
-                className="grid size-8 place-items-center rounded-lg text-ink-soft transition-colors duration-150 hover:bg-muted"
-              >
-                ›
-              </button>
-              <Button variant="ghost" className="h-8 px-2 text-[13px]" onClick={() => setAnchor(new Date())}>
+              <div className="flex items-center gap-0.5 rounded-[10px] border border-border/80 bg-surface p-0.5">
+                <button
+                  type="button"
+                  aria-label="上一段"
+                  onClick={() => step(-1)}
+                  className="flex h-8 w-8 items-center justify-center rounded-[7px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-ink"
+                >
+                  ‹
+                </button>
+                <span className="min-w-[7.5rem] px-1 text-center text-[13px] font-semibold tabular-nums">{periodLabel}</span>
+                <button
+                  type="button"
+                  aria-label="下一段"
+                  onClick={() => step(1)}
+                  className="flex h-8 w-8 items-center justify-center rounded-[7px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-ink"
+                >
+                  ›
+                </button>
+              </div>
+              <Button variant="ghost" className="h-8 px-2.5 text-[13px]" onClick={() => setAnchor(new Date())}>
                 回今天
               </Button>
             </>
           )}
-          <span className="ml-auto text-[12px] text-ink-soft">共 {rows.length} 项</span>
+          <span className="ml-auto rounded-full bg-muted/75 px-2.5 py-0.5 text-[12px] font-medium tabular-nums text-ink-soft">
+            共 {rows.length} 项
+          </span>
         </div>
       }
     >

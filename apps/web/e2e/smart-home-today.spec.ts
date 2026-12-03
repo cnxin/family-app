@@ -135,7 +135,7 @@ test('家里页图块写设备状况；滤芯低进「需要留意」，点「�
   await expect(page.locator('[data-today-devices]')).toBeVisible();
   await (isMobile ? page.getByRole('link', { name: '家里' }) : page.getByRole('link', { name: '家里（全部功能）' })).click();
   const tile = page.locator('[data-home-tile="smart-home"]');
-  await expect(tile.locator('[data-home-status]')).toHaveText(/^5 台设备 · /);
+  await expect(tile.locator('[data-home-badge]')).toHaveCount(0);
 
   await apiClient(request).put('/smart-home/webhook-settings/rules', {
     ...RULES_OFF,
@@ -160,7 +160,7 @@ test('家里页图块写设备状况；滤芯低进「需要留意」，点「�
   await expect(panel).toHaveCount(0);
   await expect(page).toHaveURL(/\/house\/smart-home$/);
 
-  // 有留意时图块先说留意（「稍后」只藏今天页的卡，家里图块照样说）
+  // 有留意时图块右上角显示红色数字角标（「稍后」只藏今天页的卡，家里图块角标照常显示）
   await page.getByRole('link', { name: '家里（全部功能）' }).click();
-  await expect(tile.locator('[data-home-status]')).toHaveText('厨下净水的滤芯快用完了');
+  await expect(tile.locator('[data-home-badge]')).toHaveText('1');
 });

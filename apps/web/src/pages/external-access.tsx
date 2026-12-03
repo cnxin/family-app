@@ -131,7 +131,7 @@ export function ExternalAccessPage() {
           {configured && !restricted ? (
             <Button
               variant="outline"
-              className="min-h-11 px-3.5"
+              className="min-h-10 rounded-full px-4 text-[13px]"
               disabled={refresh.isPending || overview.isFetching}
               onClick={() => void handleRefresh()}
             >
@@ -140,7 +140,7 @@ export function ExternalAccessPage() {
           ) : null}
           <SoftLink
             to="/house/external-access/settings"
-            className="inline-flex min-h-11 items-center rounded-lg border border-border bg-surface px-3.5 text-sm transition-colors duration-150 hover:bg-muted"
+            className="inline-flex min-h-10 items-center rounded-full border border-border bg-surface px-4 text-[13px] font-medium transition-colors duration-150 hover:bg-muted"
           >
             设置
           </SoftLink>

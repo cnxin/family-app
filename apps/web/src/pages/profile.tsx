@@ -30,7 +30,7 @@ function ToggleRow({
   onChange: () => void;
 }) {
   return (
-    <div className="flex items-start gap-3 border-b border-border px-3.5 py-3 last:border-b-0">
+    <div className="flex items-start gap-3 border-b border-border/80 px-4 py-3 transition-colors duration-150 last:border-b-0 hover:bg-muted/25">
       <div className="min-w-0 flex-1">
         <p className="text-[14px] font-medium">{title}</p>
         <p className="mt-0.5 text-[12px] leading-relaxed text-ink-soft">{hint}</p>
@@ -71,17 +71,19 @@ export function ProfilePage() {
       title="我的"
       subtitle={`${member?.name ?? ''} · ${member ? memberRoleLabel(member.role) : ''}`}
       actions={
-        <Button variant="outline" className="h-9 px-3 text-[13px]" onClick={() => setLogoutOpen(true)}>
+        <Button variant="outline" className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setLogoutOpen(true)}>
           退出登录
         </Button>
       }
     >
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <Panel title="我的档案" grow={false}>
-          <div className="flex items-center gap-3 px-3.5 py-3.5">
-            <span className="text-3xl">{member?.avatarEmoji}</span>
+          <div className="flex items-center gap-3.5 border-b border-border/80 px-4 py-4">
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent-soft via-warm-soft/60 to-surface text-3xl ring-1 ring-border/60">
+              {member?.avatarEmoji}
+            </span>
             <div className="min-w-0">
-              <p className="text-[15px] font-semibold">{member?.name}</p>
+              <p className="text-[16px] font-semibold tracking-[-0.01em]">{member?.name}</p>
               <p className="mt-0.5 text-[12px] text-ink-soft">
                 {member ? memberRoleLabel(member.role) : ''} · 账号 {account?.loginName ?? '未加载'}
               </p>
@@ -89,7 +91,7 @@ export function ProfilePage() {
             {manager ? (
               <SoftLink
                 to="/house/members"
-                className="ml-auto shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] text-accent transition-colors duration-150 hover:bg-muted"
+                className="ml-auto shrink-0 rounded-full border border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-accent transition-colors duration-150 hover:bg-muted"
               >
                 改名字 / 头像 →
               </SoftLink>
@@ -188,7 +190,7 @@ export function ProfilePage() {
                 ? '这个账号还没设过密码，建议现在设一个。'
                 : '换密码之后，别的设备上的登录都会失效，这台不受影响。'}
             </p>
-            <Button className="mt-2.5 h-9 px-3 text-[13px]" onClick={() => setPasswordOpen(true)}>
+            <Button className="mt-3 h-9 rounded-full px-4 text-[13px]" onClick={() => setPasswordOpen(true)}>
               {account?.requiresPasswordSetup ? '设置密码' : '修改密码'}
             </Button>
           </div>

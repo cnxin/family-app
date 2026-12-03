@@ -4,7 +4,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { AuthSetupStatus } from '@family/contracts';
 import { useAuth } from '../lib/auth';
 import { api, ApiError } from '../lib/api';
-import { Button, Input } from '../components/ui';
+import { NavIcon } from '../components/nav-icon';
+import { Button, Card, Input } from '../components/ui';
 import { applyTheme, readTheme } from '../lib/theme';
 
 const MIN_PASSWORD = 8;
@@ -73,27 +74,43 @@ export function SetupPage() {
     password.length > 0;
 
   return (
-    <div className="grid min-h-full place-items-center px-5 py-10">
-      <div className="w-full max-w-[360px]">
-        <h1 className="text-2xl font-semibold tracking-tight">建立家庭空间</h1>
-        <p className="mt-1.5 text-sm text-ink-soft">第一次使用：建好家庭和第一位管理员</p>
+    <div className="relative grid min-h-full place-items-center overflow-hidden px-5 py-10">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_60%_70%_at_50%_0%,var(--color-accent-soft),transparent)] opacity-75"
+      />
+      <Card className="relative w-full max-w-[408px] rounded-2xl p-6 sm:p-8">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-[0_4px_12px_oklch(0.25_0.06_158/0.25),inset_0_1px_0_oklch(1_0_0/0.2)]"
+          >
+            <NavIcon name="brand" size={22} strokeWidth={1.85} />
+          </span>
+          <div>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">建立家庭空间</h1>
+            <p className="mt-0.5 text-[13px] text-ink-soft">第一次使用：建好家庭和第一位管理员</p>
+          </div>
+        </div>
 
         {statusError ? (
-          <p role="alert" className="mt-6 text-[13px] text-danger">连不上服务器，稍后刷新再试。</p>
+          <p role="alert" className="mt-5 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger">
+            连不上服务器，稍后刷新再试。
+          </p>
         ) : null}
 
         {status?.initialized ? (
-          <div className="mt-6 rounded-xl border border-border bg-surface px-4 py-3 text-[13px] text-ink-soft" data-setup-done>
+          <div className="mt-6 rounded-xl border border-border bg-muted/30 px-4 py-3.5 text-[13px] leading-relaxed text-ink-soft" data-setup-done>
             这台服务器上的家庭已经建好了。有账号就去登录，还没有就找家里的管理员要一个邀请。
-            <div className="mt-3 flex gap-3">
-              <Link to="/" className="text-accent">去登录</Link>
-              <Link to="/join" className="text-accent">用邀请码加入</Link>
+            <div className="mt-3 flex gap-4 font-medium">
+              <Link to="/" className="text-accent hover:underline">去登录</Link>
+              <Link to="/join" className="text-accent hover:underline">用邀请码加入</Link>
             </div>
           </div>
         ) : null}
 
         {status && !status.initialized ? (
-          <form onSubmit={submit} className="mt-6 flex flex-col gap-3">
+          <form onSubmit={submit} className="mt-6 flex flex-col gap-3.5">
             <label className="flex flex-col gap-1.5">
               <span className="text-[13px] font-medium text-ink-soft">初始化密钥</span>
               <Input
@@ -127,14 +144,20 @@ export function SetupPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </label>
-            <p className="text-[12px] text-ink-soft">家庭时区先用这台设备的（{browserTimezone() ?? '上海'}），以后在家庭设置里能改。</p>
-            {error ? <p role="alert" className="text-[13px] text-danger">{error}</p> : null}
-            <Button type="submit" disabled={busy || !ready}>
+            <p className="text-[12px] leading-relaxed text-ink-soft">
+              家庭时区先用这台设备的（{browserTimezone() ?? '上海'}），以后在家庭设置里能改。
+            </p>
+            {error ? (
+              <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger">
+                {error}
+              </p>
+            ) : null}
+            <Button type="submit" className="mt-1 h-11 w-full" disabled={busy || !ready}>
               {busy ? '建立中…' : '建立家庭并登录'}
             </Button>
           </form>
         ) : null}
-      </div>
+      </Card>
     </div>
   );
 }

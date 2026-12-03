@@ -73,7 +73,7 @@ export function HouseMapPage() {
   };
 
   const editButton = (
-    <Button className="min-h-10" onClick={enterEdit}>
+    <Button className="min-h-10 rounded-full px-4" onClick={enterEdit}>
       编辑地图
     </Button>
   );
@@ -92,14 +92,14 @@ export function HouseMapPage() {
           focusRequest={locations.data ? focusRequest : null}
         />
       ) : (
-        <div className="flex h-full flex-col items-center justify-center rounded-card border border-border bg-surface">
+        <div className="surface-card flex h-full flex-col items-center justify-center rounded-card border border-border bg-surface">
           <EmptyState
             emoji="🗺️"
             title="还没有家庭地图"
             hint={manager ? '把扫地机 App 里的地图截个图传上来，框出房间就行；先用左边的清单也可以' : '管理员还没画地图，先在「清单」里按房间找'}
           />
           {manager ? (
-            <SoftLink to="/house/map/import" className={buttonClass('primary', 'mb-8')}>导入扫地机截图</SoftLink>
+            <SoftLink to="/house/map/import" className={buttonClass('primary', 'mb-8 rounded-full px-5')}>导入扫地机截图</SoftLink>
           ) : null}
         </div>
       )}
@@ -115,10 +115,10 @@ export function HouseMapPage() {
           <div className="flex flex-wrap items-center gap-2">
             {hasMap ? editButton : null}
             {hasMap ? (
-              <SoftLink to="/house/map/import" className={buttonClass('ghost', 'min-h-10 border border-border')}>重新导入</SoftLink>
+              <SoftLink to="/house/map/import" className={buttonClass('ghost', 'min-h-10 rounded-full border border-border bg-surface px-3.5')}>重新导入</SoftLink>
             ) : null}
             {hasMap ? (
-              <Button variant="ghost" className="min-h-10 border border-border" onClick={() => void exportMap()}>导出</Button>
+              <Button variant="ghost" className="min-h-10 rounded-full border border-border bg-surface px-3.5" onClick={() => void exportMap()}>导出</Button>
             ) : null}
           </div>
         ) : null

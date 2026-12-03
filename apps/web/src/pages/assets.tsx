@@ -61,20 +61,20 @@ function AssetCard({ asset, today }: { asset: HomeAsset; today: string }) {
   return (
     <SoftLink
       to={`/house/assets/${asset.id}`}
-      className="flex flex-col rounded-card border border-border px-3.5 py-3 transition-colors duration-150 hover:bg-muted"
+      className="surface-card flex flex-col rounded-card border border-border/80 bg-surface px-4 py-3.5 transition-[border-color,transform] duration-150 hover:border-accent/40 active:scale-[.99]"
     >
       <div className="flex items-start gap-3">
         <span
           className={
-            'grid size-10 shrink-0 place-items-center rounded-lg text-lg ' +
-            (asset.status === 'active' ? 'bg-accent-soft' : 'bg-muted opacity-70')
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-lg ' +
+            (asset.status === 'active' ? 'tint-amber' : 'bg-muted opacity-70')
           }
         >
           {CATEGORY_EMOJI[asset.category]}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="truncate text-[15px] font-semibold">{asset.name}</span>
+            <span className="truncate text-[15px] font-semibold text-ink">{asset.name}</span>
             {asset.status === 'retired' ? (
               <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-ink-soft">
                 已停用
@@ -88,11 +88,16 @@ function AssetCard({ asset, today }: { asset: HomeAsset; today: string }) {
           </p>
         </div>
       </div>
-      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border pt-2">
-        <span className={'truncate text-[12px] ' + (status.urgent ? 'text-warm' : 'text-ink-soft')}>
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/65 pt-2.5">
+        <span
+          className={
+            'truncate text-[12px] ' +
+            (status.urgent ? 'rounded-full bg-warm-soft px-2 py-0.5 font-medium text-warm' : 'text-ink-soft')
+          }
+        >
           {status.text}
         </span>
-        <span className="shrink-0 text-[12px] text-ink-soft">{asset.documents.length} 份资料</span>
+        <span className="shrink-0 text-[12px] tabular-nums text-ink-soft">{asset.documents.length} 份资料</span>
       </div>
     </SoftLink>
   );
@@ -168,7 +173,7 @@ export function AssetsPage() {
         </div>
       }
     >
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5 sm:p-4">
         <QueryFrame query={assets} skeleton={<ListSkeleton rows={4} />}>
           {visible.length === 0 ? (
           <EmptyState

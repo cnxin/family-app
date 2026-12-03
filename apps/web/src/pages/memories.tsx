@@ -52,7 +52,7 @@ export function MemoriesPage() {
       title="家庭回忆"
       subtitle="把值得记住的日常留在家里"
       actions={
-        <Button className="h-9 px-3 text-[13px]" onClick={() => setComposing(true)}>
+        <Button className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setComposing(true)}>
           + 记一条
         </Button>
       }
@@ -71,7 +71,7 @@ export function MemoriesPage() {
             />
             <Button
               variant="outline"
-              className="h-9 shrink-0 px-3 text-[13px]"
+              className="h-9 shrink-0 rounded-full px-3.5 text-[13px]"
               onClick={() => setQ(draft)}
             >
               搜索
@@ -79,7 +79,7 @@ export function MemoriesPage() {
             {q ? (
               <Button
                 variant="ghost"
-                className="h-9 shrink-0 px-2 text-[13px]"
+                className="h-9 shrink-0 rounded-full px-2.5 text-[13px]"
                 onClick={() => {
                   setDraft('');
                   setQ('');
@@ -106,8 +106,8 @@ export function MemoriesPage() {
                 className={
                   'rounded-full border px-2.5 py-1 text-[13px] transition-colors duration-150 ' +
                   (category === value
-                    ? 'border-accent bg-accent-soft text-accent'
-                    : 'border-border text-ink-soft hover:bg-muted')
+                    ? 'border-accent bg-accent-soft font-medium text-accent'
+                    : 'border-border bg-surface text-ink-soft hover:bg-muted')
                 }
                 onClick={() => setCategory(value)}
               >
@@ -118,7 +118,7 @@ export function MemoriesPage() {
         </div>
       }
     >
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5">
         <QueryFrame query={list} skeleton={<ListSkeleton rows={3} />}>
           {rows.length === 0 ? (
           <EmptyState
@@ -127,7 +127,7 @@ export function MemoriesPage() {
             hint="从一顿饭、一次出行，或者平常的一天开始"
           />
         ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {rows.map((memory) => {
               const cover = memory.photos[0];
               return (
@@ -136,33 +136,37 @@ export function MemoriesPage() {
                   type="button"
                   aria-label={memory.title}
                   onClick={() => setSelected(memory)}
-                  className="overflow-hidden rounded-card border border-border text-left transition-colors duration-150 hover:bg-muted"
+                  className="surface-card group flex flex-col overflow-hidden rounded-card border border-border bg-surface text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/35"
                 >
                   {cover ? (
-                    <img
-                      src={memoryPhotoSrc(cover.contentUrl)}
-                      alt=""
-                      className="aspect-[16/9] w-full object-cover"
-                    />
+                    <div className="aspect-[16/9] w-full overflow-hidden bg-muted">
+                      <img
+                        src={memoryPhotoSrc(cover.contentUrl)}
+                        alt=""
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
+                    </div>
                   ) : (
-                    <div className="grid aspect-[16/9] w-full place-items-center bg-accent-soft text-3xl">
+                    <div className="flex aspect-[16/9] w-full items-center justify-center bg-gradient-to-br from-warm-soft via-accent-soft/55 to-surface text-3xl">
                       {MEMORY_CATEGORY_EMOJI[memory.category]}
                     </div>
                   )}
-                  <div className="px-3.5 py-3">
+                  <div className="flex flex-1 flex-col p-4">
                     <div className="flex items-center gap-2">
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-ink-soft">
+                      <span className="rounded-full px-2.5 py-0.5 text-[11px] font-medium tint-plum">
                         {MEMORY_CATEGORY_LABELS[memory.category]}
                       </span>
-                      <span className="ml-auto text-[12px] text-ink-soft">
+                      <span className="ml-auto text-[12px] tabular-nums text-ink-soft">
                         {memoryDateLabel(memory.happenedOn)}
                       </span>
                     </div>
-                    <p className="mt-1.5 line-clamp-2 text-[15px] font-semibold">{memory.title}</p>
+                    <p className="mt-2 line-clamp-2 text-[15px] font-semibold tracking-[-0.01em] group-hover:text-accent">
+                      {memory.title}
+                    </p>
                     {memory.story ? (
-                      <p className="mt-1 line-clamp-2 text-[13px] text-ink-soft">{memory.story}</p>
+                      <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-ink-soft">{memory.story}</p>
                     ) : null}
-                    <p className="mt-2 text-[12px] text-ink-soft">
+                    <p className="mt-auto pt-3 text-[12px] text-ink-soft">
                       {memory.createdBy.name}
                       {memory.photos.length ? ` · ${memory.photos.length} 张照片` : ''}
                     </p>

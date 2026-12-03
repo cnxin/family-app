@@ -51,7 +51,7 @@ function ItemRow({
   const confirmation = item.inventoryConfirmation;
 
   return (
-    <div className="flex items-start gap-3 border-b border-border px-3 py-2.5 last:border-b-0">
+    <div className="flex items-start gap-3 border-b border-border/70 px-4 py-3 transition-colors duration-150 last:border-b-0 hover:bg-muted/30">
       <div className="pt-0.5">
         <Checkbox
           checked={item.checked}
@@ -64,7 +64,7 @@ function ItemRow({
       <div className="min-w-0 flex-1">
         <p
           className={
-            'text-sm ' + (item.checked ? 'text-ink-soft line-through' : 'font-medium text-ink')
+            'text-[14.5px] ' + (item.checked ? 'text-ink-soft line-through' : 'font-medium text-ink')
           }
         >
           {name}
@@ -72,7 +72,7 @@ function ItemRow({
         {breakdown ? (
           <p className="mt-0.5 text-[12px] text-ink-soft">{breakdown}</p>
         ) : item.totalQty ? (
-          <p className="mt-0.5 text-[12px] text-ink-soft">
+          <p className="mt-0.5 text-[12px] font-medium tabular-nums text-ink-soft">
             {num(item.totalQty)} {item.unit ?? ''}
           </p>
         ) : null}
@@ -81,7 +81,7 @@ function ItemRow({
       {confirmation ? (
         <span
           className={
-            'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ' +
+            'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ' +
             (confirmation.reversedAt ? 'bg-muted text-ink-soft' : 'bg-accent-soft text-accent')
           }
         >
@@ -90,7 +90,7 @@ function ItemRow({
       ) : item.checked ? (
         <Button
           variant="outline"
-          className="h-8 shrink-0 px-2.5 text-[12px] text-accent"
+          className="h-8 shrink-0 rounded-full border-accent/30 bg-accent-soft/55 px-3 text-[12px] font-semibold text-accent hover:bg-accent hover:text-on-accent"
           onClick={onStock}
         >
           入库
@@ -101,9 +101,11 @@ function ItemRow({
         type="button"
         aria-label={`删除${name}`}
         onClick={onDelete}
-        className="-mr-1 grid size-8 shrink-0 place-items-center rounded-lg text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-danger"
+        className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-soft/75 transition-colors duration-150 hover:bg-danger/10 hover:text-danger"
       >
-        🗑
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="block h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4.5 7h15M9.5 7V4.75a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M6.75 7l.8 11.5a1.75 1.75 0 0 0 1.75 1.65h5.4a1.75 1.75 0 0 0 1.75-1.65L17.25 7" />
+        </svg>
       </button>
     </div>
   );
@@ -276,9 +278,15 @@ export function ShoppingView() {
             </Button>
           )}
           {items.length ? (
-            <span className="text-[13px] text-ink-soft">
-              已买 {done}/{items.length}
-            </span>
+            <div className="flex items-center gap-2 rounded-full bg-surface px-3 py-1 text-[12.5px] font-medium tabular-nums text-ink-soft ring-1 ring-inset ring-border/75">
+              <span aria-hidden="true" className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
+                <span
+                  className="block h-full rounded-full bg-accent transition-[width] duration-200 ease-out"
+                  style={{ width: `${Math.round((done / items.length) * 100)}%` }}
+                />
+              </span>
+              <span>已买 {done}/{items.length}</span>
+            </div>
           ) : null}
         </div>
       }
@@ -300,7 +308,7 @@ export function ShoppingView() {
             hint={
               <>
                 去
-                <Link to="/eat/kitchen" className="mx-1 text-accent">
+                <Link to="/eat/kitchen" className="mx-1 font-medium text-accent hover:underline">
                   厨房
                 </Link>
                 接单后生成，或在右边手动添加
@@ -310,7 +318,7 @@ export function ShoppingView() {
         ) : (
           groups.map(([category, rows]) => (
             <div key={category}>
-              <p className="sticky top-0 z-10 border-b border-border bg-surface/90 px-3.5 py-1.5 text-[12px] font-medium text-ink-soft backdrop-blur">
+              <p className="sticky top-0 z-10 border-b border-border/70 bg-muted/45 px-4 py-1.5 text-[11.5px] font-semibold tracking-wide text-ink-soft backdrop-blur-md">
                 {category}
               </p>
               {rows.map((item) => (

@@ -7,6 +7,12 @@ import { SoftLink } from './soft-link';
 
 const ORDER: Menu['mealType'][] = ['breakfast', 'lunch', 'dinner'];
 
+const MEAL_DOT: Record<Menu['mealType'], string> = {
+  breakfast: 'bg-warm/75',
+  lunch: 'bg-accent/80',
+  dinner: 'bg-ink-soft/65',
+};
+
 /** 一道菜的小方块：有照片用照片，没有就用分类 emoji 兜底，别留空洞。 */
 function DishTile({ item }: { item: MenuItem }) {
   const photo = item.dish.photoUrl;
@@ -17,8 +23,8 @@ function DishTile({ item }: { item: MenuItem }) {
         // 格子跟着卡片宽度缩，不能 shrink-0：四个 48px 的方块加间距是 210px，
         // 比卡片里能用的宽度还宽，实测撑出去 11px。max-w 是另一头的保险——
         // 只有一道菜的时候别把这一格拉成一条横幅
-        'grid h-12 min-w-0 max-w-[56px] flex-1 place-items-center overflow-hidden rounded-lg ' +
-        'bg-muted text-[19px] ' +
+        'grid h-12 min-w-0 max-w-[56px] flex-1 place-items-center overflow-hidden rounded-[10px] ' +
+        'bg-muted/75 text-[19px] ring-1 ring-inset ring-border/60 ' +
         (item.status === 'done' ? 'opacity-55' : '')
       }
     >
@@ -40,14 +46,15 @@ function MealCard({ menu, date }: { menu: Menu; date: string }) {
   return (
     <SoftLink
       to={live.length ? `/eat/kitchen?${query}` : `/eat/order?${query}`}
-      className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface p-3 transition-colors duration-150 hover:border-ink-soft/35 hover:bg-muted/40"
+      className="group surface-card flex min-w-0 flex-col overflow-hidden rounded-card border border-border/80 bg-surface p-3.5 transition-[border-color,background-color,transform] duration-150 hover:border-accent/40 hover:bg-surface active:scale-[.99]"
     >
       <div className="flex items-center gap-2">
-        <span className="text-[13px] font-semibold">{MEAL_LABELS[menu.mealType]}</span>
+        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${MEAL_DOT[menu.mealType]}`} />
+        <span className="text-[13.5px] font-semibold text-ink">{MEAL_LABELS[menu.mealType]}</span>
         {live.length ? (
           <span
             className={
-              'rounded-full px-1.5 py-0.5 text-[11px] ' +
+              'rounded-full px-2 py-0.5 text-[11px] font-medium ' +
               (done === live.length
                 ? 'bg-accent-soft text-accent'
                 : done
@@ -59,7 +66,7 @@ function MealCard({ menu, date }: { menu: Menu; date: string }) {
           </span>
         ) : null}
         {menu.chef ? (
-          <span className="ml-auto shrink-0 truncate text-[12px] text-ink-soft">
+          <span className="ml-auto shrink-0 truncate rounded-full bg-muted/70 px-2 py-0.5 text-[11.5px] text-ink-soft">
             {menu.chef.avatarEmoji} {menu.chef.name}
           </span>
         ) : null}
@@ -67,20 +74,24 @@ function MealCard({ menu, date }: { menu: Menu; date: string }) {
 
       {live.length ? (
         <>
-          <div className="mt-2.5 flex gap-1.5">
+          <div className="mt-3 flex gap-1.5">
             {live.slice(0, 3).map((item) => (
               <DishTile key={item.id} item={item} />
             ))}
             {live.length > 3 ? (
-              <span className="grid h-12 min-w-0 max-w-[56px] flex-1 place-items-center rounded-lg bg-muted text-[12px] text-ink-soft">
+              <span className="grid h-12 min-w-0 max-w-[56px] flex-1 place-items-center rounded-[10px] bg-muted/75 text-[12px] font-medium text-ink-soft ring-1 ring-inset ring-border/60">
                 +{live.length - 3}
               </span>
             ) : null}
           </div>
-          <p className="mt-2 line-clamp-2 text-[12.5px] leading-snug text-ink-soft">{names}</p>
+          <p className="mt-2.5 line-clamp-2 text-[12.5px] leading-relaxed text-ink-soft">{names}</p>
         </>
       ) : (
-        <p className="mt-2.5 text-[12.5px] text-ink-soft">还没点 · 去点一个 →</p>
+        <div className="mt-3 flex flex-1 items-center justify-center rounded-[10px] border border-dashed border-border/80 bg-muted/25 px-3 py-4 text-center transition-colors duration-150 group-hover:border-accent/35 group-hover:bg-accent-soft/30">
+          <p className="text-[12.5px] font-medium text-ink-soft transition-colors duration-150 group-hover:text-accent">
+            还没点 · 去点一个 →
+          </p>
+        </div>
       )}
     </SoftLink>
   );
@@ -104,9 +115,9 @@ export function TodayMeals({
 }) {
   if (pending) {
     return (
-      <div className="grid gap-2.5 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3">
         {ORDER.map((key) => (
-          <div key={key} className="rounded-card border border-border bg-surface p-3">
+          <div key={key} className="surface-card rounded-card border border-border/80 bg-surface p-3.5">
             <Skeleton className="h-4 w-12" />
             <Skeleton className="mt-3 h-12 w-full" />
             <Skeleton className="mt-2 h-3 w-2/3" />
@@ -130,11 +141,11 @@ export function TodayMeals({
   return (
     <div>
       {stale ? <StaleNotice onRetry={onRetry} /> : null}
-    <div className="grid gap-2.5 sm:grid-cols-3">
-      {byMeal.map((menu) => (
-        <MealCard key={menu.mealType} menu={menu} date={date} />
-      ))}
-    </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {byMeal.map((menu) => (
+          <MealCard key={menu.mealType} menu={menu} date={date} />
+        ))}
+      </div>
     </div>
   );
 }

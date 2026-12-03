@@ -118,13 +118,13 @@ export function PointsPage() {
           <div className="flex gap-1.5">
             <Button
               variant="outline"
-              className="h-9 px-3 text-[13px]"
+              className="h-9 rounded-full px-3.5 text-[13px]"
               disabled={!accountRows.length}
               onClick={() => setAdjustOpen(true)}
             >
               调整积分
             </Button>
-            <Button className="h-9 px-3 text-[13px]" onClick={() => setRewardForm('new')}>
+            <Button className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setRewardForm('new')}>
               + 新增奖励
             </Button>
           </div>
@@ -152,7 +152,7 @@ export function PointsPage() {
         </div>
       }
     >
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5">
         <QueryFrame query={activeQuery} skeleton={<ListSkeleton rows={4} />}>
           {mode === 'rewards' ? (
           <RewardGrid

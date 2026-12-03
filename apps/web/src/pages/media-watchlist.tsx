@@ -118,7 +118,7 @@ export function MediaWatchlistPage() {
             <span className="text-[13px] text-ink-soft">选了 {picked.length} 部</span>
             <Button
               variant="ghost"
-              className="h-9 px-3 text-[13px]"
+              className="h-9 rounded-full px-3 text-[13px]"
               onClick={() => {
                 setSelecting(false);
                 setPicked([]);
@@ -127,7 +127,7 @@ export function MediaWatchlistPage() {
               算了
             </Button>
             <Button
-              className="h-9 px-3 text-[13px]"
+              className="h-9 rounded-full px-3.5 text-[13px]"
               disabled={picked.length < 2}
               onClick={() =>
                 setPolling({
@@ -143,7 +143,7 @@ export function MediaWatchlistPage() {
           <div className="flex flex-wrap gap-1.5">
             <Button
               variant="outline"
-              className="h-9 px-3 text-[13px]"
+              className="h-9 rounded-full px-3.5 text-[13px]"
               onClick={() => {
                 setFilter('all');
                 setPicked([]);
@@ -152,7 +152,7 @@ export function MediaWatchlistPage() {
             >
               挑几部投票
             </Button>
-            <Button className="h-9 px-3 text-[13px]" onClick={() => setComposing(true)}>
+            <Button className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setComposing(true)}>
               + 加进片单
             </Button>
           </div>
@@ -173,7 +173,7 @@ export function MediaWatchlistPage() {
             />
             <Button
               variant="outline"
-              className="h-9 shrink-0 px-3 text-[13px]"
+              className="h-9 shrink-0 rounded-full px-3.5 text-[13px]"
               onClick={() => setSearch(draft)}
             >
               搜索
@@ -188,8 +188,8 @@ export function MediaWatchlistPage() {
                 className={
                   'rounded-full border px-2.5 py-1 text-[13px] transition-colors duration-150 ' +
                   (filter === value
-                    ? 'border-accent bg-accent-soft text-accent'
-                    : 'border-border text-ink-soft hover:bg-muted')
+                    ? 'border-accent bg-accent-soft font-medium text-accent'
+                    : 'border-border bg-surface text-ink-soft hover:bg-muted')
                 }
                 onClick={() => setFilter(value)}
               >
@@ -200,7 +200,7 @@ export function MediaWatchlistPage() {
         </div>
       }
     >
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5">
         <QueryFrame query={list} skeleton={<ListSkeleton rows={4} />}>
           {rows.length === 0 ? (
           <EmptyState
@@ -209,7 +209,7 @@ export function MediaWatchlistPage() {
             hint="想看什么就先加进来，回头挑一部定个日子"
           />
         ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {rows.map((entry) => (
               <MediaWatchlistCard
                 key={entry.id}

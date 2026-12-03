@@ -69,14 +69,14 @@ export function MemoryDetail({
       footer={
         <div className="flex flex-wrap items-center gap-2">
           {memory.canEdit && !archived ? (
-            <Button variant="outline" className="h-9 px-3 text-[13px]" onClick={onEdit}>
+            <Button variant="outline" className="h-9 rounded-full px-3.5 text-[13px]" onClick={onEdit}>
               编辑
             </Button>
           ) : null}
           {memory.canEdit ? (
             <Button
               variant="ghost"
-              className={'h-9 px-3 text-[13px] ' + (archived ? 'text-accent' : 'text-danger')}
+              className={'h-9 rounded-full px-3.5 text-[13px] ' + (archived ? 'text-accent' : 'text-danger')}
               disabled={setArchived.isPending}
               onClick={() => setAsking(true)}
             >
@@ -86,24 +86,28 @@ export function MemoryDetail({
         </div>
       }
     >
-      <div className="flex flex-col gap-3">
-        <p className="text-[12px] text-ink-soft">
-          {MEMORY_CATEGORY_LABELS[memory.category]} · {memoryDateLabel(memory.happenedOn)} ·{' '}
-          {memory.createdBy.name} 记的
-          {archived ? ' · 已归档' : ''}
-        </p>
+      <div className="flex flex-col gap-3.5">
+        <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-soft">
+          <span className="rounded-full px-2.5 py-0.5 text-[11px] font-medium tint-plum">
+            {MEMORY_CATEGORY_LABELS[memory.category]}
+          </span>
+          <span>
+            {memoryDateLabel(memory.happenedOn)} · {memory.createdBy.name} 记的
+            {archived ? ' · 已归档' : ''}
+          </span>
+        </div>
 
         {memory.photos.length ? (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             {memory.photos.map((photo) => (
-              <figure key={photo.id} className="m-0">
+              <figure key={photo.id} className="m-0 overflow-hidden rounded-xl border border-border/70 bg-muted/20">
                 <img
                   src={memoryPhotoSrc(photo.contentUrl)}
                   alt={photo.caption ?? memory.title}
-                  className="aspect-[4/3] w-full rounded-lg object-cover"
+                  className="aspect-[4/3] w-full object-cover"
                 />
                 {photo.caption ? (
-                  <figcaption className="mt-1 text-[12px] text-ink-soft">{photo.caption}</figcaption>
+                  <figcaption className="px-3 py-1.5 text-[12px] text-ink-soft">{photo.caption}</figcaption>
                 ) : null}
               </figure>
             ))}
@@ -139,7 +143,7 @@ export function MemoryDetail({
         ) : null}
 
         {memory.canEdit && !archived ? (
-          <div className="rounded-lg border border-border px-3 py-2.5">
+          <div className="rounded-xl border border-dashed border-border bg-muted/20 px-3.5 py-3">
             <p className="text-[12px] text-ink-soft">
               加照片 · 最多 {MEMORY_PHOTO_LIMIT} 张，每张不超过 10MB（GIF / JPEG / PNG / WebP）
             </p>

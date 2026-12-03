@@ -45,10 +45,37 @@ export function ChannelCard({
   }
 
   return (
-    <article aria-label={channel.name} className="rounded-card border border-border bg-surface">
-      <div className="flex items-start gap-3 px-3.5 py-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-[17px]">
-          {channel.kind === 'ntfy' ? '📻' : '🪝'}
+    <article aria-label={channel.name} className="surface-card overflow-hidden rounded-card border border-border bg-surface">
+      <div className="flex items-start gap-3 px-4 py-3.5">
+        <span
+          className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${
+            channel.kind === 'ntfy' ? 'tint-sky' : 'tint-amber'
+          }`}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            width={18}
+            height={18}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="block shrink-0"
+          >
+            {channel.kind === 'ntfy' ? (
+              <>
+                <circle cx="12" cy="12" r="2.25" />
+                <path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13" />
+              </>
+            ) : (
+              <>
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+              </>
+            )}
+          </svg>
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -116,7 +143,7 @@ export function ChannelCard({
         </div>
       ) : null}
 
-      <div className="border-t border-border px-3.5 py-3">
+      <div className="border-t border-border bg-muted/15 px-4 py-3">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-medium">通过这个渠道接收我的通知</p>
@@ -296,11 +323,11 @@ export function DeliveryList({ deliveries }: { deliveries: NotificationDelivery[
     return <EmptyState emoji="📮" title="还没有外部投递记录" hint="配好渠道并开启接收之后，投递情况会记在这儿" />;
   }
   return (
-    <div className="overflow-hidden rounded-card border border-border">
+    <div className="surface-card overflow-hidden rounded-card border border-border bg-surface">
       {deliveries.map((one, index) => (
         <div
           key={one.id}
-          className={'flex items-start gap-2.5 px-3.5 py-3 ' + (index ? 'border-t border-border' : '')}
+          className={'flex items-start gap-2.5 px-4 py-3 transition-colors duration-150 hover:bg-muted/35 ' + (index ? 'border-t border-border/80' : '')}
         >
           <span
             className={

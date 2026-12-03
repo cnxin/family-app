@@ -5,6 +5,7 @@ import type { TravelPlan } from '@family/contracts';
 import { travelDateRange, travelStatusLabel, useTravelPlans } from '../lib/queries';
 import { PlanForm } from '../components/travel-forms';
 import { TemplatesPanel } from '../components/travel-templates';
+import { NavIcon } from '../components/nav-icon';
 import { SoftLink } from '../components/soft-link';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
@@ -39,11 +40,11 @@ export function TravelPage() {
       subtitle="行程、打包清单和家里的分工"
       actions={
         view === 'plans' ? (
-          <Button className="h-9 px-3 text-[13px]" onClick={() => setComposing(true)}>
+          <Button className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setComposing(true)}>
             + 新建行程
           </Button>
         ) : (
-          <Button className="h-9 px-3 text-[13px]" onClick={() => setComposingTemplate(true)}>
+          <Button className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setComposingTemplate(true)}>
             + 新建模板
           </Button>
         )
@@ -79,7 +80,7 @@ export function TravelPage() {
           onCloseCreate={() => setComposingTemplate(false)}
         />
       ) : (
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5">
         <QueryFrame query={list} skeleton={<ListSkeleton rows={3} />}>
           {rows.length === 0 ? (
           <EmptyState
@@ -88,7 +89,7 @@ export function TravelPage() {
             hint="新建一个行程，出发前要带什么、谁负责，都记在一起"
           />
         ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {rows.map((plan) => {
               const done = plan.counts.total
                 ? Math.round((plan.counts.completed / plan.counts.total) * 100)
@@ -97,34 +98,44 @@ export function TravelPage() {
                 <SoftLink
                   key={plan.id}
                   to={`/life/travel/${plan.id}`}
-                  className="flex flex-col rounded-card border border-border px-3.5 py-3 transition-colors duration-150 hover:bg-muted"
+                  className="surface-card group flex flex-col rounded-card border border-border bg-surface p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/35"
                 >
-                  <div className="flex items-start gap-2">
-                    <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">
-                      {plan.title}
+                  <div className="flex items-start gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl tint-sky">
+                      <NavIcon name="travel" size={19} />
                     </span>
-                    <span
-                      className={
-                        'shrink-0 rounded-full px-2 py-0.5 text-[11px] ' +
-                        (plan.archivedAt || plan.status === 'cancelled'
-                          ? 'bg-muted text-ink-soft'
-                          : plan.status === 'completed'
-                            ? 'bg-accent-soft text-accent'
-                            : 'bg-warm-soft text-warm')
-                      }
-                    >
-                      {travelStatusLabel(plan)}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 truncate text-[12px] text-ink-soft">
-                    {travelDateRange(plan.startDate, plan.endDate)}
-                    {plan.destination ? ` · ${plan.destination}` : ''}
-                  </p>
-                  <div className="mt-2.5 flex items-center gap-2 border-t border-border pt-2">
-                    <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full rounded-full bg-accent" style={{ width: `${done}%` }} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start gap-2">
+                        <span className="min-w-0 flex-1 truncate text-[15px] font-semibold tracking-[-0.01em] group-hover:text-accent">
+                          {plan.title}
+                        </span>
+                        <span
+                          className={
+                            'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ' +
+                            (plan.archivedAt || plan.status === 'cancelled'
+                              ? 'bg-muted text-ink-soft'
+                              : plan.status === 'completed'
+                                ? 'bg-accent-soft text-accent'
+                                : 'bg-warm-soft text-warm')
+                          }
+                        >
+                          {travelStatusLabel(plan)}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate text-[12px] text-ink-soft">
+                        {travelDateRange(plan.startDate, plan.endDate)}
+                        {plan.destination ? ` · ${plan.destination}` : ''}
+                      </p>
                     </div>
-                    <span className="shrink-0 text-[12px] text-ink-soft">
+                  </div>
+                  <div className="mt-3.5 flex items-center gap-2.5 border-t border-border/70 pt-3">
+                    <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-accent transition-[width] duration-500"
+                        style={{ width: `${done}%` }}
+                      />
+                    </div>
+                    <span className="shrink-0 text-[12px] font-medium tabular-nums text-ink-soft">
                       {plan.counts.completed}/{plan.counts.total}
                     </span>
                   </div>

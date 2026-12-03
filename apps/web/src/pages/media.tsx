@@ -7,6 +7,7 @@ import {
   useViewingSessions,
 } from '../lib/queries';
 import { useAuth } from '../lib/auth';
+import { NavIcon } from '../components/nav-icon';
 import { SoftLink } from '../components/soft-link';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
@@ -22,11 +23,16 @@ function scheduleLabel(date: string) {
   }).format(new Date(`${date}T12:00:00`));
 }
 
-function Tile({ label, value }: { label: string; value: number }) {
+function Tile({ label, value, icon, tint }: { label: string; value: number; icon: string; tint: string }) {
   return (
-    <div className="rounded-card border border-border px-3.5 py-3">
-      <p className="text-[12px] text-ink-soft">{label}</p>
-      <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
+    <div className="surface-card flex items-center justify-between gap-3 rounded-card border border-border bg-surface px-4 py-3.5">
+      <div>
+        <p className="text-[12px] font-medium text-ink-soft">{label}</p>
+        <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums">{value}</p>
+      </div>
+      <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${tint}`}>
+        <NavIcon name={icon} size={19} />
+      </span>
     </div>
   );
 }
@@ -59,10 +65,10 @@ export function MediaPage() {
           }
         >
           <>
-            <div className="grid gap-2.5 sm:grid-cols-3">
-              <Tile label="想看" value={rows.filter((one) => one.status === 'watchlist').length} />
-              <Tile label="已排期" value={scheduled.length} />
-              <Tile label="在看" value={rows.filter((one) => one.status === 'watching').length} />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Tile label="想看" value={rows.filter((one) => one.status === 'watchlist').length} icon="media" tint="tint-sky" />
+              <Tile label="已排期" value={scheduled.length} icon="calendar" tint="tint-warm" />
+              <Tile label="在看" value={rows.filter((one) => one.status === 'watching').length} icon="polls" tint="tint-pine" />
             </div>
 
             <Panel title="接下来看这些">
@@ -76,20 +82,20 @@ export function MediaPage() {
                       key={entry.id}
                       to={`/life/media/watchlist?mediaId=${entry.id}`}
                       className={
-                        'flex items-center gap-3 px-3.5 py-2.5 hover:bg-muted ' +
-                        (index ? 'border-t border-border' : '')
+                        'flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/40 ' +
+                        (index ? 'border-t border-border/80' : '')
                       }
                     >
                       {poster ? (
-                        <img src={poster} alt="" className="h-14 w-10 shrink-0 rounded object-cover" />
+                        <img src={poster} alt="" className="h-14 w-10 shrink-0 rounded-md object-cover ring-1 ring-border/60" />
                       ) : (
-                        <span className="grid h-14 w-10 shrink-0 place-items-center rounded bg-muted text-[15px]">
-                          🎞️
+                        <span className="flex h-14 w-10 shrink-0 items-center justify-center rounded-md tint-sky">
+                          <NavIcon name="media" size={18} />
                         </span>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14px]">{entry.mediaTitle.title}</p>
-                        <p className="text-[12px] text-ink-soft">
+                        <p className="truncate text-[14px] font-medium">{entry.mediaTitle.title}</p>
+                        <p className="mt-0.5 text-[12px] text-ink-soft">
                           {entry.scheduledFor ? scheduleLabel(entry.scheduledFor) : ''}
                         </p>
                       </div>
@@ -104,48 +110,58 @@ export function MediaPage() {
 
       <aside className="flex shrink-0 flex-col gap-4 lg:w-[300px]">
         <Panel title="去哪儿看" grow={false}>
-          <SoftLink to="/life/media/watchlist" className="flex items-center gap-2 px-3.5 py-2.5 hover:bg-muted">
-            <span className="text-[15px]">🎬</span>
+          <SoftLink to="/life/media/watchlist" className="flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/40">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl tint-sky">
+              <NavIcon name="media" size={17} />
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[14px]">家庭片单</p>
+              <p className="text-[14px] font-medium">家庭片单</p>
               <p className="text-[12px] text-ink-soft">{rows.length} 部影视</p>
             </div>
           </SoftLink>
-          <SoftLink to="/life/media/library" className="flex items-center gap-2 px-3.5 py-2.5 hover:bg-muted">
-            <span className="text-[15px]">📚</span>
+          <SoftLink to="/life/media/library" className="flex items-center gap-3 border-t border-border/80 px-4 py-3 transition-colors duration-150 hover:bg-muted/40">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl tint-amber">
+              <NavIcon name="inventory" size={17} />
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[14px]">我的媒体库</p>
+              <p className="text-[14px] font-medium">我的媒体库</p>
               <p className="text-[12px] text-ink-soft">Plex、Emby 上已经有的片子</p>
             </div>
           </SoftLink>
           <SoftLink
             to="/schedule/polls"
-            className="flex items-center gap-2 border-t border-border px-3.5 py-2.5 hover:bg-muted"
+            className="flex items-center gap-3 border-t border-border/80 px-4 py-3 transition-colors duration-150 hover:bg-muted/40"
           >
-            <span className="text-[15px]">🗳️</span>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl tint-pine">
+              <NavIcon name="polls" size={17} />
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[14px]">观影投票</p>
+              <p className="text-[14px] font-medium">观影投票</p>
               <p className="text-[12px] text-ink-soft">今晚看哪部，让家里人投</p>
             </div>
           </SoftLink>
           <SoftLink
             to="/life/media/history"
-            className="flex items-center gap-2 border-t border-border px-3.5 py-2.5 hover:bg-muted"
+            className="flex items-center gap-3 border-t border-border/80 px-4 py-3 transition-colors duration-150 hover:bg-muted/40"
           >
-            <span className="text-[15px]">⏱️</span>
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl tint-plum">
+              <NavIcon name="activity" size={17} />
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[14px]">观看记录</p>
+              <p className="text-[14px] font-medium">观看记录</p>
               <p className="text-[12px] text-ink-soft">{sessions.data?.length ?? 0} 次播放</p>
             </div>
           </SoftLink>
           {canManage ? (
             <SoftLink
               to="/life/media/settings"
-              className="flex items-center gap-2 border-t border-border px-3.5 py-2.5 hover:bg-muted"
+              className="flex items-center gap-3 border-t border-border/80 px-4 py-3 transition-colors duration-150 hover:bg-muted/40"
             >
-              <span className="text-[15px]">⚙️</span>
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-ink-soft">
+                <NavIcon name="settings" size={17} />
+              </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[14px]">观影设置</p>
+                <p className="text-[14px] font-medium">观影设置</p>
                 <p className="text-[12px] text-ink-soft">连接 Plex / Emby / MoviePilot</p>
               </div>
             </SoftLink>

@@ -37,10 +37,10 @@ export function SummaryStrip({
       {cells.map((cell) => (
         <div
           key={cell.label}
-          className="rounded-card border border-border bg-surface px-3.5 py-3"
+          className="surface-card rounded-card border border-border bg-surface px-4 py-3.5"
         >
-          <p className="text-[12px] text-ink-soft">{cell.label}</p>
-          <p className={`mt-1 text-2xl font-semibold tabular-nums tracking-tight ${cell.tone}`}>
+          <p className="text-[12px] font-medium text-ink-soft">{cell.label}</p>
+          <p className={`mt-1 text-2xl font-bold tabular-nums tracking-tight ${cell.tone}`}>
             {cell.value}
           </p>
         </div>

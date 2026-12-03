@@ -25,6 +25,7 @@ import {
 import { ProposalGroupCard } from '../components/agent-memory-ui';
 import { AssistantSettings } from '../components/agent-settings-ui';
 import { SoftLink } from '../components/soft-link';
+import { NavIcon } from '../components/nav-icon';
 import { QueryFailure, QueryFrame, StaleNotice } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { Button, EmptyState, Input, Page, Panel } from '../components/ui';
@@ -176,8 +177,8 @@ export function AssistantPage() {
     >
       {/* 聊天这块不用 Panel：Panel 会把 children 塞进自己的滚动容器，
           输入框就没法钉在底部了。这里自己排：消息流 flex-1 滚动，输入框贴着下沿。 */}
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border bg-surface">
-        <div ref={streamRef} className="min-h-0 flex-1 overflow-y-auto px-3.5 py-4 lg:min-h-[320px]">
+      <section className="surface-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border/80 bg-surface">
+        <div ref={streamRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:min-h-[320px]">
           {conversationId && conversation.isError && conversation.data ? (
             <StaleNotice onRetry={() => void conversation.refetch()} />
           ) : null}
@@ -186,19 +187,21 @@ export function AssistantPage() {
           ) : conversationId && conversation.isError && conversation.data === undefined ? (
             <QueryFailure onRetry={() => void conversation.refetch()} />
           ) : messages.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-10 text-center">
-              <span className="text-3xl">✨</span>
-              <p className="text-[17px] font-semibold">想了解家里的什么？</p>
+            <div className="flex h-full flex-col items-center justify-center gap-3 py-10 text-center">
+              <span aria-hidden="true" className="tint-jade grid size-13 place-items-center rounded-2xl">
+                <NavIcon name="assistant" size={24} strokeWidth={1.85} />
+              </span>
+              <p className="text-[17.5px] font-semibold tracking-[-0.015em] text-ink">想了解家里的什么？</p>
               <p className="max-w-[420px] text-[13px] leading-relaxed text-ink-soft">
                 可以问安排、库存、片单，也可以让它先拟一条待确认的事项——写库之前一定会先问你。
               </p>
-              <div className="mt-1 flex flex-wrap justify-center gap-1.5">
+              <div className="mt-1.5 flex max-w-[520px] flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((one) => (
                   <button
                     key={one}
                     type="button"
                     onClick={() => setDraft(one)}
-                    className="rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-ink"
+                    className="rounded-full border border-border/85 bg-bg/55 px-3.5 py-1.5 text-[13px] text-ink-soft transition-[border-color,background-color,color,transform] duration-150 hover:border-accent/40 hover:bg-accent-soft/55 hover:text-accent active:scale-[.98]"
                   >
                     {one}
                   </button>
