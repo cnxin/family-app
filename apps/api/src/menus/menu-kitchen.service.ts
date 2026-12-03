@@ -20,7 +20,7 @@ import {
   Notification,
 } from '../entities';
 import { buildRecipeSnapshot, isUniqueViolation } from '@family/shared';
-import { UpdateItemDto } from './menus.dto';
+import type { UpdateMenuItemBody } from '@family/contracts';
 import { MenusService, assertMenuOpen } from './menus.service';
 
 const ALLOWED_STATUS_TRANSITIONS: Record<
@@ -42,7 +42,7 @@ export class MenuKitchenService {
     private readonly menusService: MenusService,
   ) {}
 
-  async updateItem(id: string, dto: UpdateItemDto, user: JwtUser) {
+  async updateItem(id: string, dto: UpdateMenuItemBody, user: JwtUser) {
     try {
       return await this.dataSource.transaction(async (manager) => {
         const items = manager.getRepository(MenuItem);
@@ -86,10 +86,7 @@ export class MenuKitchenService {
           }
         }
 
-        const assignmentProvided = Object.prototype.hasOwnProperty.call(
-          dto,
-          'assignedToId',
-        );
+        const assignmentProvided = dto.assignedToId !== undefined;
         if (
           assignmentProvided &&
           nextStatus !== 'pending' &&
@@ -126,11 +123,8 @@ export class MenuKitchenService {
           nextAssigneeName = null;
         }
 
-        const recipeProvided = Object.prototype.hasOwnProperty.call(
-          dto,
-          'recipeVariantId',
-        );
-        let nextRecipeId = recipeProvided ? dto.recipeVariantId : undefined;
+        const recipeProvided = dto.recipeVariantId !== undefined;
+        let nextRecipeId = recipeProvided ? (dto.recipeVariantId ?? undefined) : undefined;
         if (
           !recipeProvided &&
           nextAssigneeId &&
