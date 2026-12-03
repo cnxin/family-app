@@ -40,10 +40,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.prod
+      args:
+        GIT_COMMIT: ${FAMILY_APP_COMMIT:-unknown}
       # 构建自哪个提交；upgrade-prod.sh 构建前设好，下次升级从运行中的容器读出来当「升级前提交」
       labels:
         org.opencontainers.image.revision: ${FAMILY_APP_COMMIT:-unknown}
-    image: family-app-api:${APP_VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}family-app-api:${APP_VERSION:-latest}
     restart: unless-stopped
     init: true
     read_only: true
@@ -160,9 +162,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.web
+      args:
+        GIT_COMMIT: ${FAMILY_APP_COMMIT:-unknown}
       labels:
         org.opencontainers.image.revision: ${FAMILY_APP_COMMIT:-unknown}
-    image: family-app-web:${APP_VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}family-app-web:${APP_VERSION:-latest}
     restart: unless-stopped
     read_only: true
     environment:
@@ -203,9 +207,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backup-worker
+      args:
+        GIT_COMMIT: ${FAMILY_APP_COMMIT:-unknown}
       labels:
         org.opencontainers.image.revision: ${FAMILY_APP_COMMIT:-unknown}
-    image: family-app-backup-worker:${APP_VERSION:-latest}
+    image: ${IMAGE_PREFIX:-}family-app-backup-worker:${APP_VERSION:-latest}
     restart: unless-stopped
     environment:
       DB_HOST: db

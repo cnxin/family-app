@@ -42,5 +42,8 @@ RUN chmod 755 /usr/local/bin/backup-worker-entrypoint /usr/local/bin/backup-work
   && mkdir -p /backups /restore-work \
   && chown node:node /backups /restore-work
 
+ARG GIT_COMMIT=unknown
+LABEL org.opencontainers.image.revision=$GIT_COMMIT
+
 ENTRYPOINT ["/usr/local/bin/backup-worker-entrypoint"]
 CMD ["/usr/local/bin/backup-worker"]
