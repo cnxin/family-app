@@ -1,31 +1,32 @@
+import { Controller, Delete, Get, Patch, Post } from '@nestjs/common';
 import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Query,
-  ParseUUIDPipe,
-} from '@nestjs/common';
+  confirmShoppingReceiptBody,
+  createInventoryBatchBody,
+  createInventoryItemBody,
+  inventoryBatchesQuery,
+  inventoryTransactionsQuery,
+  setLocationBody,
+  shoppingInventoryPreviewQuery,
+  updateInventoryBatchBody,
+  updateInventoryItemBody,
+  uuid,
+  type ConfirmShoppingReceiptBody,
+  type CreateInventoryBatchBody,
+  type CreateInventoryItemBody,
+  type InventoryBatchesQuery,
+  type InventoryTransactionsQuery,
+  type SetLocationBody,
+  type ShoppingInventoryPreviewQuery,
+  type UpdateInventoryBatchBody,
+  type UpdateInventoryItemBody,
+} from '@family/contracts';
 import { RequireCapabilities } from '../auth/capabilities';
 import { CurrentUser, JwtUser } from '../auth/jwt.guard';
+import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
 import { InventoryBatchesService } from './inventory-batches.service';
 import { InventoryTransactionsService } from './inventory-transactions.service';
 import { InventoryShoppingReceiptService } from './inventory-shopping-receipt.service';
 import { InventoryMenuConsumptionService } from './inventory-menu-consumption.service';
-import {
-  CreateInventoryItemDto,
-  UpdateInventoryItemDto,
-  InventoryTransactionsQueryDto,
-  InventoryBatchesQueryDto,
-  CreateInventoryBatchDto,
-  UpdateInventoryBatchDto,
-  ShoppingInventoryPreviewDto,
-  ConfirmShoppingReceiptDto,
-  SetLocationDto,
-} from './inventory.dto';
 import { InventoryService } from './inventory.service';
 
 @Controller()
@@ -45,15 +46,18 @@ export class InventoryController {
 
   @Post('inventory-items')
   @RequireCapabilities('manage_inventory')
-  create(@Body() dto: CreateInventoryItemDto, @CurrentUser() user: JwtUser) {
+  create(
+    @ZodBody(createInventoryItemBody) dto: CreateInventoryItemBody,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.create(dto, user);
   }
 
   @Patch('inventory-items/:id')
   @RequireCapabilities('manage_inventory')
   update(
-    @Param('id') id: string,
-    @Body() dto: UpdateInventoryItemDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateInventoryItemBody) dto: UpdateInventoryItemBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.update(id, dto, user);
@@ -61,13 +65,13 @@ export class InventoryController {
 
   @Delete('inventory-items/:id')
   @RequireCapabilities('manage_inventory')
-  remove(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  remove(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.remove(id, user.householdId);
   }
 
   @Get('inventory-transactions')
   transactions(
-    @Query() query: InventoryTransactionsQueryDto,
+    @ZodQuery(inventoryTransactionsQuery) query: InventoryTransactionsQuery,
     @CurrentUser() user: JwtUser,
   ) {
     return this.ledger.list(
@@ -79,7 +83,7 @@ export class InventoryController {
 
   @Get('inventory-batches')
   batches(
-    @Query() query: InventoryBatchesQueryDto,
+    @ZodQuery(inventoryBatchesQuery) query: InventoryBatchesQuery,
     @CurrentUser() user: JwtUser,
   ) {
     return this.batchesService.list(
@@ -93,7 +97,7 @@ export class InventoryController {
   @Post('inventory-batches')
   @RequireCapabilities('manage_inventory')
   createBatch(
-    @Body() dto: CreateInventoryBatchDto,
+    @ZodBody(createInventoryBatchBody) dto: CreateInventoryBatchBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.batchesService.create(dto, user);
@@ -102,8 +106,8 @@ export class InventoryController {
   @Patch('inventory-batches/:id')
   @RequireCapabilities('manage_inventory')
   updateBatch(
-    @Param('id') id: string,
-    @Body() dto: UpdateInventoryBatchDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateInventoryBatchBody) dto: UpdateInventoryBatchBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.batchesService.update(id, dto, user);
@@ -112,17 +116,17 @@ export class InventoryController {
   @Patch('inventory-batches/:id/location')
   @RequireCapabilities('manage_inventory')
   setBatchLocation(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: SetLocationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(setLocationBody) dto: SetLocationBody,
     @CurrentUser() user: JwtUser,
   ) {
-    return this.batchesService.setLocation(id, dto.locationId ?? null, user);
+    return this.batchesService.setLocation(id, dto.locationId, user);
   }
 
   @Get('shopping-items/:id/inventory-preview')
   shoppingPreview(
-    @Param('id') id: string,
-    @Query() query: ShoppingInventoryPreviewDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodQuery(shoppingInventoryPreviewQuery) query: ShoppingInventoryPreviewQuery,
     @CurrentUser() user: JwtUser,
   ) {
     return this.shoppingReceipt.shoppingPreview(
@@ -135,28 +139,28 @@ export class InventoryController {
   @Post('shopping-items/:id/confirm-stock')
   @RequireCapabilities('manage_inventory')
   confirmShoppingReceipt(
-    @Param('id') id: string,
-    @Body() dto: ConfirmShoppingReceiptDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(confirmShoppingReceiptBody) dto: ConfirmShoppingReceiptBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.shoppingReceipt.confirmShoppingReceipt(
       id,
-      dto.inventoryItemId,
-      dto.batch,
+      dto.inventoryItemId ?? undefined,
+      dto.batch ?? undefined,
       user,
       dto.locationId,
     );
   }
 
   @Get('menus/:id/inventory-preview')
-  menuPreview(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  menuPreview(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.menuConsumption.menuPreview(id, user.householdId);
   }
 
   @Post('menus/:id/confirm-consumption')
   @RequireCapabilities('manage_inventory')
   confirmMenuConsumption(
-    @Param('id') id: string,
+    @ZodParam('id', uuid) id: string,
     @CurrentUser() user: JwtUser,
   ) {
     return this.menuConsumption.confirmMenuConsumption(id, user);
@@ -164,7 +168,7 @@ export class InventoryController {
 
   @Post('inventory-transactions/:id/reverse')
   @RequireCapabilities('manage_inventory')
-  reverse(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  reverse(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.ledger.reverse(id, user);
   }
 }
