@@ -5,7 +5,7 @@ import { assertCapability } from '../auth/capabilities';
 import { JwtUser } from '../auth/jwt.guard';
 import { Dish, DishRecipeVariant, MealType, Menu, MenuEvent, MenuItem } from '../entities';
 import { buildRecipeSnapshot, isUniqueViolation } from '@family/shared';
-import { AddItemsDto } from './menus.dto';
+import type { AddMenuItemsBody } from '@family/contracts';
 
 export function assertMenuOpen(menu: Menu) {
   if (menu.status === 'done') {
@@ -101,7 +101,7 @@ export class MenusService {
 
   async addItems(
     menuId: string,
-    dto: AddItemsDto,
+    dto: AddMenuItemsBody,
     householdId: string,
     userId: string,
   ) {
@@ -128,7 +128,7 @@ export class MenusService {
   async addItemsForAgent(
     date: string,
     mealType: MealType,
-    dto: AddItemsDto,
+    dto: AddMenuItemsBody,
     user: JwtUser,
     manager: EntityManager,
   ) {
@@ -151,7 +151,7 @@ export class MenusService {
 
   async addItemsWithinTransaction(
     menuId: string,
-    dto: AddItemsDto,
+    dto: AddMenuItemsBody,
     householdId: string,
     userId: string,
     manager: EntityManager,

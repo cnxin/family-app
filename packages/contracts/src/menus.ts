@@ -156,20 +156,27 @@ export const menuDateCountSchema = z.object({
 });
 export type MenuDateCount = z.infer<typeof menuDateCountSchema>;
 
-export const menuDateRangeQuery = z.object({
-  start: isoDateOrDateTime,
-  end: isoDateOrDateTime,
-});
+export const menuDateRangeQuery = z
+  .object({
+    start: isoDateOrDateTime,
+    end: isoDateOrDateTime,
+  })
+  .refine(
+    (value) => new Date(value.start).getTime() <= new Date(value.end).getTime(),
+    '开始日期不能晚于结束日期',
+  );
+export type MenuDateRangeQuery = z.infer<typeof menuDateRangeQuery>;
 
 export const menuQuery = z.object({
   date: isoDateOrDateTime,
   mealType: mealType.optional(),
 });
+export type MenuQuery = z.infer<typeof menuQuery>;
 
 export const orderItemInput = z.object({
   dishId: uuid,
-  recipeVariantId: uuid.optional(),
-  note: z.string().max(200).optional(),
+  recipeVariantId: uuid.nullish(),
+  note: z.string().max(200).nullish(),
 });
 export type OrderItemInput = z.infer<typeof orderItemInput>;
 
@@ -180,16 +187,19 @@ export type AddMenuItemsBody = z.infer<typeof addMenuItemsBody>;
 
 export const updateMenuItemBody = z.object({
   status: menuItemStatus.optional(),
-  note: z.string().max(200).optional(),
+  note: z.string().max(200).nullish(),
   assignedToId: uuid.nullish(),
-  reason: z.string().max(200).optional(),
-  recipeVariantId: uuid.optional(),
+  reason: z.string().max(200).nullish(),
+  recipeVariantId: uuid.nullish(),
 });
 export type UpdateMenuItemBody = z.infer<typeof updateMenuItemBody>;
 
+// 对齐原 MenusController.assignChef 的 `hasOwnProperty(dto, 'chefId')` 要求：
+// 必须显式传 UUID 或 null（取消主厨），空对象 `{}` 返回 400。
 export const assignChefBody = z.object({
-  chefId: uuid.nullish(),
+  chefId: uuid.nullable(),
 });
+export type AssignChefBody = z.infer<typeof assignChefBody>;
 
 export const menus = {
   dateCounts: defineEndpoint({

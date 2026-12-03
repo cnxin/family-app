@@ -120,4 +120,56 @@ assert(
   '重新生成后勾选状态保留',
 );
 
+console.log('5. 菜单请求契约校验');
+async function rawStatus(path, method = 'GET', body) {
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  await res.text();
+  return res.status;
+}
+const [
+  invertedRangeStatus,
+  badCalendarDateStatus,
+  emptyOrderItemsStatus,
+  badDishUuidStatus,
+  badItemStatusCode,
+  badMenuItemIdStatus,
+  emptyChefBodyStatus,
+  badChefUuidStatus,
+  badCompleteIdStatus,
+  badEventsIdStatus,
+] = await Promise.all([
+  rawStatus('/menu-dates?start=2026-12-10&end=2026-12-01'),
+  rawStatus('/menus?date=2026-02-29'),
+  rawStatus(`/menus/${menu.id}/items`, 'POST', { items: [] }),
+  rawStatus(`/menus/${menu.id}/items`, 'POST', { items: [{ dishId: 'not-a-uuid' }] }),
+  rawStatus(`/menu-items/${ours[0].id}`, 'PATCH', { status: 'invalid' }),
+  rawStatus('/menu-items/not-a-uuid', 'PATCH', { status: 'accepted' }),
+  rawStatus(`/menus/${menu.id}/chef`, 'PATCH', {}),
+  rawStatus(`/menus/${menu.id}/chef`, 'PATCH', { chefId: 'not-a-uuid' }),
+  rawStatus('/menus/not-a-uuid/complete', 'POST'),
+  rawStatus('/menus/not-a-uuid/events'),
+]);
+assert(
+  [
+    invertedRangeStatus,
+    badCalendarDateStatus,
+    emptyOrderItemsStatus,
+    badDishUuidStatus,
+    badItemStatusCode,
+    badMenuItemIdStatus,
+    emptyChefBodyStatus,
+    badChefUuidStatus,
+    badCompleteIdStatus,
+    badEventsIdStatus,
+  ].every((code) => code === 400),
+  '菜单区间/日期、空点菜数组、主厨必填键、非法状态与路径 UUID 均返回 400',
+);
+
 console.log('\n全部通过 ✅');
