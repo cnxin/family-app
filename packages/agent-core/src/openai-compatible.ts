@@ -18,7 +18,7 @@ export interface ProviderQuirks {
   /** 预填的 baseUrl 与推荐模型（J4.3 设置页的下拉用）。 */
   readonly defaultBaseUrl?: string;
   readonly recommendedModel?: string;
-  /** 是否接受 user 消息里的 image_url 块；不接受时带图直接报 images_unsupported，不发请求。 */
+  /** 服务商旗下是否有支持 user 消息 image_url 块的模型；具体模型能否看图由 supportsVisionModel 进一步判定。 */
   readonly images: boolean;
   /** 是否支持 tool_choice: 'required'；不支持时降级成 'auto'。 */
   readonly toolChoiceRequired: boolean;
@@ -48,12 +48,12 @@ export const providerQuirks = {
     label: 'DeepSeek',
     defaultBaseUrl: 'https://api.deepseek.com',
     recommendedModel: 'deepseek-chat',
-    images: false,
+    images: true,
     toolChoiceRequired: true,
     streamUsage: true,
     maxTokensCap: 8_192,
     notes: [
-      '只收文本：消息里带 image_url 块会被拒，所以带图直接报 images_unsupported，不发请求。',
+      'deepseek-flash 支持多模态 image_url 与工具调用；传统 deepseek-chat / deepseek-reasoner 仅支持纯文本（由 supportsVisionModel 判定，纯文本模型带图直接报 images_unsupported）。',
       '流式 tool_calls 每片都带 index；首片带 id、name，后续片只有 arguments 增量。',
       'finish_reason 多一个 insufficient_system_resource（服务端资源不足中断），归为 other。',
       'deepseek-reasoner 的思考过程在 delta.reasoning_content，不当正文输出，也不回传。',
@@ -112,6 +112,47 @@ export function quirksFor(key: string | undefined): ProviderQuirks {
     : providerQuirks.generic;
 }
 
+const VISION_MODEL_EXAMPLES: Readonly<Record<Exclude<ProviderQuirksKey, 'generic'>, string>> = {
+  deepseek: 'deepseek-flash',
+  qwen: 'qwen-vl-max',
+  zhipu: 'glm-4v-plus',
+  kimi: 'kimi-k2.5',
+};
+
+/**
+ * 按「服务商 + 模型名」精准判断模型是否接受 user 消息里的 image_url 多模态输入：
+ * - deepseek：deepseek-flash 或含 vl / vision / flash 返回 true；deepseek-chat / deepseek-reasoner / deepseek-coder 等纯文本返回 false。
+ * - qwen：含 vl / omni / vision / qvq（如 qwen-vl-max、qwen3-vl-plus）返回 true；qwen-plus / qwen-turbo / qwen-max / qwen-long 等纯文本返回 false。
+ * - zhipu：含 4v / 4.5v 等视觉系列或 vl / vision（如 glm-4v-plus、glm-4.5v）返回 true；glm-4-plus / glm-4-air / glm-4-flash 等纯文本返回 false。
+ * - kimi：含 vision / vl / k2.5 返回 true；传统 moonshot-v1-8k/32k/128k 纯文本返回 false。
+ * - generic（custom 或未知服务商）：默认返回 true（兼容自建或第三方多模态模型）。
+ */
+export function supportsVisionModel(quirksKey: string | undefined, model: string): boolean {
+  const normalized = model.trim().toLowerCase();
+  if (!normalized) return false;
+  switch (quirksKey) {
+    case 'deepseek':
+      return normalized.includes('flash') || normalized.includes('vl') || normalized.includes('vision');
+    case 'qwen':
+      return (
+        normalized.includes('vl') ||
+        normalized.includes('omni') ||
+        normalized.includes('vision') ||
+        normalized.includes('qvq')
+      );
+    case 'zhipu':
+      return (
+        /\d+(?:\.\d+)?v(?:$|[-_/.])/.test(normalized) ||
+        normalized.includes('vl') ||
+        normalized.includes('vision')
+      );
+    case 'kimi':
+      return normalized.includes('vision') || normalized.includes('vl') || normalized.includes('k2.5');
+    default:
+      return quirksFor(quirksKey).images;
+  }
+}
+
 export interface OpenAICompatibleOptions {
   readonly baseUrl: string;
   readonly apiKey: string;
@@ -134,8 +175,22 @@ export class OpenAICompatibleProvider implements ModelProvider {
   /** 实际发出的请求体（不含 key）；回放与录制也靠它比对。 */
   buildBody(request: ModelRequest): Record<string, unknown> {
     const quirks = this.quirks;
-    if (!quirks.images && request.messages.some((m) => m.role === 'user' && m.images?.length)) {
-      throw new ProviderError('images_unsupported', `${quirks.label} 不支持图片输入`);
+    const quirksKey = typeof this.options.quirks === 'string' ? this.options.quirks : undefined;
+    if (
+      request.messages.some((m) => m.role === 'user' && m.images?.length) &&
+      (!quirks.images || !supportsVisionModel(quirksKey, this.options.model))
+    ) {
+      const example =
+        quirksKey && quirksKey in VISION_MODEL_EXAMPLES
+          ? VISION_MODEL_EXAMPLES[quirksKey as keyof typeof VISION_MODEL_EXAMPLES]
+          : undefined;
+      const suffix = example ? `（如 ${example}）` : '';
+      throw new ProviderError(
+        'images_unsupported',
+        this.options.model.trim()
+          ? `当前模型 ${this.options.model} 不支持图片输入，请换用支持看图的模型${suffix}`
+          : `${quirks.label} 不支持图片输入`,
+      );
     }
     const body: Record<string, unknown> = {
       model: this.options.model,

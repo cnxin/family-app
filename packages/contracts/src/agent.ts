@@ -45,13 +45,46 @@ export type AgentProviderKind = z.infer<typeof agentProviderKind>;
  * custom 没有预填。
  */
 export const AGENT_PROVIDER_PRESETS: Readonly<
-  Record<Exclude<AgentProviderKind, 'custom'>, { label: string; baseUrl: string; model: string }>
+  Record<Exclude<AgentProviderKind, 'custom'>, { label: string; baseUrl: string; model: string; visionModel: string }>
 > = {
-  deepseek: { label: 'DeepSeek', baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' },
-  qwen: { label: '通义千问（百炼）', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
-  zhipu: { label: '智谱', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-plus' },
-  kimi: { label: 'Kimi（月之暗面）', baseUrl: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k' },
+  deepseek: { label: 'DeepSeek', baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat', visionModel: 'deepseek-flash' },
+  qwen: { label: '通义千问（百炼）', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', visionModel: 'qwen-vl-max' },
+  zhipu: { label: '智谱', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-plus', visionModel: 'glm-4v-plus' },
+  kimi: { label: 'Kimi（月之暗面）', baseUrl: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', visionModel: 'kimi-k2.5' },
 };
+
+/**
+ * 与 packages/agent-core 的 supportsVisionModel 同口径（agent-tools.check.ts 断言一致）：
+ * 供前端设置页即时提示当前模型或独立看图模型是否支持「截图记账」。
+ */
+export function supportsProviderVisionModel(
+  providerKind: AgentProviderKind | null | undefined,
+  model: string | null | undefined,
+): boolean {
+  const normalized = (model ?? '').trim().toLowerCase();
+  if (!normalized || !providerKind) return false;
+  switch (providerKind) {
+    case 'deepseek':
+      return normalized.includes('flash') || normalized.includes('vl') || normalized.includes('vision');
+    case 'qwen':
+      return (
+        normalized.includes('vl') ||
+        normalized.includes('omni') ||
+        normalized.includes('vision') ||
+        normalized.includes('qvq')
+      );
+    case 'zhipu':
+      return (
+        /\d+(?:\.\d+)?v(?:$|[-_/.])/.test(normalized) ||
+        normalized.includes('vl') ||
+        normalized.includes('vision')
+      );
+    case 'kimi':
+      return normalized.includes('vision') || normalized.includes('vl') || normalized.includes('k2.5');
+    case 'custom':
+      return true;
+  }
+}
 
 /** 第 2 档对谁开放：admins 时普通成员看到的小管家是关着的（试用期默认）。 */
 export const AGENT_TIER2_SCOPES = ['admins', 'all'] as const;
@@ -237,6 +270,7 @@ export const agentSettingsSchema = z.object({
   providerKind: agentProviderKind.nullable(),
   providerBaseUrl: z.string().nullable(),
   providerModel: z.string().nullable(),
+  providerVisionModel: z.string().nullable(),
   providerKeyConfigured: z.boolean(),
   providerKeyLast4: z.string().nullable(),
   /** 「测一下」的时间与结果；改了服务商、地址、模型或 key 都会清掉。切到 native 前必须是 true。 */
@@ -603,6 +637,8 @@ export const updateAgentSettingsBody = z.object({
   providerKind: agentProviderKind.nullable().optional(),
   providerBaseUrl: z.url({ protocol: /^https?$/ }).max(300).nullable().optional(),
   providerModel: z.string().trim().max(120).nullable().optional(),
+  /** 可选独立看图模型（同服务商同 Key，用于截图记账）；null 或空白清空，回退共用 providerModel。 */
+  providerVisionModel: z.string().trim().max(120).nullable().optional(),
   /** 新 key 原文：只写不读，存库前加密；null 清掉。 */
   providerKey: z.string().trim().min(8).max(300).nullable().optional(),
   tier2Scope: agentTier2Scope.optional(),

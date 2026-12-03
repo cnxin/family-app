@@ -14,10 +14,12 @@ import {
   ToolInvocationError,
   ToolRegistry,
   UNTRUSTED_NOTICE,
-  fenceUntrusted,
+   fenceUntrusted,
   listModels,
+  providerQuirks,
   requestFingerprint,
   runLoop,
+  supportsVisionModel,
   type AgentEvent,
   type AgentInput,
   type AgentLimits,
@@ -255,11 +257,92 @@ void (async () => {
     });
     assert.equal('tools' in replay.wireBodies[0], false, '没给工具就不发 tools / tool_choice');
   });
-  await check('DeepSeek 带图直接报 images_unsupported，不发请求', async () => {
+  await check('supportsVisionModel：按服务商 + 模型名精准判定多模态能力，消除纯文本误报并放行 deepseek-flash', () => {
+    assert.equal(providerQuirks.deepseek.images, true);
+    // DeepSeek：deepseek-flash 与 vl/vision 为 true，deepseek-chat / reasoner / coder 为 false
+    assert.equal(supportsVisionModel('deepseek', 'deepseek-flash'), true);
+    assert.equal(supportsVisionModel('deepseek', 'deepseek-vl2'), true);
+    assert.equal(supportsVisionModel('deepseek', 'deepseek-vision'), true);
+    assert.equal(supportsVisionModel('deepseek', 'deepseek-chat'), false);
+    assert.equal(supportsVisionModel('deepseek', 'deepseek-reasoner'), false);
+    assert.equal(supportsVisionModel('deepseek', 'deepseek-coder'), false);
+    // Qwen：vl / omni / vision 为 true，plus / turbo / max / long 纯文本为 false
+    assert.equal(supportsVisionModel('qwen', 'qwen-vl-max'), true);
+    assert.equal(supportsVisionModel('qwen', 'qwen3-vl-plus'), true);
+    assert.equal(supportsVisionModel('qwen', 'qwen-omni-turbo'), true);
+    assert.equal(supportsVisionModel('qwen', 'qwen-plus'), false);
+    assert.equal(supportsVisionModel('qwen', 'qwen-plus-latest'), false);
+    assert.equal(supportsVisionModel('qwen', 'qwen-turbo'), false);
+    assert.equal(supportsVisionModel('qwen', 'qwen-max'), false);
+    assert.equal(supportsVisionModel('qwen', 'qwen-long'), false);
+    // Zhipu：4v / 4.5v / vl / vision 为 true，glm-4-plus / air / flash 为 false
+    assert.equal(supportsVisionModel('zhipu', 'glm-4v-plus'), true);
+    assert.equal(supportsVisionModel('zhipu', 'glm-4.5v'), true);
+    assert.equal(supportsVisionModel('zhipu', 'glm-4-plus'), false);
+    assert.equal(supportsVisionModel('zhipu', 'glm-4-air'), false);
+    assert.equal(supportsVisionModel('zhipu', 'glm-4-flash'), false);
+    // Kimi：vision / k2.5 为 true，moonshot-v1-8k/32k/128k 为 false
+    assert.equal(supportsVisionModel('kimi', 'moonshot-v1-8k-vision-preview'), true);
+    assert.equal(supportsVisionModel('kimi', 'kimi-k2.5'), true);
+    assert.equal(supportsVisionModel('kimi', 'moonshot-v1-8k'), false);
+    assert.equal(supportsVisionModel('kimi', 'moonshot-v1-32k'), false);
+    assert.equal(supportsVisionModel('kimi', 'moonshot-v1-128k'), false);
+    // generic / custom：非空默认 true，空串 false
+    assert.equal(supportsVisionModel('generic', 'my-custom-vl'), true);
+    assert.equal(supportsVisionModel(undefined, 'self-hosted-model'), true);
+    assert.equal(supportsVisionModel('generic', '   '), false);
+  });
+  await check('buildBody 与带图请求：纯文本模型直接报 images_unsupported（含推荐模型提示），视觉模型正常编码 image_url', async () => {
     let fetched = 0;
-    const provider = new OpenAICompatibleProvider({ baseUrl: 'https://x.invalid', apiKey: 'k', model: 'deepseek-chat', quirks: 'deepseek', fetch: async () => { fetched += 1; return new Response(''); } });
-    await assert.rejects(collect(provider.chat({ messages: [{ role: 'user', content: '看图', images: [{ url: 'https://x.invalid/a.png' }] }] })), (error: unknown) => error instanceof ProviderError && error.code === 'images_unsupported');
-    assert.equal(fetched, 0);
+    const imageMessage = { role: 'user' as const, content: '看图', images: [{ base64: 'AAAA', mime: 'image/png' }] };
+    for (const [quirks, model, hint] of [
+      ['deepseek', 'deepseek-chat', 'deepseek-flash'],
+      ['qwen', 'qwen-plus', 'qwen-vl-max'],
+      ['zhipu', 'glm-4-plus', 'glm-4v-plus'],
+      ['kimi', 'moonshot-v1-8k', 'kimi-k2.5'],
+    ] as const) {
+      const textOnly = new OpenAICompatibleProvider({
+        baseUrl: 'https://x.invalid',
+        apiKey: 'k',
+        model,
+        quirks,
+        fetch: async () => {
+          fetched += 1;
+          return new Response('');
+        },
+      });
+      await assert.rejects(
+        collect(textOnly.chat({ messages: [imageMessage] })),
+        (error: unknown) =>
+          error instanceof ProviderError &&
+          error.code === 'images_unsupported' &&
+          error.message.includes(model) &&
+          error.message.includes(hint),
+      );
+    }
+    assert.equal(fetched, 0, '纯文本模型带图在本地直接拦截，不发网络请求');
+
+    for (const [quirks, model] of [
+      ['deepseek', 'deepseek-flash'],
+      ['qwen', 'qwen-vl-max'],
+      ['zhipu', 'glm-4v-plus'],
+      ['zhipu', 'glm-4.5v'],
+      ['kimi', 'kimi-k2.5'],
+      ['generic', 'custom-vision-model'],
+    ] as const) {
+      const vision = new OpenAICompatibleProvider({ baseUrl: 'https://x.invalid', apiKey: 'k', model, quirks });
+      const body = vision.buildBody({ messages: [imageMessage] });
+      assert.equal(body.model, model);
+      assert.deepEqual(body.messages, [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: '看图' },
+            { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
+          ],
+        },
+      ]);
+    }
   });
   await check('请求体：stream、include_usage、tools、max_tokens 上限、通义不认 required', async () => {
     const tools = familyRegistry().toModelTools(['get_tasks']);

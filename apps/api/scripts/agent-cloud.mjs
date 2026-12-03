@@ -85,9 +85,10 @@ try {
   console.log('1. 新列的默认值（老家庭升级后也是这样）');
   assert(
     original.providerKind === null && original.providerBaseUrl === null && original.providerModel === null &&
+      original.providerVisionModel === null &&
       original.providerKeyConfigured === false && original.providerKeyLast4 === null &&
       original.providerCheckOk === false && original.providerCheckedAt === null && original.tier2Scope === 'admins',
-    '服务商、地址、模型、key 为空，没测过，tier2Scope = admins',
+    '服务商、地址、模型、看图模型、key 为空，没测过，tier2Scope = admins',
   );
 
   console.log('2. 服务商、模型、key：预填、加密、只回末 4 位');
@@ -166,6 +167,44 @@ try {
   );
   assert((await request('/agent/settings/provider-models', member.accessToken, 'POST')).status === 403, '普通成员「获取列表」403');
   await patch(owner.accessToken, { providerBaseUrl: model.url });
+  await request('/agent/settings/provider-check', owner.accessToken, 'POST');
+
+  console.log('3c. DeepSeek 与其他预设的看图判定 + 独立 providerVisionModel');
+  await patch(owner.accessToken, {
+    providerKind: 'deepseek',
+    providerBaseUrl: model.url,
+    providerModel: 'deepseek-chat',
+    providerKey: model.key,
+    enabled: true,
+  });
+  const dsCheck = await request('/agent/settings/provider-check', owner.accessToken, 'POST');
+  assert(dsCheck.data.ok === true, 'DeepSeek（指向假模型服务）测通');
+  assert(
+    (await request('/agent/status', owner.accessToken)).data.visionAvailable === false,
+    '选 deepseek + deepseek-chat（纯文本）时 visionAvailable = false',
+  );
+  const withVision = await patch(owner.accessToken, { providerVisionModel: 'deepseek-flash' });
+  assert(
+    withVision.status === 200 &&
+      withVision.data.providerVisionModel === 'deepseek-flash' &&
+      withVision.data.providerCheckOk === true &&
+      (await request('/agent/status', owner.accessToken)).data.visionAvailable === true,
+    '单独配置 providerVisionModel = deepseek-flash：保留已测通状态，visionAvailable = true',
+  );
+  const switchedQwen = await patch(owner.accessToken, { providerKind: 'qwen', providerBaseUrl: model.url });
+  await request('/agent/settings/provider-check', owner.accessToken, 'POST');
+  assert(
+    switchedQwen.data.providerModel === 'qwen-plus' &&
+      switchedQwen.data.providerVisionModel === null &&
+      (await request('/agent/status', owner.accessToken)).data.visionAvailable === false,
+    '切换服务商到 qwen（默认 qwen-plus 纯文本）自动清空旧看图模型，visionAvailable = false',
+  );
+  await patch(owner.accessToken, {
+    providerKind: 'custom',
+    providerBaseUrl: model.url,
+    providerModel: 'fake-model',
+    providerVisionModel: null,
+  });
   await request('/agent/settings/provider-check', owner.accessToken, 'POST');
 
   console.log('4. tier2Scope：云端档默认只对管理员开放');
@@ -279,6 +318,7 @@ try {
     providerKind: null,
     providerBaseUrl: null,
     providerModel: null,
+    providerVisionModel: null,
     providerKey: null,
     expectedVersion: current.version,
   });

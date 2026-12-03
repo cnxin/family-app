@@ -39,6 +39,17 @@ test('管理员：配云端模型、测一下、切到小管家自带，记一�
     await expect(dialog.getByRole('heading', { name: '三档' })).toBeVisible();
 
     let saved = settingsSaved(page);
+    await dialog.getByLabel('云端服务商').selectOption('deepseek');
+    expect((await saved).status()).toBe(200);
+    await expect(dialog.getByText('截图记账：当前模型不支持看图，可换选或单独指定看图模型')).toBeVisible();
+    await dialog.getByRole('button', { name: /看图模型（可选/ }).click();
+    await dialog.getByLabel('看图模型名').fill('deepseek-flash');
+    saved = settingsSaved(page);
+    await dialog.getByRole('button', { name: '保存看图' }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(dialog.getByText('截图记账：支持看图（使用 deepseek-flash，测通后可用）')).toBeVisible();
+
+    saved = settingsSaved(page);
     await dialog.getByLabel('云端服务商').selectOption('custom');
     expect((await saved).status()).toBe(200);
     await dialog.getByLabel('云端模型地址').fill(model.url);
@@ -54,6 +65,7 @@ test('管理员：配云端模型、测一下、切到小管家自带，记一�
 
     await dialog.getByRole('button', { name: '测一下' }).click();
     await expect(dialog.getByRole('status').filter({ hasText: '测通了' })).toBeVisible();
+    await expect(dialog.getByText('截图记账：已就绪（使用 fake-model）')).toBeVisible();
 
     saved = settingsSaved(page);
     await dialog.getByRole('tab', { name: '小管家自带' }).click();
@@ -80,6 +92,7 @@ test('管理员：配云端模型、测一下、切到小管家自带，记一�
       providerKind: null,
       providerBaseUrl: null,
       providerModel: null,
+      providerVisionModel: null,
       providerKey: null,
       expectedVersion: now.version,
     });

@@ -28,6 +28,8 @@ export default defineConfig({
   server: {
     port: 5180,
     host: true,
+    // 隔离跑 Playwright 时源码不变，关掉文件监听免得 macOS iCloud / 截图落盘触发整站 HMR 或重启
+    watch: process.env.E2E_ISOLATED === '1' ? null : undefined,
     // Playwright 的「不安全上下文」冒烟用 insecure.test 访问（见 playwright.config.ts、教训 49）；Vite 默认拦陌生 Host
     allowedHosts: ['insecure.test'],
     proxy: {

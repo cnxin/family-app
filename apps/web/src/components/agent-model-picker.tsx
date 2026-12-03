@@ -14,6 +14,10 @@ export function ModelPicker({
   canFetch,
   disabled,
   trailing,
+  inputLabel = '云端模型名',
+  placeholder = '模型名',
+  listLabel = '服务商的模型',
+  showHint = true,
   onInput,
   onPick,
 }: {
@@ -23,6 +27,10 @@ export function ModelPicker({
   disabled: boolean;
   /** 跟在按钮后面的东西（「保存模型」） */
   trailing?: ReactNode;
+  inputLabel?: string;
+  placeholder?: string;
+  listLabel?: string;
+  showHint?: boolean;
   onInput: (value: string) => void;
   onPick: (model: string) => void;
 }) {
@@ -72,12 +80,12 @@ export function ModelPicker({
           <Input
             value={value}
             role="combobox"
-            aria-label="云端模型名"
+            aria-label={inputLabel}
             aria-expanded={expanded}
             aria-controls={listId}
             aria-autocomplete="list"
             autoComplete="off"
-            placeholder="模型名"
+            placeholder={placeholder}
             onChange={(event) => {
               onInput(event.target.value);
               setOpen(Boolean(models));
@@ -107,7 +115,7 @@ export function ModelPicker({
             <ul
               id={listId}
               role="listbox"
-              aria-label="服务商的模型"
+              aria-label={listLabel}
               className="absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-y-auto overscroll-contain rounded-lg border border-border bg-surface py-1 shadow-lg motion-safe:animate-[float-in_150ms_cubic-bezier(0,0,0.2,1)]"
             >
               {shown.map((model, index) => (
@@ -143,7 +151,7 @@ export function ModelPicker({
         {trailing}
       </div>
       {!canFetch ? (
-        <p className="text-[12px] text-ink-soft">先保存地址和 key，才能获取模型列表</p>
+        showHint ? <p className="text-[12px] text-ink-soft">先保存地址和 key，才能获取模型列表</p> : null
       ) : failure ? (
         <p role="status" className="text-[12px] text-danger">{failure}</p>
       ) : models ? (

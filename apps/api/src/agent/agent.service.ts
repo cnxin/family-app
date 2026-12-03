@@ -76,6 +76,7 @@ interface UpdateAgentSettingsInput {
   providerKind?: AgentProviderKind | null;
   providerBaseUrl?: string | null;
   providerModel?: string | null;
+  providerVisionModel?: string | null;
   providerKey?: string | null;
   tier2Scope?: AgentTier2Scope;
   expectedVersion: number;
@@ -261,6 +262,10 @@ export class AgentService {
     const providerKind = input.providerKind === undefined ? current.providerKind : input.providerKind;
     let providerBaseUrl = optionalSetting(input.providerBaseUrl, current.providerBaseUrl);
     let providerModel = optionalSetting(input.providerModel, current.providerModel);
+    const providerVisionModel =
+      providerKind !== current.providerKind && input.providerVisionModel === undefined
+        ? null
+        : optionalSetting(input.providerVisionModel, current.providerVisionModel);
     if (input.providerKind && input.providerKind !== 'custom') {
       const preset = AGENT_PROVIDER_PRESETS[input.providerKind];
       if (input.providerBaseUrl === undefined) providerBaseUrl = preset.baseUrl;
@@ -282,6 +287,7 @@ export class AgentService {
       providerKind,
       providerBaseUrl,
       providerModel,
+      providerVisionModel,
       providerKeyEncrypted,
       providerCheckOk: changed ? false : current.providerCheckOk,
       providerCheckedAt: changed ? null : current.providerCheckedAt,
@@ -1432,6 +1438,7 @@ export class AgentService {
       providerKind: setting.providerKind,
       providerBaseUrl: setting.providerBaseUrl,
       providerModel: setting.providerModel,
+      providerVisionModel: setting.providerVisionModel,
       providerKeyConfigured: setting.providerKeyEncrypted != null,
       providerKeyLast4: this.providerKeyLast4(setting),
       providerCheckedAt: setting.providerCheckedAt,
