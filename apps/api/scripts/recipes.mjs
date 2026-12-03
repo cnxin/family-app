@@ -176,4 +176,91 @@ const archived = await request(
 );
 assert(archived.status === 200 && archived.data.archived, '个人做法可以归档');
 
+console.log('3. 请求契约 400 校验回归');
+const invalidParamGet = await request('/recipes/not-a-uuid', momToken);
+assert(invalidParamGet.status === 400, '非法菜品 ID 查询菜谱返回 400');
+
+const invalidParamPatch = await request('/recipe-variants/not-a-uuid', momToken, 'PATCH', {
+  name: '合法名称',
+});
+assert(invalidParamPatch.status === 400, '非法做法 ID 更新返回 400');
+
+const invalidParamDelete = await request('/recipe-variants/not-a-uuid', momToken, 'DELETE');
+assert(invalidParamDelete.status === 400, '非法做法 ID 归档返回 400');
+
+const invalidSkillDelete = await request(
+  `/members/not-a-uuid/dish-skills/${dish.id}`,
+  momToken,
+  'DELETE',
+);
+assert(invalidSkillDelete.status === 400, '非法成员 ID 取消会做的菜返回 400');
+
+const missingVariantName = await request(
+  `/dishes/${dish.id}/recipe-variants`,
+  momToken,
+  'POST',
+  {},
+);
+assert(missingVariantName.status === 400, '新建做法缺少 name 返回 400');
+
+const blankVariantName = await request(
+  `/dishes/${dish.id}/recipe-variants`,
+  momToken,
+  'POST',
+  { name: '   ' },
+);
+assert(blankVariantName.status === 400, '新建做法空白 name 返回 400');
+
+const invalidVariantMinutes = await request(
+  `/dishes/${dish.id}/recipe-variants`,
+  momToken,
+  'POST',
+  { name: '测试耗时校验', estMinutes: 0 },
+);
+assert(invalidVariantMinutes.status === 400, '新建做法 estMinutes < 1 返回 400');
+
+const missingIngredientRef = await request(
+  `/dishes/${dish.id}/recipe-variants`,
+  momToken,
+  'POST',
+  { name: '测试缺食材名', ingredients: [{ quantity: 1, unit: '份' }] },
+);
+assert(missingIngredientRef.status === 400, '做法食材缺少 ingredientId 与 name 返回 400');
+
+const blankIngredientUnit = await request(
+  `/dishes/${dish.id}/recipe-variants`,
+  momToken,
+  'POST',
+  { name: '测试空单位', ingredients: [{ name: '香葱', quantity: 1, unit: '   ' }] },
+);
+assert(blankIngredientUnit.status === 400, '做法食材空白单位返回 400');
+
+const emptyVariantPatch = await request(
+  `/recipe-variants/${defaultRecipe.id}`,
+  momToken,
+  'PATCH',
+  {},
+);
+assert(emptyVariantPatch.status === 400, '更新做法空对象请求体返回 400');
+
+const nullVariantNamePatch = await request(
+  `/recipe-variants/${defaultRecipe.id}`,
+  momToken,
+  'PATCH',
+  { name: null },
+);
+assert(nullVariantNamePatch.status === 400, '更新做法 name=null 返回 400');
+
+const invalidSkillLevel = await request('/member-dish-skills', momToken, 'POST', {
+  dishId: dish.id,
+  level: 'master',
+});
+assert(invalidSkillLevel.status === 400, '非法厨艺熟练度返回 400');
+
+const nullSkillLevel = await request('/member-dish-skills', momToken, 'POST', {
+  dishId: dish.id,
+  level: null,
+});
+assert(nullSkillLevel.status === 400, '厨艺熟练度传 null 返回 400');
+
 console.log('\n菜谱与做法联动测试全部通过');
