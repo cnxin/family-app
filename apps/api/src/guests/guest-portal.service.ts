@@ -19,7 +19,11 @@ import {
   PollOption,
   VisitGuest,
 } from '../entities';
-import { GuestResponseDto, GuestPollVoteDto, GuestMealRequestDto } from './guests.dto';
+import type {
+  GuestMealRequestBody,
+  GuestPollVoteBody,
+  GuestResponseBody,
+} from '@family/contracts';
 import {
   hashToken,
   dateOnly,
@@ -57,7 +61,7 @@ export class GuestPortalService {
     return publicProfile(invitation, participant);
   }
 
-  async respond(token: string, dto: GuestResponseDto) {
+  async respond(token: string, dto: GuestResponseBody) {
     let householdId: string | null = null;
     const result = await this.dataSource.transaction(async (manager) => {
       const invitation = await this.activeInvitation(token, manager);
@@ -219,7 +223,7 @@ export class GuestPortalService {
     return result;
   }
 
-  async submitMealRequest(token: string, dto: GuestMealRequestDto) {
+  async submitMealRequest(token: string, dto: GuestMealRequestBody) {
     let householdId: string | null = null;
     const result = await this.dataSource.transaction(async (manager) => {
       const invitation = await this.activeInvitation(token, manager);
@@ -284,7 +288,7 @@ export class GuestPortalService {
     return result;
   }
 
-  async voteMoviePoll(token: string, pollId: string, dto: GuestPollVoteDto) {
+  async voteMoviePoll(token: string, pollId: string, dto: GuestPollVoteBody) {
     let householdId: string | null = null;
     const result = await this.dataSource.transaction(async (manager) => {
       const invitation = await this.activeInvitation(token, manager);

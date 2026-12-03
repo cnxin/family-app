@@ -349,4 +349,28 @@ assert(
 const reenableAnonymized = await request(`/guests/${guest.id}`, adminToken, 'PATCH', { isActive: true });
 assert(reenableAnonymized.status === 409, '匿名化访客不能重新启用或编辑');
 
+// 契约 400 / 404 回归断言
+const checks400 = [
+  ['POST', '/guests', { name: '   ' }, '空白访客姓名返回 400'],
+  ['PATCH', `/guests/${guest.id}`, {}, '更新访客空请求体返回 400'],
+  ['PATCH', '/guests/not-a-uuid', { name: '新名字' }, '更新访客非法 ID 返回 400'],
+  ['POST', '/guests/not-a-uuid/anonymize', undefined, '匿名化访客非法 ID 返回 400'],
+  ['POST', '/guest-wifi-profiles', { name: '开放带密', ssid: 'OpenWiFi', security: 'nopass', password: 'secret' }, '开放网络带密码返回 400'],
+  ['PATCH', `/guest-wifi-profiles/${wifiProfile.id}`, {}, '更新 Wi-Fi 空请求体返回 400'],
+  ['GET', '/visits?status=invalid', undefined, '非法来访状态筛选返回 400'],
+  ['POST', '/visits', { title: '无访客', startsAt: `${VISIT_DATE}T10:00:00.000Z`, guestIds: [] }, '空访客列表创建来访返回 400'],
+  ['PATCH', `/visits/${visit.id}`, {}, '更新来访空请求体返回 400'],
+  ['POST', `/visits/${visit.id}/invitations`, { guestId: guest.id, expiresInHours: 0 }, '邀请有效期小于 1 小时返回 400'],
+  ['DELETE', '/guest-invitations/not-a-uuid', undefined, '撤销邀请非法 ID 返回 400'],
+  ['POST', `/guest-invitations/${invitation.invitationToken}/response`, { attending: 'yes' }, '公开邀请回复非法布尔值返回 400'],
+  ['POST', `/guest-invitations/${invitation.invitationToken}/meal-requests`, { mealDate: VISIT_DATE, mealType: 'dinner', dishName: '   ' }, '公开点菜空白菜名返回 400'],
+  ['PATCH', '/guest-meal-requests/not-a-uuid', { status: 'accepted' }, '处理点菜请求非法 ID 返回 400'],
+];
+for (const [method, path, payload, label] of checks400) {
+  const res = await request(path, path.startsWith('/guest-invitations/') && method !== 'DELETE' ? null : adminToken, method, payload);
+  assert(res.status === 400, label);
+}
+const malformedTokenPreview = await request('/guest-invitations/short-token', null);
+assert(malformedTokenPreview.status === 404, '公开邀请页短令牌统一返回 404');
+
 console.log('\n访客与来访测试全部通过');

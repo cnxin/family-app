@@ -1,30 +1,34 @@
+import { Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import {
-  BadRequestException,
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Query,
-} from '@nestjs/common';
+  createGuestBody,
+  createGuestInvitationBody,
+  createGuestWifiProfileBody,
+  createVisitBody,
+  guestMealRequestBody,
+  guestPollVoteBody,
+  guestResponseBody,
+  reviewGuestMealRequestBody,
+  updateGuestBody,
+  updateGuestWifiProfileBody,
+  updateVisitBody,
+  uuid,
+  visitListQuery,
+  type CreateGuestBody,
+  type CreateGuestInvitationBody,
+  type CreateGuestWifiProfileBody,
+  type CreateVisitBody,
+  type GuestMealRequestBody,
+  type GuestPollVoteBody,
+  type GuestResponseBody,
+  type ReviewGuestMealRequestBody,
+  type UpdateGuestBody,
+  type UpdateGuestWifiProfileBody,
+  type UpdateVisitBody,
+  type VisitListQuery,
+} from '@family/contracts';
 import { CurrentUser, JwtUser, Public } from '../auth/jwt.guard';
 import { RequireCapabilities } from '../auth/capabilities';
-import { VisitStatus } from '../entities';
-import {
-  CreateGuestDto,
-  UpdateGuestDto,
-  CreateVisitDto,
-  UpdateVisitDto,
-  CreateGuestInvitationDto,
-  GuestResponseDto,
-  GuestPollVoteDto,
-  GuestMealRequestDto,
-  ReviewGuestMealRequestDto,
-  CreateGuestWifiProfileDto,
-  UpdateGuestWifiProfileDto,
-} from './guests.dto';
+import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
 import { GuestsService } from './guests.service';
 import { GuestPortalService } from './guest-portal.service';
 import { GuestWifiProfilesService } from './guest-wifi-profiles.service';
@@ -47,19 +51,23 @@ export class GuestsController {
 
   @Post('guests')
   @RequireCapabilities('manage_guests')
-  createGuest(@Body() dto: CreateGuestDto, @CurrentUser() user: JwtUser) {
+  createGuest(@ZodBody(createGuestBody) dto: CreateGuestBody, @CurrentUser() user: JwtUser) {
     return this.service.createGuest(dto, user);
   }
 
   @Patch('guests/:id')
   @RequireCapabilities('manage_guests')
-  updateGuest(@Param('id') id: string, @Body() dto: UpdateGuestDto, @CurrentUser() user: JwtUser) {
+  updateGuest(
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateGuestBody) dto: UpdateGuestBody,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.updateGuest(id, dto, user);
   }
 
   @Post('guests/:id/anonymize')
   @RequireCapabilities('manage_guests')
-  anonymizeGuest(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  anonymizeGuest(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.anonymizeGuest(id, user);
   }
 
@@ -71,46 +79,58 @@ export class GuestsController {
 
   @Post('guest-wifi-profiles')
   @RequireCapabilities('manage_guests')
-  createGuestWifiProfile(@Body() dto: CreateGuestWifiProfileDto, @CurrentUser() user: JwtUser) {
+  createGuestWifiProfile(
+    @ZodBody(createGuestWifiProfileBody) dto: CreateGuestWifiProfileBody,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.wifiProfiles.createGuestWifiProfile(dto, user);
   }
 
   @Patch('guest-wifi-profiles/:id')
   @RequireCapabilities('manage_guests')
-  updateGuestWifiProfile(@Param('id') id: string, @Body() dto: UpdateGuestWifiProfileDto, @CurrentUser() user: JwtUser) {
+  updateGuestWifiProfile(
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateGuestWifiProfileBody) dto: UpdateGuestWifiProfileBody,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.wifiProfiles.updateGuestWifiProfile(id, dto, user);
   }
 
   @Get('visits')
   @RequireCapabilities('manage_guests')
-  listVisits(@CurrentUser() user: JwtUser, @Query('status') status?: VisitStatus) {
-    if (status && !['scheduled', 'cancelled', 'completed'].includes(status)) {
-      throw new BadRequestException('来访状态无效');
-    }
-    return this.service.listVisits(user, status);
+  listVisits(@CurrentUser() user: JwtUser, @ZodQuery(visitListQuery) query: VisitListQuery) {
+    return this.service.listVisits(user, query.status);
   }
 
   @Post('visits')
   @RequireCapabilities('manage_guests')
-  createVisit(@Body() dto: CreateVisitDto, @CurrentUser() user: JwtUser) {
+  createVisit(@ZodBody(createVisitBody) dto: CreateVisitBody, @CurrentUser() user: JwtUser) {
     return this.service.createVisit(dto, user);
   }
 
   @Patch('visits/:id')
   @RequireCapabilities('manage_guests')
-  updateVisit(@Param('id') id: string, @Body() dto: UpdateVisitDto, @CurrentUser() user: JwtUser) {
+  updateVisit(
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateVisitBody) dto: UpdateVisitBody,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.updateVisit(id, dto, user);
   }
 
   @Post('visits/:id/invitations')
   @RequireCapabilities('manage_guests')
-  createInvitation(@Param('id') id: string, @Body() dto: CreateGuestInvitationDto, @CurrentUser() user: JwtUser) {
+  createInvitation(
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(createGuestInvitationBody) dto: CreateGuestInvitationBody,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.invitations.createInvitation(id, dto, user);
   }
 
   @Delete('guest-invitations/:id')
   @RequireCapabilities('manage_guests')
-  revokeInvitation(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  revokeInvitation(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.invitations.revokeInvitation(id, user);
   }
 
@@ -122,7 +142,7 @@ export class GuestsController {
 
   @Public()
   @Post('guest-invitations/:token/response')
-  respond(@Param('token') token: string, @Body() dto: GuestResponseDto) {
+  respond(@Param('token') token: string, @ZodBody(guestResponseBody) dto: GuestResponseBody) {
     return this.portal.respond(token, dto);
   }
 
@@ -136,8 +156,8 @@ export class GuestsController {
   @Post('guest-invitations/:token/movie-polls/:pollId/votes')
   voteMoviePoll(
     @Param('token') token: string,
-    @Param('pollId') pollId: string,
-    @Body() dto: GuestPollVoteDto,
+    @ZodParam('pollId', uuid) pollId: string,
+    @ZodBody(guestPollVoteBody) dto: GuestPollVoteBody,
   ) {
     return this.portal.voteMoviePoll(token, pollId, dto);
   }
@@ -156,21 +176,27 @@ export class GuestsController {
 
   @Public()
   @Post('guest-invitations/:token/meal-options/:menuItemId/request')
-  claimMealOption(@Param('token') token: string, @Param('menuItemId') menuItemId: string) {
+  claimMealOption(
+    @Param('token') token: string,
+    @ZodParam('menuItemId', uuid) menuItemId: string,
+  ) {
     return this.portal.claimMealOption(token, menuItemId);
   }
 
   @Public()
   @Post('guest-invitations/:token/meal-requests')
-  submitMealRequest(@Param('token') token: string, @Body() dto: GuestMealRequestDto) {
+  submitMealRequest(
+    @Param('token') token: string,
+    @ZodBody(guestMealRequestBody) dto: GuestMealRequestBody,
+  ) {
     return this.portal.submitMealRequest(token, dto);
   }
 
   @Patch('guest-meal-requests/:id')
   @RequireCapabilities('manage_guests')
   reviewMealRequest(
-    @Param('id') id: string,
-    @Body() dto: ReviewGuestMealRequestDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(reviewGuestMealRequestBody) dto: ReviewGuestMealRequestBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.reviewMealRequest(id, dto, user);

@@ -196,58 +196,99 @@ export type GuestMoviePoll = z.infer<typeof guestMoviePollSchema>;
 
 // ---- 请求 -------------------------------------------------------------------
 
+const nonBlank = (max: number, message: string) =>
+  z.string().min(1).max(max).refine((v) => v.trim().length > 0, { message });
+const nonEmptyPatch = <T extends Record<string, unknown>>(body: T) =>
+  Object.values(body).some((v) => v !== undefined);
+
 export const createGuestBody = z.object({
-  name: z.string().min(1).max(64),
-  avatarEmoji: z.string().max(16).optional(),
+  name: nonBlank(64, '访客姓名不能为空'),
+  avatarEmoji: z.string().max(16).nullish(),
   note: z.string().max(240).nullish(),
 });
+export type CreateGuestBody = z.infer<typeof createGuestBody>;
+
 export const updateGuestBody = createGuestBody
   .partial()
-  .extend({ isActive: z.boolean().optional() });
+  .extend({ isActive: z.boolean().optional() })
+  .refine(nonEmptyPatch, { message: '至少需要修改一个字段' });
+export type UpdateGuestBody = z.infer<typeof updateGuestBody>;
 
-export const createGuestWifiProfileBody = z.object({
-  name: z.string().min(1).max(64),
-  ssid: z.string().min(1).max(32),
+const guestWifiProfileBaseBody = z.object({
+  name: nonBlank(64, '配置名称不能为空'),
+  ssid: nonBlank(32, 'Wi-Fi 名称不能为空'),
   security: guestWifiSecurity,
   password: z.string().max(63).nullish(),
 });
-export const updateGuestWifiProfileBody = createGuestWifiProfileBody
-  .partial()
-  .extend({ isActive: z.boolean().optional() });
 
-export const createVisitBody = z.object({
-  title: z.string().min(1).max(120),
+export const createGuestWifiProfileBody = guestWifiProfileBaseBody.superRefine((body, ctx) => {
+  const pwd = body.password?.trim() ?? '';
+  if (body.security === 'nopass' && pwd) {
+    ctx.addIssue({ code: 'custom', path: ['password'], message: '开放网络不能设置密码' });
+  } else if (body.security === 'WPA' && (pwd.length < 8 || pwd.length > 63)) {
+    ctx.addIssue({ code: 'custom', path: ['password'], message: 'WPA 网络密码必须为 8 到 63 位' });
+  }
+});
+export type CreateGuestWifiProfileBody = z.infer<typeof createGuestWifiProfileBody>;
+
+export const updateGuestWifiProfileBody = guestWifiProfileBaseBody
+  .partial()
+  .extend({ isActive: z.boolean().optional() })
+  .refine(nonEmptyPatch, { message: '至少需要修改一个字段' });
+export type UpdateGuestWifiProfileBody = z.infer<typeof updateGuestWifiProfileBody>;
+
+const visitBaseBody = z.object({
+  title: nonBlank(120, '来访主题不能为空'),
   startsAt: isoDateOrDateTime,
   endsAt: isoDateOrDateTime.nullish(),
   note: z.string().max(1000).nullish(),
   hostMemberId: uuid.optional(),
   guestWifiProfileId: uuid.nullish(),
-  guestIds: z.array(uuid),
+  guestIds: z.array(uuid).min(1, '至少选择一位访客'),
 });
-export const updateVisitBody = createVisitBody
+
+export const createVisitBody = visitBaseBody.refine(
+  (body) => !body.endsAt || new Date(body.endsAt).getTime() > new Date(body.startsAt).getTime(),
+  { message: '结束时间必须晚于开始时间', path: ['endsAt'] },
+);
+export type CreateVisitBody = z.infer<typeof createVisitBody>;
+
+export const updateVisitBody = visitBaseBody
   .partial()
-  .extend({ status: visitStatus.optional() });
+  .extend({ status: visitStatus.optional() })
+  .refine(nonEmptyPatch, { message: '至少需要修改一个字段' });
+export type UpdateVisitBody = z.infer<typeof updateVisitBody>;
+
 export const visitListQuery = z.object({ status: visitStatus.optional() });
+export type VisitListQuery = z.infer<typeof visitListQuery>;
 
 export const createGuestInvitationBody = z.object({
   guestId: uuid,
-  expiresInHours: z.number().int().min(1).max(24 * 30).optional(),
-  allowsMovieVoting: z.boolean().optional(),
-  allowsMealRequests: z.boolean().optional(),
+  expiresInHours: z.number().int().min(1).max(24 * 30).nullish(),
+  allowsMovieVoting: z.boolean().nullish(),
+  allowsMealRequests: z.boolean().nullish(),
 });
+export type CreateGuestInvitationBody = z.infer<typeof createGuestInvitationBody>;
 
 export const guestResponseBody = z.object({ attending: z.boolean() });
+export type GuestResponseBody = z.infer<typeof guestResponseBody>;
+
 export const guestPollVoteBody = z.object({ optionIds: z.array(uuid) });
+export type GuestPollVoteBody = z.infer<typeof guestPollVoteBody>;
+
 export const guestMealRequestBody = z.object({
   mealDate: dateOnly,
   mealType,
-  dishName: z.string().min(1).max(120),
+  dishName: nonBlank(120, '想吃的菜不能为空'),
   note: z.string().max(300).nullish(),
 });
+export type GuestMealRequestBody = z.infer<typeof guestMealRequestBody>;
+
 export const reviewGuestMealRequestBody = z.object({
   status: z.enum(['accepted', 'rejected']),
   reviewNote: z.string().max(200).nullish(),
 });
+export type ReviewGuestMealRequestBody = z.infer<typeof reviewGuestMealRequestBody>;
 
 // ---- 端点 -------------------------------------------------------------------
 

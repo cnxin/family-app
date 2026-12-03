@@ -19,13 +19,13 @@ import {
   VisitGuest,
   VisitStatus,
 } from '../entities';
-import {
-  CreateGuestDto,
-  UpdateGuestDto,
-  CreateVisitDto,
-  UpdateVisitDto,
-  ReviewGuestMealRequestDto,
-} from './guests.dto';
+import type {
+  CreateGuestBody,
+  CreateVisitBody,
+  ReviewGuestMealRequestBody,
+  UpdateGuestBody,
+  UpdateVisitBody,
+} from '@family/contracts';
 import {
   date,
   validRange,
@@ -55,7 +55,7 @@ export class GuestsService {
     return guests.map(profileGuest);
   }
 
-  async createGuest(dto: CreateGuestDto, user: JwtUser) {
+  async createGuest(dto: CreateGuestBody, user: JwtUser) {
     const name = dto.name.trim();
     if (!name) throw new BadRequestException('访客姓名不能为空');
     const guest = await this.guests.save(
@@ -79,7 +79,7 @@ export class GuestsService {
     return profileGuest(guest);
   }
 
-  async updateGuest(id: string, dto: UpdateGuestDto, user: JwtUser) {
+  async updateGuest(id: string, dto: UpdateGuestBody, user: JwtUser) {
     if (!Object.keys(dto).length) throw new BadRequestException('至少需要修改一个字段');
     const guest = await this.guests.findOneBy({ id, householdId: user.householdId });
     if (!guest) throw new NotFoundException('访客不存在');
@@ -89,7 +89,7 @@ export class GuestsService {
       if (!name) throw new BadRequestException('访客姓名不能为空');
       guest.name = name;
     }
-    if (dto.avatarEmoji !== undefined) guest.avatarEmoji = dto.avatarEmoji.trim() || '👋';
+    if (dto.avatarEmoji !== undefined) guest.avatarEmoji = dto.avatarEmoji?.trim() || '👋';
     if (dto.note !== undefined) guest.note = dto.note?.trim() || null;
     if (dto.isActive !== undefined) guest.isActive = dto.isActive;
     const saved = await this.guests.save(guest);
@@ -182,7 +182,7 @@ export class GuestsService {
     return visits.map((visit) => profileVisit(visit, grouped.get(visit.id) ?? [], requestsByVisit.get(visit.id) ?? []));
   }
 
-  async createVisit(dto: CreateVisitDto, user: JwtUser) {
+  async createVisit(dto: CreateVisitBody, user: JwtUser) {
     const startsAt = date(dto.startsAt, '开始时间');
     const endsAt = dto.endsAt ? date(dto.endsAt, '结束时间') : null;
     validRange(startsAt, endsAt);
@@ -224,7 +224,7 @@ export class GuestsService {
     });
   }
 
-  async updateVisit(id: string, dto: UpdateVisitDto, user: JwtUser) {
+  async updateVisit(id: string, dto: UpdateVisitBody, user: JwtUser) {
     if (!Object.keys(dto).length) throw new BadRequestException('至少需要修改一个字段');
     return this.dataSource.transaction(async (manager) => {
       const visit = await this.findVisit(id, user.householdId, manager);
@@ -274,7 +274,7 @@ export class GuestsService {
     });
   }
 
-  async reviewMealRequest(id: string, dto: ReviewGuestMealRequestDto, user: JwtUser) {
+  async reviewMealRequest(id: string, dto: ReviewGuestMealRequestBody, user: JwtUser) {
     return this.dataSource.transaction(async (manager) => {
       const request = await manager.getRepository(GuestMealRequest).findOne({
         where: { id, householdId: user.householdId },
