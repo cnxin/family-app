@@ -89,26 +89,35 @@ export function TasksPage() {
         </>
       }
     >
-      <Panel title={`${range.data?.length ?? 0} 项`}>
-        <QueryFrame query={range} skeleton={<div className="p-3"><ListSkeleton rows={5} /></div>}>
+      <Panel title={`${range.data?.length ?? 0} 项`} className="bg-muted/20">
+        <QueryFrame query={range} skeleton={<div className="p-3.5"><ListSkeleton rows={5} /></div>}>
         {byDate.size === 0 ? (
         <EmptyState emoji="📋" title="这两周还没有任务" hint="在上面的输入框加一件" />
       ) : (
         // 宽屏一列会把右边空出来，日期分组排两列
-        <div className="grid gap-x-5 p-3 lg:grid-cols-2 lg:items-start">
-        {[...byDate.entries()].map(([date, items]) => (
+        <div className="grid gap-x-5 p-3.5 lg:grid-cols-2 lg:items-start">
+        {[...byDate.entries()].map(([date, items]) => {
+          const list = items ?? [];
+          const doneCount = list.filter((one) => one.status === 'done').length;
+          return (
           <section key={date} className="mb-4 last:mb-0">
-            <SectionTitle>
+            <SectionTitle
+              right={
+                <span className="text-[11.5px] font-medium tabular-nums text-ink-soft">
+                  {doneCount}/{list.length} 已完成
+                </span>
+              }
+            >
               {date === today ? '今天' : date === shiftDays(today, 1) ? '明天' : date}
             </SectionTitle>
-            <Card>
-              {(items ?? []).map((item, index) => (
+            <Card className="overflow-hidden">
+              {list.map((item, index) => (
                 <div
                   key={item.id}
                   data-task-occurrence={item.id}
                   data-highlighted={highlighted === item.id || undefined}
-                  className={`flex min-h-[52px] items-center gap-3 px-4 py-3 transition-colors duration-300 ease-out ${
-                    index ? 'border-t border-border' : ''
+                  className={`flex min-h-[52px] items-center gap-3 px-4 py-2.5 transition-colors duration-300 ease-out hover:bg-muted/30 ${
+                    index ? 'border-t border-border/70' : ''
                   } ${highlighted === item.id ? 'bg-accent-soft' : ''}`}
                 >
                   <Checkbox
@@ -128,18 +137,24 @@ export function TasksPage() {
                     aria-label={`看看${item.task.title}`}
                     onClick={() => setDetail(item)}
                     className={
-                      'min-h-11 min-w-0 flex-1 truncate rounded-md text-left text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ' +
-                      (item.status === 'done' ? 'text-ink-soft line-through' : '')
+                      'min-h-11 min-w-0 flex-1 truncate rounded-md text-left text-[14.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ' +
+                      (item.status === 'done' ? 'font-normal text-ink-soft line-through' : 'text-ink')
                     }
                   >
                     {item.task.title}
                   </button>
+                  {item.task.rewardPoints > 0 ? (
+                    <span className="shrink-0 rounded-full bg-warm-soft/80 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-warm">
+                      +{item.task.rewardPoints}
+                    </span>
+                  ) : null}
                   {session ? <TaskAssignee item={item} member={session.member} /> : null}
                 </div>
               ))}
             </Card>
           </section>
-        ))}
+          );
+        })}
         </div>
       )}
         </QueryFrame>

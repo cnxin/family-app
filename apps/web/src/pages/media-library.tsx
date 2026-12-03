@@ -9,6 +9,7 @@ import {
 } from '../lib/queries';
 import { useAuth } from '../lib/auth';
 import { pushToast } from '../lib/toast';
+import { NavIcon } from '../components/nav-icon';
 import { SoftLink } from '../components/soft-link';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
@@ -32,8 +33,8 @@ function Poster({ item, className }: { item: MediaLibraryItem; className: string
 
   if (!src || failed) {
     return (
-      <span className={`grid shrink-0 place-items-center rounded bg-muted text-xl ${className}`}>
-        🎞️
+      <span className={`flex shrink-0 items-center justify-center rounded-lg tint-sky ${className}`}>
+        <NavIcon name="media" size={22} />
       </span>
     );
   }
@@ -41,7 +42,7 @@ function Poster({ item, className }: { item: MediaLibraryItem; className: string
     <img
       src={src}
       alt=""
-      className={`shrink-0 rounded object-cover ${className}`}
+      className={`shrink-0 rounded-lg object-cover ring-1 ring-border/60 ${className}`}
       onError={() => setFailed(true)}
     />
   );
@@ -101,7 +102,7 @@ export function MediaLibraryPage() {
       actions={
         canManage ? (
           <Button
-            className="h-9 px-3 text-[13px]"
+            className="h-9 rounded-full px-3.5 text-[13px]"
             disabled={sync.isPending}
             onClick={() =>
               sync.mutate(undefined, {
@@ -144,7 +145,7 @@ export function MediaLibraryPage() {
             />
             <Button
               variant="outline"
-              className="h-9 shrink-0 px-3 text-[13px]"
+              className="h-9 shrink-0 rounded-full px-3.5 text-[13px]"
               onClick={() => {
                 setSearch(draft);
                 setPage(1);
@@ -156,7 +157,7 @@ export function MediaLibraryPage() {
         </div>
       }
     >
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5">
         <QueryFrame query={library} skeleton={<ListSkeleton rows={4} />}>
           {items.length === 0 ? (
           <EmptyState
@@ -172,12 +173,12 @@ export function MediaLibraryPage() {
           />
         ) : (
           <div className="flex flex-col gap-3">
-            <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {items.map((item) => (
                 <article
                   key={item.id}
                   aria-label={item.title}
-                  className="flex gap-3 rounded-card border border-border p-3"
+                  className="surface-card flex gap-3.5 rounded-card border border-border bg-surface p-3.5"
                 >
                   <Poster key={item.posterUrl ?? item.id} item={item} className="h-[108px] w-[72px]" />
                   <div className="flex min-w-0 flex-1 flex-col">

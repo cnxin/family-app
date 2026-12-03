@@ -4,13 +4,21 @@ import type { NavSegment } from '../lib/nav';
 import { usePins, PIN_LIMIT } from '../lib/pins';
 import { usePrefetch } from './nav-prefetch';
 import { SoftLink } from './soft-link';
+import { domainTint, NavIcon } from './nav-icon';
 
-export function HomeTile({ segment, editing = false, onHide, busy = false, status }: {
+export function HomeTile({
+  segment,
+  editing = false,
+  onHide,
+  busy = false,
+  badge = 0,
+}: {
   segment: NavSegment & { key: ShelfModuleKey };
   editing?: boolean;
   onHide?: () => void;
   busy?: boolean;
-  status?: string;
+  /** 待留意事项总数；大于 0 时在图标右上角显示 iOS 风格红色数字角标，不展示文字副标题 */
+  badge?: number;
 }) {
   const prefetch = usePrefetch();
   const { pins, toggle } = usePins();
@@ -34,7 +42,10 @@ export function HomeTile({ segment, editing = false, onHide, busy = false, statu
   }, [menu]);
   if (!segment.path) return null;
   return (
-    <div ref={root} className="relative min-w-0" data-home-tile={segment.key}
+    <div
+      ref={root}
+      className="group/tile relative min-w-0"
+      data-home-tile={segment.key}
       onContextMenu={(event) => { if (onHide && !editing) { event.preventDefault(); setMenu(true); } }}
       onPointerDown={(event) => {
         held.current = false;
@@ -42,7 +53,8 @@ export function HomeTile({ segment, editing = false, onHide, busy = false, statu
         if (!onHide || editing || event.pointerType === 'mouse' || (event.target as HTMLElement).closest('button')) return;
         timer.current = setTimeout(() => { held.current = true; setMenu(true); }, 550);
       }}
-      onPointerUp={stopHold} onPointerCancel={stopHold}
+      onPointerUp={stopHold}
+      onPointerCancel={stopHold}
       onPointerMove={(event) => {
         if (Math.hypot(event.clientX - start.current.x, event.clientY - start.current.y) > 10) stopHold();
       }}
@@ -50,29 +62,95 @@ export function HomeTile({ segment, editing = false, onHide, busy = false, statu
       onClickCapture={(event) => { if (held.current) { event.preventDefault(); event.stopPropagation(); held.current = false; } }}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && menu) { event.stopPropagation(); setMenu(false); menuButton.current?.focus(); }
-      }}>
-      <SoftLink to={segment.path} {...prefetch.bind(segment.path)} aria-label={segment.label}
-        className={`flex h-full min-w-0 flex-col items-center gap-2 rounded-xl border border-border bg-surface p-2.5 text-center transition-colors duration-150 hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 lg:p-4 ${editing || onHide ? 'pt-11 lg:pt-11' : ''}`}>
-        <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-soft text-xl font-semibold text-accent">{segment.glyph}</span>
-        <span className="max-w-full text-[13px] font-medium leading-5 text-ink">{segment.label}</span>
-        {status ? <span data-home-status className="max-w-full truncate text-[11px] leading-4 text-ink-soft">{status}</span> : null}
+      }}
+    >
+      <SoftLink
+        to={segment.path}
+        {...prefetch.bind(segment.path)}
+        aria-label={segment.label}
+        className={
+          'group surface-card flex h-full min-h-[112px] min-w-0 flex-col items-center justify-center gap-2.5 rounded-2xl border bg-surface p-4 text-center ' +
+          'transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ' +
+          'hover:border-accent/35 active:scale-[.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 lg:min-h-[120px] ' +
+          (editing && pinned ? 'border-accent/55 ring-1 ring-accent/25' : 'border-border/80')
+        }
+      >
+        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:-translate-y-0.5">
+          <span
+            aria-hidden="true"
+            className={`flex h-12 w-12 items-center justify-center rounded-[14px] ${domainTint(segment.key)}`}
+          >
+            <NavIcon name={segment.key} size={22} strokeWidth={1.8} />
+          </span>
+          {badge > 0 ? (
+            <span
+              data-home-badge
+              aria-hidden="true"
+              className="ios-badge absolute -right-1.5 -top-1.5 flex h-[19px] min-w-[19px] items-center justify-center rounded-full px-1 text-[11px] font-bold leading-none tabular-nums"
+            >
+              {badge > 99 ? '99+' : badge}
+            </span>
+          ) : null}
+        </span>
+        <span className="w-full truncate text-center text-[13px] font-semibold leading-5 text-ink">{segment.label}</span>
       </SoftLink>
       {editing ? (
-        <button type="button" onClick={() => toggle(segment.key)} disabled={atLimit}
-          aria-label={`${pinned ? '取消置顶' : '置顶'}${segment.label}`} aria-pressed={pinned}
+        <button
+          type="button"
+          onClick={() => {
+            navigator.vibrate?.(8);
+            toggle(segment.key);
+          }}
+          disabled={atLimit}
+          aria-label={`${pinned ? '取消置顶' : '置顶'}${segment.label}`}
+          aria-pressed={pinned}
           title={atLimit ? '最多钉住 4 个，请先取消一个置顶' : undefined}
           aria-describedby={atLimit ? 'pin-limit-hint' : undefined}
-          className="absolute right-0 top-0 grid size-11 place-items-center rounded-lg text-accent hover:bg-muted disabled:text-ink-soft disabled:opacity-40">
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.5"><path d="m8 3 8 0-1 7 3 3v2H6v-2l3-3-1-7ZM12 15v7" /></svg>
+          className={
+            'absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl transition-[background-color,color,transform] duration-150 active:scale-90 disabled:text-ink-soft disabled:opacity-35 ' +
+            (pinned ? 'text-accent hover:bg-accent-soft/60' : 'text-ink-soft hover:bg-muted/80 hover:text-accent')
+          }
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="block h-[18px] w-[18px]" fill={pinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7">
+            <path d="m8 3 8 0-1 7 3 3v2H6v-2l3-3-1-7ZM12 15v7" />
+          </svg>
         </button>
       ) : onHide ? (
-        <button ref={menuButton} type="button" aria-label={`${segment.label}选项`} aria-haspopup="menu" aria-expanded={menu}
-          onClick={() => setMenu(!menu)} className="absolute right-0 top-0 size-11 rounded-lg text-ink-soft hover:bg-muted">···</button>
+        <button
+          ref={menuButton}
+          type="button"
+          aria-label={`${segment.label}选项`}
+          aria-haspopup="menu"
+          aria-expanded={menu}
+          onClick={() => setMenu(!menu)}
+          className={
+            'absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl text-ink-soft/45 transition-[background-color,color,opacity] duration-150 hover:bg-muted/70 hover:text-ink focus-visible:opacity-100 ' +
+            (menu ? 'opacity-100' : '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/tile:opacity-100')
+          }
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="block h-4 w-4" fill="currentColor">
+            <circle cx="6.5" cy="12" r="1.4" />
+            <circle cx="12" cy="12" r="1.4" />
+            <circle cx="17.5" cy="12" r="1.4" />
+          </svg>
+        </button>
       ) : null}
       {menu && onHide ? (
-        <div role="menu" aria-label={`${segment.label}选项`} className="absolute inset-x-0 top-11 z-10 rounded-lg border border-border bg-surface p-1 shadow-lg">
-          <button ref={hideButton} type="button" role="menuitem" disabled={busy}
-            onClick={() => { setMenu(false); onHide(); }} className="min-h-11 w-full rounded-md text-sm text-ink hover:bg-muted disabled:opacity-50">收起来</button>
+        <div
+          role="menu"
+          aria-label={`${segment.label}选项`}
+          className="pop-material absolute inset-x-1 top-10 z-10 rounded-xl p-1 animate-[float-in_140ms_cubic-bezier(0.23,1,0.32,1)_both]"
+        >
+          <button
+            ref={hideButton}
+            type="button"
+            role="menuitem"
+            disabled={busy}
+            onClick={() => { setMenu(false); onHide(); }}
+            className="min-h-11 w-full rounded-lg text-sm font-medium text-ink transition-colors duration-150 hover:bg-muted/80 disabled:opacity-50"
+          >
+            收起来
+          </button>
         </div>
       ) : null}
     </div>

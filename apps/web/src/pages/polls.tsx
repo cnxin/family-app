@@ -51,7 +51,7 @@ export function PollsPage() {
       title="家庭投票"
       subtitle={openCount ? `${openCount} 个正在进行，需要全家一起决定的事都在这儿` : '需要全家一起决定的事情可以放在这里'}
       actions={
-        <Button className="h-9 px-3 text-[13px]" onClick={() => setForm({ editing: null })}>
+        <Button className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setForm({ editing: null })}>
           + 发起投票
         </Button>
       }
@@ -67,7 +67,7 @@ export function PollsPage() {
         />
       }
     >
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5">
         <QueryFrame query={polls} skeleton={<ListSkeleton rows={4} />}>
           {visible.length === 0 ? (
           <EmptyState

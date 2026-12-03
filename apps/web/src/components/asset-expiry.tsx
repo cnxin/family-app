@@ -12,10 +12,10 @@ import { Button, Dialog } from './ui';
 type Tone = 'good' | 'warn' | 'bad' | 'plain';
 
 const TONE_BOX: Record<Tone, string> = {
-  good: 'bg-accent-soft text-accent',
-  warn: 'bg-warm-soft text-warm',
-  bad: 'bg-danger/10 text-danger',
-  plain: 'bg-muted text-ink-soft',
+  good: 'border border-accent/20 bg-accent-soft/85 text-accent',
+  warn: 'border border-warm/25 bg-warm-soft/85 text-warm',
+  bad: 'border border-danger/20 bg-danger/10 text-danger',
+  plain: 'border border-border bg-muted text-ink-soft',
 };
 
 /** 保修状态：到期前 30 天开始提醒，过期了就直说过了多少天。 */
@@ -66,7 +66,7 @@ export function ExpiryCard({ asset }: { asset: HomeAsset }) {
         {subscription && asset.status === 'active' && asset.renewalIntervalMonths ? (
           <Button
             variant="outline"
-            className="h-8 px-3 text-[13px]"
+            className="h-8 rounded-full px-3 text-[13px]"
             disabled={renew.isPending}
             onClick={() => setAsking(true)}
           >

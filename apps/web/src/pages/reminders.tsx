@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCreateIntent } from '../lib/create-intent';
-import type { HouseholdReminder, ReminderStatus } from '@family/contracts';
+import type { HouseholdReminder, ReminderSourceModule, ReminderStatus } from '@family/contracts';
 import {
   ReminderForm,
-  SOURCE_ICON,
   SOURCE_LABEL,
   formatSourceSchedule,
 } from '../components/reminder-form';
+import { NavIcon, domainTint } from '../components/nav-icon';
 import {
   useCancelReminder,
   useMembers,
@@ -44,6 +44,15 @@ const STATUS_LABEL: Record<ReminderStatus, string> = {
   cancelled: '已取消',
 };
 
+const SOURCE_NAV_ICON: Record<ReminderSourceModule, string> = {
+  menu: 'kitchen',
+  task: 'tasks',
+  calendar: 'calendar',
+  poll: 'polls',
+  maintenance: 'assets',
+  travel: 'travel',
+};
+
 function ReminderRow({
   reminder,
   onEdit,
@@ -56,6 +65,7 @@ function ReminderRow({
   const navigate = useNavigate();
   const source = reminder.source;
   const manageable = reminder.status === 'scheduled' && reminder.canManage;
+  const iconName = SOURCE_NAV_ICON[reminder.sourceModule];
 
   // 菜单、日历直接去对应页；任务带着 targetPath 的 taskId / date 去（任务页高亮那一次）；其余来源用 targetPath 经 toNewRoute 换成新路径
   const open = () => {
@@ -71,9 +81,9 @@ function ReminderRow({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3.5 py-3 last:border-b-0">
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-[15px]">
-        {SOURCE_ICON[reminder.sourceModule]}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/80 px-4 py-3 transition-colors duration-150 last:border-b-0 hover:bg-muted/35">
+      <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${domainTint(iconName)}`}>
+        <NavIcon name={iconName} size={17} />
       </span>
 
       <button
@@ -95,13 +105,13 @@ function ReminderRow({
         <span className="block text-[13px] font-medium tabular-nums">
           {formatRemindAt(reminder.remindAt)}
         </span>
-        <span className="mt-0.5 flex items-center justify-end gap-1 text-[12px] text-ink-soft">
+        <span className="mt-0.5 flex items-center justify-end gap-1.5 text-[12px] text-ink-soft">
           <span className="flex">
             {reminder.recipients.slice(0, 4).map((one, index) => (
               <span
                 key={one.id}
                 style={{ marginLeft: index ? -6 : 0 }}
-                className="grid size-5 place-items-center rounded-full border border-surface bg-warm-soft text-[11px]"
+                className="flex size-5 items-center justify-center rounded-full bg-warm-soft text-[11px] ring-2 ring-surface"
               >
                 {one.member.avatarEmoji}
               </span>
@@ -115,7 +125,7 @@ function ReminderRow({
 
       <span
         className={
-          'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ' +
+          'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ' +
           (reminder.status === 'scheduled'
             ? 'bg-accent-soft text-accent'
             : reminder.status === 'sent'
@@ -133,17 +143,21 @@ function ReminderRow({
               type="button"
               aria-label={`编辑提醒${source?.title ?? ''}`}
               onClick={onEdit}
-              className="grid size-8 place-items-center rounded-lg text-[13px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-accent"
+              className="flex size-8 items-center justify-center rounded-lg text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-accent"
             >
-              ✎
+              <svg aria-hidden="true" viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="block shrink-0">
+                <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
             </button>
             <button
               type="button"
               aria-label={`取消提醒${source?.title ?? ''}`}
               onClick={onCancel}
-              className="grid size-8 place-items-center rounded-lg text-[13px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-danger"
+              className="flex size-8 items-center justify-center rounded-lg text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-danger"
             >
-              🗑
+              <svg aria-hidden="true" viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="block shrink-0">
+                <path d="M4 7h16M9.5 7V4.75A1.25 1.25 0 0 1 10.75 3.5h2.5a1.25 1.25 0 0 1 1.25 1.25V7M6.5 7l.8 11.5a1.75 1.75 0 0 0 1.74 1.62h5.92a1.75 1.75 0 0 0 1.74-1.62L17.5 7" />
+              </svg>
             </button>
           </>
         ) : null}
@@ -206,7 +220,7 @@ export function RemindersPage() {
       subtitle={pending ? `还有 ${pending} 条待提醒` : '到点会推给指定的家人'}
       actions={
         <Button
-          className="h-9 px-3 text-[13px]"
+          className="h-9 rounded-full px-3.5 text-[13px]"
           onClick={() => {
             setEditing(null);
             setFormOpen(true);

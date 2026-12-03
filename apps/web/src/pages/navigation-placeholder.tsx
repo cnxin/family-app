@@ -15,7 +15,7 @@ export function NavigationPlaceholder({ settings = false }: { settings?: boolean
         <p className="max-w-lg text-sm leading-relaxed text-ink-soft">
           {settings ? '成员、备份等设置保留在原页面。' : '菜谱、资产、观影等功能保留在原页面，启动台将在下一步接入。'}
         </p>
-        <Button variant="outline" onClick={openPalette}>搜索功能</Button>
+        <Button variant="outline" className="rounded-full px-4" onClick={openPalette}>搜索功能</Button>
       </Panel>
     </Page>
   );

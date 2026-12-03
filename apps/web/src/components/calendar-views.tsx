@@ -1,24 +1,37 @@
 import { useMemo } from 'react';
 import type { CalendarEntry } from '@family/contracts';
 import { calendarDays, toDateStr } from './calendar-month';
+import { NavIcon } from './nav-icon';
 import { EmptyState } from './ui';
-
-/**
- * 三种日历视图，读同一份数据，只是把它摆成不同形状：
- * - 月：大格月历，事件直接写在格子里（看一个月的分布）
- * - 周：一周七列清单（看这一周谁忙、哪天满）
- * - 流：按天往下滚的议程（看接下来会发生什么）
- * 之前那版是「小月历 + 只看选中那一天」，一天两条就撑不起一屏，问题出在形状上。
- */
 
 export const MODULE_TONE: Record<CalendarEntry['module'], string> = {
   menu: 'bg-warm',
   calendar: 'bg-accent',
-  task: 'bg-ink-soft',
-  media: 'bg-ink-soft',
-  guest: 'bg-ink-soft',
-  maintenance: 'bg-ink-soft',
-  travel: 'bg-ink-soft',
+  task: 'bg-[oklch(0.53_0.11_172)]',
+  media: 'bg-[oklch(0.54_0.12_245)]',
+  guest: 'bg-[oklch(0.55_0.12_325)]',
+  maintenance: 'bg-[oklch(0.56_0.11_75)]',
+  travel: 'bg-[oklch(0.52_0.12_225)]',
+};
+
+export const MODULE_NAV_KEY: Record<CalendarEntry['module'], string> = {
+  menu: 'eat',
+  calendar: 'calendar',
+  task: 'tasks',
+  media: 'media',
+  guest: 'guests',
+  maintenance: 'assets',
+  travel: 'travel',
+};
+
+export const MODULE_TINT: Record<CalendarEntry['module'], string> = {
+  menu: 'tint-warm',
+  calendar: 'tint-pine',
+  task: 'tint-pine',
+  media: 'tint-sky',
+  guest: 'tint-plum',
+  maintenance: 'tint-amber',
+  travel: 'tint-sky',
 };
 
 export const MODULE_ICON: Record<CalendarEntry['module'], string> = {
@@ -66,10 +79,10 @@ function EntryChip({
         onOpen(entry);
       }}
       title={entry.title}
-      className="flex w-full items-center gap-1.5 rounded px-1 py-[3px] text-left text-[12px] transition-colors duration-150 hover:bg-muted"
+      className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-[3px] text-left text-[12px] transition-colors duration-150 hover:bg-muted/85"
     >
-      <span className={`size-1.5 shrink-0 rounded-full ${MODULE_TONE[entry.module]}`} />
-      <span className="truncate">{entry.title}</span>
+      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${MODULE_TONE[entry.module]}`} />
+      <span className="truncate font-medium text-ink">{entry.title}</span>
     </button>
   );
 }
@@ -131,21 +144,21 @@ export function MonthBoard({
                 }
               }}
               className={
-                'flex min-h-0 cursor-pointer flex-col items-stretch gap-0.5 border-b border-r border-border p-1 text-left ' +
+                'flex min-h-0 cursor-pointer flex-col items-stretch gap-0.5 border-b border-r border-border/75 p-1.5 text-left ' +
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ' +
                 'transition-colors duration-150 last:border-r-0 ' +
-                (selected ? 'bg-accent-soft/50' : outside ? 'bg-muted/30' : 'hover:bg-muted/60')
+                (selected ? 'bg-accent-soft/55' : isToday ? 'bg-accent-soft/20 hover:bg-accent-soft/35' : outside ? 'bg-muted/25' : 'hover:bg-muted/45')
               }
             >
               <span className="flex shrink-0 items-center gap-1 px-1">
                 <span
                   className={
-                    'grid size-5 place-items-center rounded-full text-[11px] ' +
+                    'flex h-5 w-5 items-center justify-center rounded-full text-[11px] tabular-nums ' +
                     (isToday
-                      ? 'bg-accent font-semibold text-on-accent'
+                      ? 'bg-accent font-semibold text-on-accent shadow-2xs'
                       : outside
                         ? 'text-ink-soft/50'
-                        : 'text-ink')
+                        : 'font-medium text-ink')
                   }
                 >
                   {day.getDate()}
@@ -217,17 +230,19 @@ export function WeekColumns({
               ) : null}
             </div>
 
-            <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-1.5">
+            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto bg-muted/15 p-1.5">
               {list.map((entry) => (
                 <button
                   key={entry.id}
                   type="button"
                   onClick={() => onOpen(entry)}
-                  className="flex w-full flex-col gap-0.5 rounded-lg border border-border bg-bg px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted"
+                  className="surface-card flex w-full flex-col gap-0.5 rounded-xl border border-border/80 bg-surface px-2.5 py-2 text-left transition-[border-color,transform] duration-150 hover:border-accent/40 active:scale-[.985]"
                 >
                   <span className="flex items-center gap-1.5">
-                    <span className="text-[11px]">{MODULE_ICON[entry.module]}</span>
-                    <span className="truncate text-[12px] font-medium">{entry.title}</span>
+                    <span aria-hidden="true" className={`flex h-4 w-4 shrink-0 items-center justify-center rounded ${MODULE_TINT[entry.module]}`}>
+                      <NavIcon name={MODULE_NAV_KEY[entry.module]} size={10} strokeWidth={2.1} />
+                    </span>
+                    <span className="truncate text-[12px] font-semibold text-ink">{entry.title}</span>
                   </span>
                   {entry.summary || timeLabel(entry) ? (
                     <span className="truncate text-[11px] text-ink-soft">
@@ -274,8 +289,8 @@ export function AgendaFlow({
         return (
           <section key={date}>
             {/* 日期头吸顶：一直往下滚的时候，随时知道看到哪天了 */}
-            <div className="sticky top-0 z-10 flex items-baseline gap-2 border-b border-border bg-surface/90 px-3.5 py-1.5 backdrop-blur">
-              <span className={'text-[13px] font-semibold ' + (isToday ? 'text-accent' : '')}>
+            <div className="sticky top-0 z-10 flex items-baseline gap-2 border-b border-border/70 bg-muted/45 px-4 py-1.5 backdrop-blur-md">
+              <span className={'text-[12.5px] font-semibold ' + (isToday ? 'text-accent' : 'text-ink')}>
                 {isToday ? '今天' : `${day.getMonth() + 1} 月 ${day.getDate()} 日`}
               </span>
               <span className="text-[11px] text-ink-soft">
@@ -285,17 +300,17 @@ export function AgendaFlow({
             {list.map((entry) => (
               <div
                 key={entry.id}
-                className="flex items-center gap-2.5 border-b border-border px-3.5 py-2.5 last:border-b-0"
+                className="flex items-center gap-3 border-b border-border/70 px-4 py-3 transition-colors duration-150 last:border-b-0 hover:bg-muted/25"
               >
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-[13px]">
-                  {MODULE_ICON[entry.module]}
+                <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] ${MODULE_TINT[entry.module]}`}>
+                  <NavIcon name={MODULE_NAV_KEY[entry.module]} size={15} />
                 </span>
                 <button
                   type="button"
                   onClick={() => onOpen(entry)}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <span className="block truncate text-sm font-medium">{entry.title}</span>
+                  <span className="block truncate text-sm font-medium text-ink">{entry.title}</span>
                   {entry.summary ? (
                     <span className="mt-0.5 block truncate text-[12px] text-ink-soft">
                       {entry.summary}
@@ -303,7 +318,7 @@ export function AgendaFlow({
                   ) : null}
                 </button>
                 {timeLabel(entry) ? (
-                  <span className="shrink-0 text-[12px] tabular-nums text-ink-soft">
+                  <span className="shrink-0 rounded-md bg-muted/75 px-1.5 py-0.5 text-[11.5px] font-medium tabular-nums text-ink-soft">
                     {timeLabel(entry)}
                   </span>
                 ) : null}

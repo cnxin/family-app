@@ -8,6 +8,7 @@ import { useAuth } from '../lib/auth';
 import { prefetchSearchSources } from '../lib/prefetch';
 import { newId } from '../lib/ids';
 import { recordUtterance, useAgentStatus, useFindItemLocations, useHouseholdMap } from '../lib/queries';
+import { NavIcon } from './nav-icon';
 
 /** 顶栏那个按钮也要能开，用一个自定义事件把两边接起来，免得再拉一层 context。 */
 export function openPalette() {
@@ -246,7 +247,7 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 p-0 backdrop-blur-[2px] sm:items-start sm:p-4 sm:pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 backdrop-blur-[3px] sm:items-start sm:p-4 sm:pt-[12vh]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) close();
       }}
@@ -255,48 +256,61 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="快速跳转"
-        className="flex max-h-[62vh] w-full max-w-[520px] flex-col overflow-hidden rounded-t-card border border-border bg-surface shadow-xl sm:rounded-card"
+        className="flex max-h-[64vh] w-full max-w-[540px] flex-col overflow-hidden rounded-t-[20px] border border-border/85 bg-surface shadow-2xl animate-[dialog-modal-in_120ms_cubic-bezier(0.23,1,0.32,1)_both] sm:rounded-2xl"
       >
-        <input
-          ref={inputRef}
-          value={query}
-          placeholder="去哪儿？输入页面、菜名，或要找的东西"
-          aria-label="搜索页面或菜品"
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setCursor(0);
-            latest.current.query = event.target.value;
-            if (capture.current && event.target.value.trim()) capture.current.lastText = event.target.value.trim();
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowDown') {
-              event.preventDefault();
-              setCursor((value) => Math.min(value + 1, results.length - 1));
-            }
-            if (event.key === 'ArrowUp') {
-              event.preventDefault();
-              setCursor((value) => Math.max(value - 1, 0));
-            }
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              pick(results[cursor]);
-            }
-          }}
-          className="h-12 shrink-0 border-b border-border bg-transparent px-4 text-[15px] text-ink placeholder:text-ink-soft/70 focus:outline-none"
-        />
-        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-1">
+        <div className="flex h-13 shrink-0 items-center gap-2.5 border-b border-border/75 px-4">
+          <NavIcon name="search" size={17} className="text-ink-soft" />
+          <input
+            ref={inputRef}
+            value={query}
+            placeholder="去哪儿？输入页面、菜名，或要找的东西"
+            aria-label="搜索页面或菜品"
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setCursor(0);
+              latest.current.query = event.target.value;
+              if (capture.current && event.target.value.trim()) capture.current.lastText = event.target.value.trim();
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setCursor((value) => Math.min(value + 1, results.length - 1));
+              }
+              if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                setCursor((value) => Math.max(value - 1, 0));
+              }
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                pick(results[cursor]);
+              }
+            }}
+            className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-soft/65 focus:outline-none"
+          />
+          <kbd aria-hidden="true" className="hidden rounded-[5px] border border-border/80 bg-muted/60 px-1.5 py-0.5 font-sans text-[10.5px] text-ink-soft sm:inline">
+            Esc
+          </kbd>
+        </div>
+        <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
           {/* 引导家里人整句说（J3 的原话从这里攒），输入后就不占地方（C2 批 2，King 定的文案） */}
           {query.trim() ? null : (
-            <p className="px-4 pb-1 pt-2 text-[12px] text-ink-soft">试试直接说：记一笔 38 买菜、牙膏放哪了</p>
+            <p className="px-3 pb-1.5 pt-1.5 text-[12px] text-ink-soft">试试直接说：记一笔 38 买菜、牙膏放哪了</p>
           )}
           {results.length ? (
             groups.map((group) =>
               group.items.length ? (
-                <div key={group.title}>
-                  <p className="px-4 pb-1 pt-2 text-[11px] font-medium text-ink-soft">{group.title}</p>
+                <div key={group.title} className="mb-1 last:mb-0">
+                  <p className="px-3 pb-1 pt-2 text-[11px] font-semibold tracking-wide text-ink-soft">{group.title}</p>
                   {group.items.map((entry) => {
                     const index = shown;
                     shown += 1;
+                    const active = index === cursor;
+                    const iconName =
+                      entry.kind === 'page'
+                        ? entry.id
+                        : entry.kind === 'agent'
+                          ? 'assistant'
+                          : entry.kind;
                     return (
                       <button
                         key={entry.id}
@@ -305,14 +319,26 @@ export function CommandPalette() {
                         data-index={index}
                         onClick={choose}
                         className={
-                          'flex min-h-11 w-full items-center gap-3 px-4 text-left transition-colors duration-100 ' +
-                          (index === cursor ? 'bg-accent-soft' : '')
+                          'flex min-h-11 w-full items-center gap-3 rounded-[10px] px-3 text-left transition-colors duration-100 ' +
+                          (active ? 'bg-accent-soft text-ink' : 'hover:bg-muted/60')
                         }
                       >
-                        <span className="flex-1 truncate text-sm">{entry.label}</span>
-                        <span className={'text-[12px] text-ink-soft ' + (entry.kind === 'item' ? 'min-w-0 max-w-[62%] truncate' : 'shrink-0')}>
+                        <span
+                          aria-hidden="true"
+                          className={
+                            'grid size-7 shrink-0 place-items-center rounded-[8px] ' +
+                            (active ? 'bg-accent/15 text-accent' : 'bg-muted/75 text-ink-soft')
+                          }
+                        >
+                          <NavIcon name={iconName} size={15} />
+                        </span>
+                        <span className={'flex-1 truncate text-sm ' + (active ? 'font-medium' : '')}>{entry.label}</span>
+                        <span className={'text-[12px] text-ink-soft ' + (entry.kind === 'item' ? 'min-w-0 max-w-[55%] truncate' : 'shrink-0')}>
                           {entry.hint}
                         </span>
+                        {active ? (
+                          <span aria-hidden="true" className="hidden text-[11px] text-accent sm:inline">↵</span>
+                        ) : null}
                       </button>
                     );
                   })}
@@ -320,10 +346,10 @@ export function CommandPalette() {
               ) : null,
             )
           ) : (
-            <p className="px-4 py-6 text-center text-[13px] text-ink-soft">没找到「{query}」</p>
+            <p className="px-4 py-8 text-center text-[13px] text-ink-soft">没找到「{query}」</p>
           )}
         </div>
-        <div className="shrink-0 border-t border-border px-4 py-2 pb-[max(8px,env(safe-area-inset-bottom))] text-[11px] text-ink-soft sm:pb-2">
+        <div className="shrink-0 border-t border-border/75 bg-muted/25 px-4 py-2 pb-[max(8px,env(safe-area-inset-bottom))] text-[11px] text-ink-soft sm:pb-2">
           ↑↓ 选择 · Enter 打开 · Esc 关闭
         </div>
       </div>

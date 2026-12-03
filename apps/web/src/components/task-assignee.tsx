@@ -1,6 +1,5 @@
 import type { MemberProfile, TaskOccurrence } from '@family/contracts';
 import { useUpdateOccurrence } from '../lib/queries';
-import { Button } from './ui';
 
 /** 确认认领时给一下轻触感；桌面没有振动器就什么都不发生。 */
 function confirmHaptic() {
@@ -14,7 +13,7 @@ export function TaskAssignee({ item, member }: { item: TaskOccurrence; member: M
     return (
       <span
         data-task-owner="mine"
-        className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] text-accent"
+        className="shrink-0 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11.5px] font-medium text-accent"
       >
         我的
       </span>
@@ -22,11 +21,10 @@ export function TaskAssignee({ item, member }: { item: TaskOccurrence; member: M
   }
   if (!item.assigneeId && item.status === 'pending') {
     return (
-      <Button
+      <button
         type="button"
-        variant="ghost"
         disabled={update.isPending}
-        className="h-11 min-h-11 min-w-11 shrink-0 rounded-full bg-warm-soft px-3 text-[13px] text-warm hover:bg-warm-soft"
+        className="group inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-50"
         onClick={() => {
           confirmHaptic();
           update.mutate({
@@ -37,13 +35,15 @@ export function TaskAssignee({ item, member }: { item: TaskOccurrence; member: M
           });
         }}
       >
-        认领
-      </Button>
+        <span className="rounded-full bg-warm-soft px-3 py-1 text-[12.5px] font-semibold text-warm shadow-[inset_0_0_0_1px_oklch(0.55_0.13_50/0.16)] transition-[background-color,color,transform] duration-150 group-hover:bg-warm group-hover:text-on-warm group-active:scale-95">
+          认领
+        </span>
+      </button>
     );
   }
   if (!item.assignee) return null;
   return (
-    <span className="shrink-0 text-xs text-ink-soft">
+    <span className="shrink-0 rounded-full bg-muted/70 px-2 py-0.5 text-xs text-ink-soft">
       {item.assignee.avatarEmoji} {item.assignee.name}
     </span>
   );

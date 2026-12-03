@@ -78,11 +78,14 @@ function VariantView({
       {variant.ingredients.length > 0 ? (
         <div>
           <p className="mb-2 text-[12px] font-semibold tracking-wide text-ink-soft">食材</p>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {variant.ingredients.map((one) => (
-              <div key={one.id} className="flex items-baseline justify-between gap-2 text-[13.5px]">
-                <span className="min-w-0 truncate">{one.ingredient.name}</span>
-                <span className="shrink-0 font-mono text-[12.5px] text-ink-soft">
+              <div
+                key={one.id}
+                className="flex items-baseline justify-between gap-2 rounded-lg border border-border/70 bg-muted/35 px-2.5 py-1.5 text-[13px]"
+              >
+                <span className="min-w-0 truncate font-medium text-ink">{one.ingredient.name}</span>
+                <span className="shrink-0 font-mono text-[12px] text-ink-soft">
                   {one.quantity}
                   {one.unit}
                 </span>
@@ -101,7 +104,7 @@ function VariantView({
               .sort((a, b) => a.position - b.position)
               .map((step, index) => (
                 <li key={step.id} className="flex gap-3">
-                  <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">
                     {index + 1}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -209,42 +212,44 @@ export function RecipesPage() {
         </div>
       }
     >
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5 sm:p-4">
         <QueryFrame query={recipes} skeleton={<ListSkeleton rows={4} />}>
           {visible.length === 0 ? (
           <p className="px-1 py-6 text-sm text-ink-soft">没有匹配的菜</p>
         ) : (
-          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+          <div className="grid gap-3.5 lg:grid-cols-2 lg:items-start">
           {visible.map((dish) => {
             const variants = dish.recipeVariants.filter((one) => !one.isArchived);
             const mySkill = dish.skills.some((skill) => skill.member.id === session?.member.id);
             const editingHere = editor?.dishId === dish.id;
+            const inCart = cart.has(dish.id);
             return (
-              <Card key={dish.id} className="overflow-hidden">
-                <div className="flex gap-3 p-3">
-                  <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
+              <Card key={dish.id} className="group overflow-hidden transition-[border-color] duration-150 hover:border-accent/35">
+                <div className="flex gap-3.5 p-3.5">
+                  <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/80 ring-1 ring-inset ring-border/65">
                     {dish.photoUrl ? (
                       <img
                         src={dish.photoUrl}
                         alt={dish.name}
                         loading="lazy"
-                        className="size-full object-cover"
+                        className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
                       />
                     ) : (
-                      <span className="text-3xl">{CATEGORY_EMOJI[dish.category] ?? '🍽️'}</span>
+                      <span className="text-3xl transition-transform duration-200 ease-out group-hover:scale-105">
+                        {CATEGORY_EMOJI[dish.category] ?? '🍽️'}
+                      </span>
                     )}
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <h2 className="text-[16px] font-semibold">{dish.name}</h2>
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <h2 className="text-[15.5px] font-semibold text-ink">{dish.name}</h2>
                       <span className="text-[12px] text-ink-soft">
-                        {dish.category} · {dish.estMinutes ? `${dish.estMinutes} 分钟` : '时间灵活'}{' '}
-                        · 难度 {dish.difficulty}
+                        {dish.category} · {dish.estMinutes ? `${dish.estMinutes} 分钟` : '时间灵活'} · 难度 {dish.difficulty}
                       </span>
                     </div>
 
-                    <p className="mt-1 line-clamp-2 text-[13px] text-ink-soft">
+                    <p className="mt-1 line-clamp-2 text-[12.5px] leading-relaxed text-ink-soft">
                       {dish.ingredients.length > 0
                         ? dish.ingredients
                             .map((one) => `${one.ingredient.name} ${one.quantity}${one.unit}`)
@@ -252,72 +257,77 @@ export function RecipesPage() {
                         : '还没登记食材'}
                     </p>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11.5px] text-ink-soft">
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11.5px] font-medium text-ink-soft">
                         {variants.length} 种做法
                       </span>
                       {dish.skills.slice(0, 3).map((skill) => (
                         <span
                           key={skill.id}
-                          className="rounded-full bg-warm-soft px-2 py-0.5 text-[11.5px] text-warm"
+                          className="rounded-full bg-warm-soft px-2 py-0.5 text-[11.5px] font-medium text-warm"
                         >
                           {skill.member.avatarEmoji} {skill.member.name}
                           {LEVEL_LABEL[skill.level] ? ` · ${LEVEL_LABEL[skill.level]}` : ''}
                         </span>
                       ))}
-                      <Button
-                        variant="ghost"
-                        className="ml-auto h-8 px-2 text-[13px]"
-                        aria-label={`看${dish.name}的做法`}
-                        onClick={() => setOpen(dish.id)}
-                      >
-                        看做法
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        className="h-8 px-2 text-[13px]"
-                        onClick={() => setEditor({ dishId: dish.id, variantId: null })}
-                      >
-                        加我的做法
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        className="h-8 px-2 text-[13px]"
-                        aria-label={`编辑菜品${dish.name}`}
-                        onClick={() => setDishEdit(dish)}
-                      >
-                        编辑
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        className={
-                          'h-8 px-2 text-[13px] ' + (mySkill ? 'text-accent' : '')
-                        }
-                        disabled={upsertSkill.isPending || removeSkill.isPending}
-                        onClick={() =>
-                          mySkill
-                            ? removeSkill.mutate({
-                                memberId: session!.member.id,
-                                dishId: dish.id,
-                              })
-                            : upsertSkill.mutate({ dishId: dish.id, level: 'can_cook' })
-                        }
-                      >
-                        {mySkill ? '✓ 我会做' : '标记我会做'}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="h-8 px-2.5 text-[13px]"
-                        disabled={cart.has(dish.id)}
-                        onClick={() => {
-                          cart.add(dish);
-                          pushToast(`${dish.name} 已加进${MEAL_LABELS[cart.mealType]}的菜单`, undefined, 'success');
-                        }}
-                      >
-                        {cart.has(dish.id) ? '在菜单里' : '加进菜单'}
-                      </Button>
                     </div>
                   </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1 border-t border-border/65 bg-muted/20 px-3 py-2">
+                  <Button
+                    variant="ghost"
+                    className="h-8 px-2.5 text-[12.5px] font-medium text-accent hover:bg-accent-soft/60"
+                    aria-label={`看${dish.name}的做法`}
+                    onClick={() => setOpen(dish.id)}
+                  >
+                    看做法
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="h-8 px-2 text-[12.5px]"
+                    onClick={() => setEditor({ dishId: dish.id, variantId: null })}
+                  >
+                    加我的做法
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="h-8 px-2 text-[12.5px]"
+                    aria-label={`编辑菜品${dish.name}`}
+                    onClick={() => setDishEdit(dish)}
+                  >
+                    编辑
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className={'h-8 px-2 text-[12.5px] ' + (mySkill ? 'font-medium text-accent' : '')}
+                    disabled={upsertSkill.isPending || removeSkill.isPending}
+                    onClick={() =>
+                      mySkill
+                        ? removeSkill.mutate({
+                            memberId: session!.member.id,
+                            dishId: dish.id,
+                          })
+                        : upsertSkill.mutate({ dishId: dish.id, level: 'can_cook' })
+                    }
+                  >
+                    {mySkill ? '✓ 我会做' : '标记我会做'}
+                  </Button>
+                  <Button
+                    variant={inCart ? 'ghost' : 'outline'}
+                    className={
+                      'ml-auto h-8 rounded-full px-3 text-[12.5px] ' +
+                      (inCart ? 'bg-accent-soft font-medium text-accent' : 'border-accent/30 text-accent hover:bg-accent hover:text-on-accent')
+                    }
+                    disabled={inCart}
+                    onClick={() => {
+                      navigator.vibrate?.(8);
+                      cart.add(dish);
+                      pushToast(`${dish.name} 已加进${MEAL_LABELS[cart.mealType]}的菜单`, undefined, 'success');
+                    }}
+                  >
+                    {inCart ? '在菜单里' : '加进菜单'}
+                  </Button>
                 </div>
 
                 {editingHere ? (

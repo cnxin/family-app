@@ -5,7 +5,29 @@ import type {
   RewardRedemption,
   RewardRedemptionStatus,
 } from '@family/contracts';
+import { NavIcon } from './nav-icon';
 import { Button, EmptyState } from './ui';
+
+function GiftGlyph({ size = 18 }: { size?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="block shrink-0"
+    >
+      <rect x="3.5" y="8" width="17" height="4" rx="1" />
+      <path d="M12 8v12.5M5.5 12v7a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-7" />
+      <path d="M12 8H8.25a2.25 2.25 0 1 1 0-4.5C10.8 3.5 12 8 12 8Zm0 0h3.75a2.25 2.25 0 1 0 0-4.5C13.2 3.5 12 8 12 8Z" />
+    </svg>
+  );
+}
 
 export const REDEMPTION_STATUS_LABEL: Record<RewardRedemptionStatus, string> = {
   pending: '待确认',
@@ -59,12 +81,14 @@ export function BalanceBand({
   const mine = accounts.find((one) => one.memberId === meId);
   const others = accounts.filter((one) => one.memberId !== meId);
   return (
-    <div className="flex items-stretch gap-2 overflow-x-auto pb-1">
-      <div className="flex min-w-[150px] shrink-0 items-center gap-3 rounded-card bg-warm-soft px-4 py-3">
-        <span className="text-[22px]">🪙</span>
+    <div className="flex items-stretch gap-2.5 overflow-x-auto pb-1">
+      <div className="surface-card flex min-w-[172px] shrink-0 items-center gap-3 rounded-card border border-warm/25 bg-gradient-to-br from-warm-soft via-warm-soft/70 to-surface px-4 py-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl tint-warm">
+          <NavIcon name="points" size={20} />
+        </span>
         <span>
-          <span className="block text-[12px] text-ink-soft">我的可用积分</span>
-          <span className="block text-2xl font-semibold tabular-nums text-warm">
+          <span className="block text-[12px] font-medium text-ink-soft">我的可用积分</span>
+          <span className="block text-2xl font-bold tracking-tight tabular-nums text-warm">
             {loading ? '--' : (mine?.balance ?? 0)}
           </span>
         </span>
@@ -72,9 +96,11 @@ export function BalanceBand({
       {others.map((one) => (
         <div
           key={one.id}
-          className="flex min-w-[112px] shrink-0 items-center gap-2.5 rounded-card border border-border bg-surface px-3 py-3"
+          className="surface-card flex min-w-[120px] shrink-0 items-center gap-2.5 rounded-card border border-border bg-surface px-3.5 py-3"
         >
-          <span className="text-xl">{one.member.avatarEmoji}</span>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted/70 text-lg">
+            {one.member.avatarEmoji}
+          </span>
           <span>
             <span className="block text-[12px] text-ink-soft">{one.member.name}</span>
             <span className="block text-[17px] font-semibold tabular-nums">{one.balance}</span>
@@ -115,23 +141,25 @@ export function RewardGrid({
           <article
             key={reward.id}
             aria-label={reward.name}
-            className="flex flex-col rounded-card border border-border bg-surface p-3.5"
+            className="surface-card flex flex-col rounded-card border border-border bg-surface p-4"
           >
-            <div className="flex items-start justify-between gap-2">
-              <span className="grid size-9 place-items-center rounded-lg bg-warm-soft text-[17px]">🎁</span>
-              <span className="rounded-full bg-warm-soft px-2 py-0.5 text-[12px] font-semibold tabular-nums text-warm">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl tint-plum">
+                <GiftGlyph size={19} />
+              </span>
+              <span className="rounded-full bg-warm-soft px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-warm">
                 {reward.cost} 分
               </span>
             </div>
-            <h3 className="mt-2.5 text-[15px] font-semibold">{reward.name}</h3>
+            <h3 className="mt-3 text-[15px] font-semibold tracking-[-0.01em]">{reward.name}</h3>
             <p className="mt-1 line-clamp-3 flex-1 text-[13px] leading-relaxed text-ink-soft">
               {reward.description ?? '管理员确认后履约'}
             </p>
-            {reward.isActive ? null : <p className="mt-2 text-[12px] text-danger">已停用</p>}
-            <div className="mt-3 flex items-center gap-1.5">
+            {reward.isActive ? null : <p className="mt-2 text-[12px] font-medium text-danger">已停用</p>}
+            <div className="mt-3.5 flex items-center gap-1.5 border-t border-border/70 pt-3">
               {reward.isActive ? (
                 <Button
-                  className="h-9 px-3 text-[13px]"
+                  className="h-9 rounded-full px-3.5 text-[13px]"
                   disabled={!affordable}
                   aria-label={`兑换${reward.name}`}
                   onClick={() => onRedeem(reward)}
@@ -142,7 +170,7 @@ export function RewardGrid({
               {manager ? (
                 <Button
                   variant="ghost"
-                  className="h-9 px-2 text-[13px]"
+                  className="ml-auto h-9 rounded-full px-2.5 text-[13px]"
                   aria-label={`编辑${reward.name}`}
                   onClick={() => onEdit(reward)}
                 >
@@ -180,17 +208,19 @@ export function RedemptionList({
     return <EmptyState emoji="🧾" title="没有这样的兑换记录" hint="在「家庭奖励」里申请兑换，记录会出现在这儿" />;
   }
   return (
-    <div className="overflow-hidden rounded-card border border-border">
+    <div className="surface-card overflow-hidden rounded-card border border-border bg-surface">
       {redemptions.map((one, index) => (
         <div
           key={one.id}
           className={
-            'flex items-start gap-2.5 px-3.5 py-3 ' +
-            (index ? 'border-t border-border ' : '') +
+            'flex items-start gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/35 ' +
+            (index ? 'border-t border-border/80 ' : '') +
             (one.id === focusedId ? 'bg-accent-soft/40' : '')
           }
         >
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-[15px]">🎁</span>
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl tint-plum">
+            <GiftGlyph size={17} />
+          </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="truncate text-[14px] font-medium">{one.rewardName}</span>
@@ -209,7 +239,7 @@ export function RedemptionList({
               <>
                 <Button
                   variant="ghost"
-                  className="h-8 px-2 text-[13px] text-accent"
+                  className="h-8 rounded-full px-2.5 text-[13px] text-accent hover:bg-accent-soft"
                   aria-label={`确认兑换${one.rewardName}`}
                   onClick={() => onApprove(one)}
                 >
@@ -217,7 +247,7 @@ export function RedemptionList({
                 </Button>
                 <Button
                   variant="ghost"
-                  className="h-8 px-2 text-[13px] text-danger"
+                  className="h-8 rounded-full px-2.5 text-[13px] text-danger"
                   aria-label={`拒绝兑换${one.rewardName}`}
                   onClick={() => onReject(one)}
                 >
@@ -228,7 +258,7 @@ export function RedemptionList({
             {one.status === 'pending' && one.memberId === meId ? (
               <Button
                 variant="ghost"
-                className="h-8 px-2 text-[13px] text-ink-soft"
+                className="h-8 rounded-full px-2.5 text-[13px] text-ink-soft"
                 aria-label={`取消兑换${one.rewardName}`}
                 onClick={() => onCancel(one)}
               >
@@ -238,7 +268,7 @@ export function RedemptionList({
             {manager && one.status === 'approved' ? (
               <Button
                 variant="ghost"
-                className="h-8 px-2 text-[13px] text-ink-soft"
+                className="h-8 rounded-full px-2.5 text-[13px] text-ink-soft"
                 aria-label={`撤销兑换${one.rewardName}`}
                 onClick={() => onReverse(one)}
               >
@@ -267,27 +297,33 @@ export function LedgerList({
   // 已经被反向流水冲掉的，不再给「撤销」按钮
   const reversed = new Set(ledger.map((one) => one.reversesLedgerId).filter(Boolean));
   return (
-    <div className="overflow-hidden rounded-card border border-border">
+    <div className="surface-card overflow-hidden rounded-card border border-border bg-surface">
       {ledger.map((entry, index) => {
         const reversible =
           manager && entry.sourceType === 'manual' && entry.type !== 'reversal' && !reversed.has(entry.id);
         return (
           <div
             key={entry.id}
-            className={'flex items-start gap-2.5 px-3.5 py-3 ' + (index ? 'border-t border-border' : '')}
+            className={
+              'flex items-start gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/35 ' +
+              (index ? 'border-t border-border/80' : '')
+            }
           >
             <span
               className={
-                'grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold ' +
-                (entry.delta > 0 ? 'bg-accent-soft text-accent' : 'bg-muted text-ink-soft')
+                'flex size-9 shrink-0 items-center justify-center rounded-xl text-[14px] font-bold ' +
+                (entry.delta > 0 ? 'tint-pine' : 'bg-muted text-ink-soft')
               }
             >
               {entry.delta > 0 ? '+' : '−'}
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-medium">
-                {entry.member.avatarEmoji} {entry.member.name} · {entry.delta > 0 ? '+' : ''}
-                {entry.delta}
+                {entry.member.avatarEmoji} {entry.member.name}{' '}
+                <span className={'ml-1 font-semibold tabular-nums ' + (entry.delta > 0 ? 'text-accent' : 'text-ink-soft')}>
+                  {entry.delta > 0 ? '+' : ''}
+                  {entry.delta}
+                </span>
               </p>
               <p className="mt-0.5 text-[12px] text-ink-soft">
                 {entry.pointsBefore} → {entry.pointsAfter} · {entry.note ?? ledgerTypeLabel(entry.type)} ·{' '}
@@ -300,7 +336,7 @@ export function LedgerList({
             {reversible ? (
               <Button
                 variant="ghost"
-                className="h-8 shrink-0 px-2 text-[13px] text-ink-soft"
+                className="h-8 shrink-0 rounded-full px-2.5 text-[13px] text-ink-soft"
                 aria-label={`撤销流水${entry.member.name}${entry.delta}`}
                 onClick={() => onReverse(entry)}
               >

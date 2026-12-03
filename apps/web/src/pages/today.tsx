@@ -110,7 +110,7 @@ export function TodayPage() {
         <SoftLink
           to="/me/profile"
           aria-label="个人设置"
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-xl transition-colors duration-150 hover:bg-accent-soft lg:hidden"
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-xl ring-1 ring-inset ring-border/75 transition-[background-color,transform] duration-150 hover:bg-accent-soft active:scale-95 lg:hidden"
         >
           <span aria-hidden="true">{session?.member.avatarEmoji ?? '我'}</span>
         </SoftLink>
@@ -120,16 +120,16 @@ export function TodayPage() {
       <div
         data-today-layout
         className={
-          'flex min-h-0 w-full flex-1 flex-col gap-4 ' +
-          (visibleAttention.length ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start' : '')
+          'flex min-h-0 w-full flex-1 flex-col gap-5 ' +
+          (visibleAttention.length ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_328px] lg:items-start' : '')
         }
       >
-      <div data-today-main className="flex min-w-0 flex-col gap-4">
+      <div data-today-main className="flex min-w-0 flex-col gap-5">
         <section>
-          <div className="mb-2 flex items-baseline justify-between px-1">
-            <h2 className="text-[13px] font-semibold tracking-wide text-ink-soft">今天吃什么</h2>
-            <SoftLink to="/eat/kitchen" className="text-[13px] text-accent hover:underline">
-              去厨房
+          <div className="mb-2.5 flex items-baseline justify-between px-1">
+            <h2 className="text-[13px] font-semibold tracking-[0.02em] text-ink-soft">今天吃什么</h2>
+            <SoftLink to="/eat/kitchen" className="text-[13px] font-medium text-accent hover:underline">
+              去厨房 <span aria-hidden="true">›</span>
             </SoftLink>
           </div>
           <TodayMeals
@@ -147,15 +147,15 @@ export function TodayPage() {
         <Panel
           title="今日待办"
           right={
-            <SoftLink to="/schedule/tasks" className="shrink-0 text-[13px] text-accent hover:underline">
-              全部任务
+            <SoftLink to="/schedule/tasks" className="shrink-0 text-[13px] font-medium text-accent hover:underline">
+              全部任务 <span aria-hidden="true">›</span>
             </SoftLink>
           }
         >
           <QueryFrame
             query={range}
             skeleton={
-              <div className="px-3.5 py-3">
+              <div className="px-4 py-3.5">
                 <Skeleton className="h-4 w-2/5" />
                 <Skeleton className="mt-3 h-4 w-3/5" />
                 <Skeleton className="mt-3 h-4 w-1/3" />
@@ -170,12 +170,12 @@ export function TodayPage() {
                 .filter((group) => group.rows.length)
                 .map((group) => (
                   <div key={group.label} data-task-group={group.label === '我的' ? 'mine' : 'family'}>
-                    <p className="px-3.5 pb-1 pt-2 text-[11.5px] font-medium text-ink-soft">{group.label}</p>
+                    <p className="px-4 pb-1 pt-2.5 text-[11.5px] font-semibold tracking-wide text-ink-soft">{group.label}</p>
                     {group.rows.map((item) => (
                       <div
                         key={item.id}
                         data-task-row={item.taskId}
-                        className="flex min-h-[48px] items-center gap-3 border-b border-border px-3.5 py-2.5 last:border-b-0"
+                        className="flex min-h-[50px] items-center gap-3 border-b border-border/65 px-4 py-2 transition-colors duration-150 last:border-b-0 hover:bg-muted/30"
                       >
                         <Checkbox
                           label={`完成${item.task.title}`}
@@ -194,8 +194,8 @@ export function TodayPage() {
                           aria-label={`看看${item.task.title}`}
                           onClick={() => setDetail(item)}
                           className={
-                            'min-h-11 min-w-0 flex-1 truncate rounded-md text-left text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ' +
-                            (item.status === 'done' ? 'text-ink-soft line-through' : '')
+                            'min-h-11 min-w-0 flex-1 truncate rounded-md text-left text-[14.5px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ' +
+                            (item.status === 'done' ? 'font-normal text-ink-soft line-through' : 'text-ink')
                           }
                         >
                           {item.task.title}
@@ -211,32 +211,36 @@ export function TodayPage() {
 
           {/* 接下来两天压在今天下面，灰一点——是提醒不是任务 */}
           {later.length ? (
-            <div className="border-t border-border bg-muted/40">
-              <p className="px-3.5 pb-1 pt-2 text-[11.5px] font-medium text-ink-soft">接下来两天</p>
-              {later.slice(0, 4).map((item) => (
-                <div key={item.id} className="flex items-center gap-2.5 px-3.5 pb-2">
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-ink-soft">
-                    {item.task.title}
-                  </span>
-                  <span className="shrink-0 font-mono text-[12px] text-ink-soft">
-                    {item.dueDate.slice(5)}
-                  </span>
-                </div>
-              ))}
+            <div className="border-t border-border/65 bg-muted/35 px-4 py-2.5">
+              <p className="pb-1.5 text-[11.5px] font-semibold tracking-wide text-ink-soft">接下来两天</p>
+              <div className="flex flex-col gap-1.5">
+                {later.slice(0, 4).map((item) => (
+                  <div key={item.id} className="flex items-center gap-2.5">
+                    <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-border" />
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-ink-soft">
+                      {item.task.title}
+                    </span>
+                    <span className="shrink-0 rounded-md bg-surface/80 px-1.5 py-0.5 font-mono text-[11.5px] text-ink-soft">
+                      {item.dueDate.slice(5)}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : null}
         </Panel>
 
         <Panel
+          grow={false}
           title={`今天还有${events.length ? ` · ${events.length}` : ''}`}
           right={
-            <SoftLink to="/schedule/calendar" className="shrink-0 text-[13px] text-accent hover:underline">
-              日历
+            <SoftLink to="/schedule/calendar" className="shrink-0 text-[13px] font-medium text-accent hover:underline">
+              日历 <span aria-hidden="true">›</span>
             </SoftLink>
           }
         >
           {calendar.isPending ? (
-            <div className="px-3.5 py-3">
+            <div className="px-4 py-3">
               <Skeleton className="h-4 w-1/2" />
             </div>
           ) : calendar.isError && calendar.data === undefined ? (
@@ -245,16 +249,16 @@ export function TodayPage() {
             <>
             {calendar.isError ? <StaleNotice onRetry={() => void calendar.refetch()} /> : null}
             {events.length === 0 ? (
-            <p className="px-3.5 py-4 text-[13px] text-ink-soft">日历上没有别的安排了</p>
+            <p className="px-4 py-4 text-[13px] text-ink-soft">日历上没有别的安排了</p>
           ) : (
             events.map((entry) => {
               const target = toNewRoute(entry.targetPath);
               const body = (
                 <>
-                  <span className="w-11 shrink-0 text-[12px] font-medium tabular-nums text-ink-soft">
+                  <span className="w-12 shrink-0 rounded-md bg-muted/80 px-1.5 py-0.5 text-center text-[11.5px] font-medium tabular-nums text-ink-soft">
                     {entry.startsAt ? hhmm(entry.startsAt) : '全天'}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-[13.5px]">{entry.title}</span>
+                  <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{entry.title}</span>
                   {entry.summary ? (
                     <span className="hidden shrink-0 truncate text-[12px] text-ink-soft sm:block">
                       {entry.summary}
@@ -263,9 +267,9 @@ export function TodayPage() {
                 </>
               );
               const cls =
-                'flex items-center gap-2.5 border-b border-border px-3.5 py-2.5 last:border-b-0';
+                'flex items-center gap-2.5 border-b border-border/65 px-4 py-2.5 last:border-b-0 transition-colors duration-150';
               return target ? (
-                <SoftLink key={entry.id} to={target} className={`${cls} hover:bg-muted`}>
+                <SoftLink key={entry.id} to={target} className={`${cls} hover:bg-muted/45`}>
                   {body}
                 </SoftLink>
               ) : (
@@ -279,12 +283,14 @@ export function TodayPage() {
           )}
         </Panel>
 
-        <TodayReminders
-          items={todayReminders}
-          phase={queryPhase(reminders)}
-          onRetry={() => void reminders.refetch()}
-        />
-        <TodayShopping items={toBuy} phase={queryPhase(shopping)} onRetry={() => void shopping.refetch()} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TodayReminders
+            items={todayReminders}
+            phase={queryPhase(reminders)}
+            onRetry={() => void reminders.refetch()}
+          />
+          <TodayShopping items={toBuy} phase={queryPhase(shopping)} onRetry={() => void shopping.refetch()} />
+        </div>
       </div>
       {queryPhase(attention) === 'pending' ? (
         <aside data-today-attention className="min-w-0">

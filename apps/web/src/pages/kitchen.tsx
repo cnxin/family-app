@@ -17,29 +17,16 @@ import { pushToast } from '../lib/toast';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { useAuth } from '../lib/auth';
-import {
-  Button,
-  Card,
-  EmptyState,
-  Input,
-  Page,
-  Panel,
-} from '../components/ui';
+import { Button, Card, EmptyState, Input, Page, Panel } from '../components/ui';
 import type { ItemAction } from '../components/kitchen-item';
 import { actionsFor, StatusChip, ItemDetail, EventLine } from '../components/kitchen-item';
 
+const MEAL_DOT = { breakfast: 'bg-warm/80', lunch: 'bg-accent/85', dinner: 'bg-ink-soft/70' } as const;
+
 function MealSection({
-  menu,
-  members,
-  memberId,
-  date,
-  onReject,
+  menu, members, memberId, date, onReject,
 }: {
-  menu: Menu;
-  members: MemberProfile[];
-  memberId: string;
-  date: string;
-  onReject: (item: MenuItem) => void;
+  menu: Menu; members: MemberProfile[]; memberId: string; date: string; onReject: (item: MenuItem) => void;
 }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showLog, setShowLog] = useState(false);
@@ -50,14 +37,13 @@ function MealSection({
   const confirm = useConfirmConsumption();
 
   const active = menu.items.filter((item) => item.status !== 'rejected');
-  const remaining = active.filter((item) => item.status !== 'done').length;
+  const doneCount = active.filter((item) => item.status === 'done').length;
+  const remaining = active.length - doneCount;
   const canComplete = active.length > 0 && remaining === 0;
 
   function runAction(item: MenuItem, action: ItemAction) {
-    if (action.key === 'reject') {
-      onReject(item);
-      return;
-    }
+    if (action.key === 'reject') return onReject(item);
+    navigator.vibrate?.(8);
     updateItem.mutate({
       id: item.id,
       body: {
@@ -68,26 +54,30 @@ function MealSection({
   }
 
   return (
-    <section id={`meal-${menu.mealType}`} className="mt-6">
-      <div className="mb-2 flex items-baseline justify-between px-1">
-        <h2 className="text-[15px] font-semibold">{MEAL_LABELS[menu.mealType]}</h2>
-        <span className="text-xs text-ink-soft">
-          {locked
-            ? menu.completedBy
-              ? `${menu.completedBy.name} 已锁定`
-              : '已锁定'
-            : active.length === 0
-              ? '还没人点菜'
-              : remaining === 0
-                ? '都上桌了'
-                : `${active.length - remaining} / ${active.length} 已上桌`}
-        </span>
+    <section id={`meal-${menu.mealType}`}>
+      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+        <div className="flex items-center gap-2">
+          <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${MEAL_DOT[menu.mealType]}`} />
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{MEAL_LABELS[menu.mealType]}</h2>
+        </div>
+        <div className="flex items-center gap-2">
+          {!locked && active.length > 0 ? (
+            <span aria-hidden="true" className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-border/60 sm:inline-flex">
+              <span className="h-full rounded-full bg-accent transition-[width] duration-200 ease-out" style={{ width: `${Math.round((doneCount / active.length) * 100)}%` }} />
+            </span>
+          ) : null}
+          <span className="text-xs font-medium tabular-nums text-ink-soft">
+            {locked
+              ? (menu.completedBy ? `${menu.completedBy.name} 已锁定` : '已锁定')
+              : active.length === 0 ? '还没人点菜' : remaining === 0 ? '都上桌了' : `${doneCount} / ${active.length} 已上桌`}
+          </span>
+        </div>
       </div>
 
-      <Card>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3">
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/70 bg-muted/20 px-4 py-3">
           <span className="text-[12px] font-medium text-ink-soft">本餐主厨</span>
-          <span className="text-sm font-medium">
+          <span className="rounded-full bg-surface px-2.5 py-0.5 text-[13px] font-medium ring-1 ring-inset ring-border/75">
             {menu.chef ? `${menu.chef.avatarEmoji} ${menu.chef.name}` : '未指定'}
           </span>
           {!locked ? (
@@ -100,16 +90,17 @@ function MealSection({
                     type="button"
                     aria-pressed={active2}
                     disabled={assignChef.isPending}
-                    onClick={() =>
-                      assignChef.mutate({ menuId: menu.id, chefId: active2 ? null : member.id })
-                    }
+                    onClick={() => {
+                      navigator.vibrate?.(8);
+                      assignChef.mutate({ menuId: menu.id, chefId: active2 ? null : member.id });
+                    }}
                     className={
                       'flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12.5px] ' +
                       'transition-[background-color,border-color,transform] duration-150 active:scale-95 ' +
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50 ' +
                       (active2
-                        ? 'border-accent bg-accent-soft font-medium text-accent'
-                        : 'border-border text-ink-soft hover:bg-muted')
+                        ? 'border-accent bg-accent-soft font-semibold text-accent'
+                        : 'border-border/85 bg-surface text-ink-soft hover:bg-muted')
                     }
                   >
                     <span>{member.avatarEmoji}</span>
@@ -128,18 +119,18 @@ function MealSection({
             const open = expanded === item.id;
             const actions = actionsFor(item, memberId, locked);
             return (
-              <div key={item.id} className={index ? 'border-t border-border' : ''}>
-                <div className="flex min-h-[54px] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3">
+              <div key={item.id} className={index ? 'border-t border-border/70' : ''}>
+                <div className="flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 transition-colors duration-150 hover:bg-muted/25">
                   <button
                     type="button"
                     onClick={() => setExpanded(open ? null : item.id)}
                     aria-expanded={open}
-                    className="min-w-0 flex-1 text-left text-[15px] hover:text-accent"
+                    className="min-w-0 flex-1 text-left text-[15px] transition-colors duration-150 hover:text-accent"
                   >
-                    <span className={item.status === 'rejected' ? 'text-ink-soft line-through' : ''}>
+                    <span className={item.status === 'rejected' ? 'text-ink-soft line-through' : 'font-medium text-ink'}>
                       {item.dish.name}
                     </span>
-                    {item.note ? <span className="ml-2 text-[12px] text-warm">“{item.note}”</span> : null}
+                    {item.note ? <span className="ml-2 rounded-md bg-warm-soft/80 px-1.5 py-0.5 text-[11.5px] text-warm">“{item.note}”</span> : null}
                     <span className="ml-2 text-[11px] text-ink-soft">{open ? '收起' : '详情'}</span>
                     <span className="mt-0.5 block text-[11.5px] text-ink-soft">
                       {item.requestedBy.name}点的
@@ -152,7 +143,12 @@ function MealSection({
                     <Button
                       key={action.key}
                       variant={action.danger ? 'ghost' : 'outline'}
-                      className={'h-8 shrink-0 px-2.5 text-[13px] ' + (action.danger ? 'text-ink-soft' : '')}
+                      className={
+                        'h-8 shrink-0 rounded-full px-3 text-[12.5px] ' +
+                        (action.danger
+                          ? 'text-ink-soft hover:text-danger'
+                          : 'border-accent/30 bg-accent-soft/45 font-semibold text-accent hover:bg-accent hover:text-on-accent')
+                      }
                       disabled={updateItem.isPending}
                       onClick={() => runAction(item, action)}
                     >
@@ -325,13 +321,13 @@ export function KitchenPage() {
         </div>
       }
     >
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5 sm:p-4">
       <QueryFrame query={menus} skeleton={<ListSkeleton rows={4} />}>
       {!anyItems ? (
         <EmptyState emoji="🍳" title="这天还没有安排" hint="等家人去「点菜」页下单吧" />
       ) : (
         // 宽屏一餐一行会把右边空出来，排两列
-        <div className="grid gap-x-5 xl:grid-cols-2 xl:items-start">
+        <div className="grid gap-5 xl:grid-cols-2 xl:items-start">
         {(menus.data ?? []).map((menu) => (
           <MealSection
             key={menu.id}

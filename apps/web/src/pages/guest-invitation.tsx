@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { GuestMealMenu, GuestMealRequestForm } from '../components/guest-meals';
 import { GuestMoviePolls, GuestWifiCard } from '../components/guest-invitation-parts';
+import { NavIcon } from '../components/nav-icon';
 import { StaleNotice } from '../components/query-state';
 import { Button, Card } from '../components/ui';
 import { useGuestInvitation, useRespondGuestInvitation } from '../lib/queries';
@@ -21,7 +22,13 @@ function dateTime(value: string) {
 
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-[560px] px-5 pb-16 pt-10">{children}</div>
+    <div className="relative min-h-dvh overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(ellipse_at_top,var(--color-accent-soft)_0%,transparent_72%)] opacity-80"
+      />
+      <div className="relative mx-auto w-full max-w-[560px] px-5 pb-16 pt-12">{children}</div>
+    </div>
   );
 }
 
@@ -49,16 +56,21 @@ export function GuestInvitationPage() {
   if (!invitation.data) {
     return (
       <Frame>
-        <div className="mt-24 text-center">
-          <span className="text-3xl">🔒</span>
-          <h1 className="mt-3 text-xl font-semibold">这个邀请链接打不开了</h1>
-          <p className="mt-2 text-sm text-ink-soft">
+        <Card className="mt-16 p-8 text-center">
+          <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-muted text-ink-soft">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width={24} height={24} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="block shrink-0">
+              <rect x="5" y="11" width="14" height="9.5" rx="2.25" />
+              <path d="M8 11V7.75a4 4 0 0 1 8 0V11" />
+            </svg>
+          </span>
+          <h1 className="mt-4 text-xl font-semibold tracking-tight">这个邀请链接打不开了</h1>
+          <p className="mt-2 text-sm leading-relaxed text-ink-soft">
             它可能已经过期、被撤销，或者这次来访取消了。找邀请你的人再要一个链接吧。
           </p>
-          <button type="button" className="mt-4 min-h-11 px-3 text-sm text-accent" onClick={() => void invitation.refetch()}>
+          <Button variant="outline" className="mt-5 rounded-full px-5" onClick={() => void invitation.refetch()}>
             再试一次
-          </button>
-        </div>
+          </Button>
+        </Card>
       </Frame>
     );
   }
@@ -70,29 +82,33 @@ export function GuestInvitationPage() {
     <Frame>
       {invitation.isError ? <StaleNotice onRetry={() => void invitation.refetch()} /> : null}
       <header className="text-center">
-        <span className="inline-grid size-14 place-items-center rounded-card bg-accent-soft text-2xl">
-          🏠
+        <span className="mx-auto flex size-14 items-center justify-center rounded-2xl tint-pine shadow-sm ring-1 ring-border/50">
+          <NavIcon name="brand" size={26} />
         </span>
-        <h1 className="mt-3 text-2xl font-semibold tracking-tight">你好，{data.guest.name}</h1>
+        <h1 className="mt-3.5 text-2xl font-bold tracking-[-0.025em]">你好，{data.guest.name}</h1>
         <p className="mt-1 text-sm text-ink-soft">{data.householdName} 邀请你来做客</p>
       </header>
 
-      <Card className="mt-6 p-4">
-        <h2 className="text-lg font-semibold">{data.visit.title}</h2>
-        <p className="mt-2 text-sm text-ink-soft">
+      <Card className="mt-6 p-4.5">
+        <h2 className="text-lg font-semibold tracking-[-0.01em]">{data.visit.title}</h2>
+        <p className="mt-1.5 text-sm text-ink-soft">
           {dateTime(data.visit.startsAt)}
           {data.visit.endsAt ? ` 至 ${dateTime(data.visit.endsAt)}` : ''}
         </p>
-        {data.visit.note ? <p className="mt-2 text-sm text-ink-soft">{data.visit.note}</p> : null}
+        {data.visit.note ? <p className="mt-2 text-sm leading-relaxed text-ink-soft">{data.visit.note}</p> : null}
       </Card>
 
       {/* 旧客户端把「参加/不参加」放在最后一屏；网页上这是主操作，放在来访信息下面，不让人先滚三屏 */}
       {responded ? (
         <div
-          className={`mt-4 rounded-card px-4 py-3 ${data.response.attending ? 'bg-accent-soft' : 'bg-warm-soft'}`}
+          className={`mt-4 rounded-card border px-4 py-3.5 ${
+            data.response.attending
+              ? 'border-accent/25 bg-accent-soft/75'
+              : 'border-warm/25 bg-warm-soft/75'
+          }`}
         >
           <p
-            className={`text-sm font-medium ${data.response.attending ? 'text-accent' : 'text-warm'}`}
+            className={`text-sm font-semibold ${data.response.attending ? 'text-accent' : 'text-warm'}`}
           >
             {data.response.attending ? '已确认参加' : '已经告诉他们这次来不了'}
           </p>
@@ -100,11 +116,12 @@ export function GuestInvitationPage() {
         </div>
       ) : (
         <div className="mt-4 flex flex-col gap-2">
-          <Button disabled={respond.isPending} onClick={() => respond.mutate(true)}>
+          <Button className="rounded-full" disabled={respond.isPending} onClick={() => respond.mutate(true)}>
             我会参加
           </Button>
           <Button
             variant="outline"
+            className="rounded-full"
             disabled={respond.isPending}
             onClick={() => respond.mutate(false)}
           >

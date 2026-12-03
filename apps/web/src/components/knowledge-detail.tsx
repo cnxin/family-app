@@ -92,27 +92,27 @@ export function KnowledgeDetail({
       footer={
         <div className="flex flex-wrap items-center gap-2">
           {showHistory ? (
-            <Button variant="outline" className="h-9 px-3 text-[13px]" onClick={() => setShowHistory(false)}>
+            <Button variant="outline" className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setShowHistory(false)}>
               ← 回到正文
             </Button>
           ) : (
             <>
               <Button
                 variant="outline"
-                className="h-9 px-3 text-[13px]"
+                className="h-9 rounded-full px-3.5 text-[13px]"
                 onClick={() => setShowHistory(true)}
               >
                 版本历史 v{article.version}
               </Button>
               {article.canEdit && !archived ? (
-                <Button variant="outline" className="h-9 px-3 text-[13px]" onClick={onEdit}>
+                <Button variant="outline" className="h-9 rounded-full px-3.5 text-[13px]" onClick={onEdit}>
                   编辑
                 </Button>
               ) : null}
               {article.canEdit ? (
                 <Button
                   variant="ghost"
-                  className={'h-9 px-3 text-[13px] ' + (archived ? 'text-accent' : 'text-danger')}
+                  className={'h-9 rounded-full px-3.5 text-[13px] ' + (archived ? 'text-accent' : 'text-danger')}
                   disabled={busy}
                   onClick={() => setAsking({ kind: 'archive' })}
                 >
@@ -125,7 +125,7 @@ export function KnowledgeDetail({
       }
     >
       {showHistory ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2.5">
           <QueryFrame query={revisions} skeleton={<ListSkeleton rows={2} />}>
             {(revisions.data ?? []).length === 0 ? (
             <p className="text-[13px] text-ink-soft">还没有更早的版本。</p>
@@ -134,7 +134,7 @@ export function KnowledgeDetail({
               <div
                 key={revision.id}
                 aria-label={`v${revision.version}`}
-                className="flex items-start gap-2 rounded-lg border border-border px-3 py-2"
+                className="surface-card flex items-start gap-2.5 rounded-xl border border-border bg-surface px-3.5 py-2.5"
               >
                 <span
                   className={
@@ -191,7 +191,9 @@ export function KnowledgeDetail({
           </div>
 
           {article.summary ? (
-            <p className="text-[14px] text-ink-soft">{article.summary}</p>
+            <p className="rounded-xl border border-border/80 bg-muted/30 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-ink-soft">
+              {article.summary}
+            </p>
           ) : null}
 
           {/* 正文按纯文本存的，换行靠 whitespace-pre-wrap 还原，不做 markdown 渲染 */}

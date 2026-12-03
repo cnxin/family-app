@@ -145,26 +145,37 @@ export function HouseMapImportPage() {
       subtitle={`第 ${step + 1} 步 · ${STEPS[step]}`}
       actions={
         <div className="flex gap-2">
-          <Button variant="ghost" className="min-h-11 border border-border" onClick={() => (step === 0 ? navigate('/house/map') : setStep(step - 1))}>
+          <Button variant="ghost" className="min-h-11 rounded-full border border-border bg-surface px-4" onClick={() => (step === 0 ? navigate('/house/map') : setStep(step - 1))}>
             {step === 0 ? '取消' : '上一步'}
           </Button>
           {step < 3 ? (
-            <Button className="min-h-11" disabled={!canNext} onClick={() => (step === 0 ? confirmCrop() : setStep(step + 1))}>
+            <Button className="min-h-11 rounded-full px-5" disabled={!canNext} onClick={() => (step === 0 ? confirmCrop() : setStep(step + 1))}>
               下一步
             </Button>
           ) : (
-            <Button className="min-h-11" disabled={!namesOk || saving} onClick={() => void finish()}>
+            <Button className="min-h-11 rounded-full px-5" disabled={!namesOk || saving} onClick={() => void finish()}>
               {saving ? '保存中…' : '完成'}
             </Button>
           )}
         </div>
       }
       toolbar={
-        <ol className="flex gap-1.5 text-[12.5px]" aria-label="步骤">
+        <ol className="flex flex-wrap gap-1.5 text-[12.5px]" aria-label="步骤">
           {STEPS.map((label, index) => (
-            <li key={label} aria-current={index === step ? 'step' : undefined}
-              className={'rounded-full px-3 py-1 ' + (index === step ? 'bg-accent-soft font-medium text-accent' : index < step ? 'text-ink' : 'text-ink-soft')}>
-              {index + 1} {label}
+            <li
+              key={label}
+              aria-current={index === step ? 'step' : undefined}
+              className={
+                'inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors duration-150 ' +
+                (index === step
+                  ? 'bg-accent-soft font-semibold text-accent ring-1 ring-accent/25'
+                  : index < step
+                    ? 'bg-muted/70 font-medium text-ink'
+                    : 'text-ink-soft')
+              }
+            >
+              <span className="tabular-nums">{index < step ? '✓' : index + 1}</span>
+              {label}
             </li>
           ))}
         </ol>
@@ -173,7 +184,7 @@ export function HouseMapImportPage() {
       <div data-import-step={step} className="flex min-h-0 w-full flex-1 flex-col gap-3">
         {step === 0 ? (
           <>
-            <label className="flex min-h-11 w-fit cursor-pointer items-center rounded-lg border border-border bg-surface px-4 text-[14px] hover:bg-muted">
+            <label className="surface-card flex min-h-11 w-fit cursor-pointer items-center rounded-full border border-border bg-surface px-4 text-[14px] font-medium transition-colors duration-150 hover:bg-muted">
               {image ? '换一张图' : '选一张扫地机地图截图'}
               <input type="file" accept="image/*" className="sr-only" aria-label="选择地图截图" onChange={(event) => pickFile(event.target.files?.[0])} />
             </label>

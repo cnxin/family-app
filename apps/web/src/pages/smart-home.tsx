@@ -8,6 +8,7 @@ import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { DeviceCard, SceneChip } from '../components/smart-home-card';
 import { DeviceDetail } from '../components/smart-home-panel';
+import { NavIcon } from '../components/nav-icon';
 import { SoftLink } from '../components/soft-link';
 import { Button, EmptyState, Page, Panel } from '../components/ui';
 
@@ -56,7 +57,7 @@ export function SmartHomePage() {
           <span data-smart-home-connection={live ? 'ok' : 'down'} className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className={`size-[7px] rounded-full ${live ? 'bg-accent' : data.connection.configured ? 'bg-danger' : 'bg-ink-soft'}`}
+              className={`size-[7px] rounded-full ${live ? 'bg-accent ring-2 ring-accent/25' : data.connection.configured ? 'bg-danger' : 'bg-ink-soft'}`}
             />
             {count} 台设备 · {live ? `${asOf ?? ''} 同步` : data.connection.configured ? '连不上 Home Assistant' : '还没连上'}
           </span>
@@ -68,8 +69,9 @@ export function SmartHomePage() {
         manager ? (
           <SoftLink
             to="/house/smart-home/settings"
-            className="inline-flex min-h-11 items-center rounded-lg border border-border bg-surface px-3.5 text-sm hover:bg-muted"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-[13px] font-medium transition-colors duration-150 hover:bg-muted"
           >
+            <NavIcon name="settings" size={15} />
             设置
           </SoftLink>
         ) : null
@@ -78,14 +80,14 @@ export function SmartHomePage() {
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         <QueryFrame query={states} skeleton={<Panel className="p-3"><ListSkeleton rows={4} /></Panel>}>
           {data && data.connection.configured && !live ? (
-            <div role="status" className="flex items-start gap-3 rounded-card bg-danger/10 px-3.5 py-3 text-sm text-danger">
+            <div role="status" className="flex items-start gap-3 rounded-card border border-danger/20 bg-danger/10 px-4 py-3 text-sm text-danger">
               <span className="min-w-0 flex-1">
                 连不上 Home Assistant{data.connection.message ? `（${data.connection.message}）` : ''}。
                 {data.stale && asOf ? `下面是 ${asOf} 的状态，暂时按不了。` : ''}家里其他功能不受影响。
               </span>
               <Button
                 variant="outline"
-                className="min-h-9 shrink-0 px-3"
+                className="min-h-9 shrink-0 rounded-full px-3.5"
                 disabled={states.isFetching}
                 onClick={() => void states.refetch()}
               >
@@ -120,9 +122,14 @@ export function SmartHomePage() {
               ) : null}
               {groups.map((group) => (
                 <section key={group.area} aria-labelledby={`room-${group.area}`}>
-                  <h2 id={`room-${group.area}`} className="mb-2 px-1 text-[13px] font-semibold tracking-wide text-ink-soft">
-                    {group.area}
-                  </h2>
+                  <div className="mb-2.5 flex items-center gap-2 px-1">
+                    <h2 id={`room-${group.area}`} className="text-[13px] font-semibold tracking-wide text-ink-soft">
+                      {group.area}
+                    </h2>
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink-soft">
+                      {group.items.length}
+                    </span>
+                  </div>
                   <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     {group.items.map((device) => (
                       <DeviceCard

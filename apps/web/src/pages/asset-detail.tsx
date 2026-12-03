@@ -20,9 +20,9 @@ import { Button, Dialog, Page, Panel } from '../components/ui';
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-[12px] text-ink-soft">{label}</dt>
-      <dd className="mt-0.5 truncate text-[13px]">{value}</dd>
+    <div className="min-w-0 rounded-xl bg-muted/40 px-3 py-2">
+      <dt className="text-[11px] font-medium text-ink-soft">{label}</dt>
+      <dd className="mt-0.5 truncate text-[13px] font-medium tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -92,12 +92,12 @@ export function AssetDetailPage() {
         <div className="flex gap-1.5">
           <Button
             variant="ghost"
-            className={'h-9 px-3 text-[13px] ' + (retired ? 'text-accent' : '')}
+            className={'h-9 rounded-full px-3.5 text-[13px] ' + (retired ? 'text-accent' : '')}
             onClick={() => setAsking(true)}
           >
             {retired ? '恢复使用' : '停用资产'}
           </Button>
-          <Button variant="outline" className="h-9 px-3 text-[13px]" onClick={() => setEditing(true)}>
+          <Button variant="outline" className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setEditing(true)}>
             编辑档案
           </Button>
         </div>
@@ -116,7 +116,10 @@ export function AssetDetailPage() {
               return (
                 <div
                   key={record.id}
-                  className={'px-3.5 py-2.5 ' + (index ? 'border-t border-border' : '')}
+                  className={
+                    'px-4 py-3 transition-colors duration-150 hover:bg-muted/35 ' +
+                    (index ? 'border-t border-border/80' : '')
+                  }
                 >
                   <p className="text-[13px] font-medium">{plan?.title ?? '维护完成'}</p>
                   <p className="mt-0.5 text-[12px] text-ink-soft">
@@ -157,7 +160,7 @@ export function AssetDetailPage() {
 
       <aside className="flex shrink-0 flex-col gap-4 lg:w-[300px]">
         <Panel title="档案" grow={false}>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 px-3.5 py-3">
+          <dl className="grid grid-cols-2 gap-2 p-3">
             <Info label="品牌" value={data.brand || '未记录'} />
             <Info label="型号" value={data.model || '未记录'} />
             <Info label="序列号" value={data.serialNumber || '未记录'} />

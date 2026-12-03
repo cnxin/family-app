@@ -35,24 +35,26 @@ function DishCard({
   return (
     <div
       className={
-        'relative overflow-hidden rounded-card border bg-surface transition-[border-color,box-shadow] duration-150 ' +
-        (inCart ? 'border-accent shadow-sm' : 'border-border hover:border-ink-soft/40')
+        'group surface-card relative overflow-hidden rounded-card border bg-surface transition-[border-color,box-shadow,transform] duration-150 ' +
+        (inCart ? 'border-accent ring-1 ring-accent/25' : 'border-border/80 hover:border-accent/35')
       }
     >
-      <div className="grid aspect-[4/3] place-items-center bg-muted">
+      <div className="grid aspect-[4/3] place-items-center overflow-hidden bg-muted/75">
         {dish.photoUrl ? (
           <img
             src={dish.photoUrl.startsWith('http') ? dish.photoUrl : dish.photoUrl}
             alt={dish.name}
-            className="size-full object-cover"
+            className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
             loading="lazy"
           />
         ) : (
-          <span className="text-4xl">{CATEGORY_EMOJI[dish.category] ?? '🍽️'}</span>
+          <span className="text-4xl transition-transform duration-200 ease-out group-hover:scale-105">
+            {CATEGORY_EMOJI[dish.category] ?? '🍽️'}
+          </span>
         )}
       </div>
-      <div className="px-3 py-2.5">
-        <p className="truncate text-[15px] font-medium">{dish.name}</p>
+      <div className="px-3 py-2.5 pr-12">
+        <p className="truncate text-[14.5px] font-semibold text-ink">{dish.name}</p>
         <p className="mt-0.5 text-[12px] text-ink-soft">
           {dish.estMinutes ? `${dish.estMinutes} 分钟` : '时间灵活'} · 难度 {dish.difficulty}
         </p>
@@ -62,14 +64,17 @@ function DishCard({
         aria-label={inCart ? `从菜单移除${dish.name}` : `把${dish.name}加进菜单`}
         aria-pressed={inCart}
         disabled={locked}
-        onClick={onToggle}
+        onClick={() => {
+          navigator.vibrate?.(8);
+          onToggle();
+        }}
         className={
-          'absolute bottom-2.5 right-2.5 grid size-9 place-items-center rounded-full border text-lg ' +
-          'transition-[background-color,border-color,transform] duration-150 active:scale-90 ' +
+          'absolute bottom-2.5 right-2.5 grid size-9 place-items-center rounded-full border text-base font-semibold ' +
+          'transition-[background-color,border-color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-90 ' +
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-40 ' +
           (inCart
-            ? 'border-accent bg-accent text-on-accent'
-            : 'border-border bg-surface text-accent hover:bg-accent-soft')
+            ? 'border-accent bg-accent text-on-accent shadow-xs'
+            : 'border-border/85 bg-surface text-accent hover:border-accent/40 hover:bg-accent-soft')
         }
       >
         {inCart ? '✓' : '＋'}

@@ -8,9 +8,9 @@ import { SmartHomeIcon } from './smart-home-icon';
 // 点主按钮直接执行；点卡片其余任何地方打开详情。卡片不是「按钮里套按钮」：铺满整卡的详情按钮垫底，主按钮叠在上面。
 
 const CARD = {
-  on: 'bg-accent-soft border-transparent',
-  off: 'bg-surface border-border',
-  warn: 'bg-surface border-border',
+  on: 'bg-accent-soft border-accent/20 shadow-xs',
+  off: 'surface-card bg-surface border-border',
+  warn: 'surface-card bg-surface border-warm/30',
   muted: 'bg-surface border-border opacity-50',
 } as const;
 const TILE = {
@@ -59,8 +59,8 @@ export function DeviceCard({
         className="absolute inset-0 rounded-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         onClick={onOpen}
       />
-      <div className="pointer-events-none relative mb-2 flex items-start justify-between gap-2">
-        <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${TILE[line.tone]}`}>
+      <div className="pointer-events-none relative mb-2.5 flex items-start justify-between gap-2">
+        <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${TILE[line.tone]}`}>
           <SmartHomeIcon kind={device.icon} />
         </span>
         {usable ? (
@@ -70,9 +70,9 @@ export function DeviceCard({
             aria-busy={pending || undefined}
             disabled={pending}
             className={
-              'pointer-events-auto min-h-11 min-w-14 rounded-full px-3.5 text-sm font-medium transition-transform duration-150 active:scale-[.97] ' +
+              'pointer-events-auto min-h-11 min-w-14 rounded-full px-3.5 text-sm font-medium shadow-2xs transition-transform duration-150 active:scale-[.97] ' +
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60 ' +
-              (line.tone === 'on' ? 'bg-surface text-ink' : 'border border-border bg-surface text-ink')
+              (line.tone === 'on' ? 'bg-surface text-ink' : 'border border-border bg-surface text-ink hover:bg-muted/60')
             }
             onClick={() => command.mutate({ deviceId: device.id, action: usable.action }, { onSuccess: confirmHaptic })}
           >
@@ -105,8 +105,8 @@ export function SceneChip({ device, live }: { device: SmartHomeDeviceWithState; 
       aria-busy={command.isPending || undefined}
       disabled={!usable || command.isPending}
       className={
-        'flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-surface py-0 pl-3 pr-4 text-sm ' +
-        'transition-transform duration-150 active:scale-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ' +
+        'surface-card flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-surface py-0 pl-3 pr-4 text-sm font-medium ' +
+        'transition-all duration-150 hover:border-accent/40 hover:bg-accent-soft/30 active:scale-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ' +
         'disabled:opacity-50'
       }
       onClick={() => command.mutate({ deviceId: device.id, action: 'activate' }, { onSuccess: confirmHaptic })}

@@ -154,13 +154,13 @@ export function TravelPlanPage() {
           {planning ? (
             <SoftLink
               to={`/schedule/reminders?sourceModule=travel&sourceId=${plan.id}`}
-              className="inline-flex h-9 items-center rounded-lg px-3 text-[13px] text-ink-soft hover:bg-muted hover:text-ink"
+              className="inline-flex h-9 items-center rounded-full border border-border bg-surface px-3.5 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-ink"
             >
               设置提醒
             </SoftLink>
           ) : null}
           {plan.canManage && planning ? (
-            <Button variant="outline" className="h-9 px-3 text-[13px]" onClick={() => setEditing(true)}>
+            <Button variant="outline" className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setEditing(true)}>
               编辑行程
             </Button>
           ) : null}
@@ -202,7 +202,8 @@ export function TravelPlanPage() {
               key={item.id}
               aria-label={item.title}
               className={
-                'flex items-center gap-2.5 px-3.5 py-2.5 ' + (index ? 'border-t border-border' : '')
+                'flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/35 ' +
+                (index ? 'border-t border-border/80' : '')
               }
             >
               <Checkbox
@@ -275,18 +276,18 @@ export function TravelPlanPage() {
 
       <aside className="flex shrink-0 flex-col gap-4 lg:w-[280px]">
         <Panel title="准备得怎么样" grow={false}>
-          <div className="grid grid-cols-3 gap-2 px-3.5 py-3 text-center">
-            <div>
-              <p className="text-xl font-semibold text-warm">{plan.counts.pending}</p>
-              <p className="text-[12px] text-ink-soft">待处理</p>
+          <div className="grid grid-cols-3 gap-2 p-3 text-center">
+            <div className="rounded-xl bg-warm-soft/65 px-2 py-2.5">
+              <p className="text-xl font-bold tabular-nums text-warm">{plan.counts.pending}</p>
+              <p className="mt-0.5 text-[11px] font-medium text-ink-soft">待处理</p>
             </div>
-            <div>
-              <p className="text-xl font-semibold text-accent">{plan.counts.completed}</p>
-              <p className="text-[12px] text-ink-soft">已完成</p>
+            <div className="rounded-xl bg-accent-soft/65 px-2 py-2.5">
+              <p className="text-xl font-bold tabular-nums text-accent">{plan.counts.completed}</p>
+              <p className="mt-0.5 text-[11px] font-medium text-ink-soft">已完成</p>
             </div>
-            <div>
-              <p className="text-xl font-semibold text-ink-soft">{plan.counts.skipped}</p>
-              <p className="text-[12px] text-ink-soft">已跳过</p>
+            <div className="rounded-xl bg-muted/70 px-2 py-2.5">
+              <p className="text-xl font-bold tabular-nums text-ink-soft">{plan.counts.skipped}</p>
+              <p className="mt-0.5 text-[11px] font-medium text-ink-soft">已跳过</p>
             </div>
           </div>
           {plan.note ? (

@@ -28,7 +28,7 @@ export function SmartHomeSettingsPage() {
   if (!manager) {
     return (
       <Page title="智能家居设置" subtitle="连接 Home Assistant · 挑设备 · 联动">
-        <Panel className="p-3">
+        <Panel className="bg-muted/20 p-3.5">
           <EmptyState emoji="🔐" title="这一页只有家庭管理员能改" hint="里面是 Home Assistant 的地址和令牌" />
         </Panel>
       </Page>

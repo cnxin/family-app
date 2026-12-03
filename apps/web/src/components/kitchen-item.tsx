@@ -67,21 +67,26 @@ const EVENT_LABEL: Record<MenuEvent['type'], string> = {
 export function StatusChip({ status }: { status: MenuItemStatus }) {
   const tone =
     status === 'done'
-      ? 'bg-accent-soft text-accent'
+      ? 'bg-accent-soft text-accent ring-1 ring-inset ring-accent/15'
       : status === 'cooking'
-        ? 'bg-warm-soft text-warm'
-        : 'bg-muted text-ink-soft';
+        ? 'bg-warm-soft text-warm ring-1 ring-inset ring-warm/20'
+        : status === 'accepted'
+          ? 'tint-sky'
+          : status === 'rejected'
+            ? 'bg-muted/70 text-ink-soft/75'
+            : 'bg-muted text-ink-soft';
   return (
-    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${tone}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tone}`}>
+      {status === 'cooking' ? <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-warm" /> : null}
       {STATUS_LABEL[status]}
     </span>
   );
 }
 
 const selectClass =
-  'h-9 rounded-lg border border-border bg-surface px-2 text-[13px] text-ink ' +
-  'transition-colors duration-150 hover:border-ink-soft/40 focus:border-accent focus:outline-none ' +
-  'focus:ring-2 focus:ring-accent/25 disabled:opacity-50';
+  'h-9 rounded-[10px] border border-border/85 bg-surface px-2.5 text-[13px] text-ink ' +
+  'transition-[border-color,box-shadow] duration-150 hover:border-ink-soft/40 focus:border-accent focus:outline-none ' +
+  'focus:ring-[3px] focus:ring-accent/20 disabled:opacity-50';
 
 /** 展开后的一道菜：备注、认领、做法与步骤。 */
 export function ItemDetail({
@@ -177,25 +182,39 @@ export function ItemDetail({
         <div className="flex flex-col gap-3">
           {current.ingredients.length > 0 ? (
             <div>
-              <p className="mb-1.5 text-[12px] font-medium text-ink-soft">食材</p>
-              <p className="text-[13.5px] leading-relaxed">
-                {current.ingredients
-                  .map((one) => `${one.ingredient.name} ${one.quantity}${one.unit}`)
-                  .join(' · ')}
-              </p>
+              <p className="mb-1.5 text-[12px] font-semibold tracking-wide text-ink-soft">食材</p>
+              <div className="flex flex-wrap gap-1.5">
+                {current.ingredients.map((one) => (
+                  <span
+                    key={one.id}
+                    className="inline-flex items-baseline gap-1.5 rounded-lg border border-border/75 bg-surface px-2.5 py-1 text-[12.5px]"
+                  >
+                    <span className="font-medium text-ink">{one.ingredient.name}</span>
+                    <span className="font-mono text-[11.5px] text-ink-soft">
+                      {one.quantity}
+                      {one.unit}
+                    </span>
+                  </span>
+                ))}
+              </div>
             </div>
           ) : null}
           {current.steps.length > 0 ? (
             <div>
-              <p className="mb-1.5 text-[12px] font-medium text-ink-soft">
+              <p className="mb-1.5 text-[12px] font-semibold tracking-wide text-ink-soft">
                 做法{current.estMinutes ? ` · 约 ${current.estMinutes} 分钟` : ''}
               </p>
-              <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-[13.5px] leading-relaxed">
+              <ol className="flex flex-col gap-2 text-[13.5px] leading-relaxed">
                 {current.steps
                   .slice()
                   .sort((a, b) => a.position - b.position)
-                  .map((step) => (
-                    <li key={step.id}>{step.text}</li>
+                  .map((step, idx) => (
+                    <li key={step.id} className="flex items-start gap-2.5">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">
+                        {idx + 1}
+                      </span>
+                      <span className="min-w-0 flex-1">{step.text}</span>
+                    </li>
                   ))}
               </ol>
             </div>

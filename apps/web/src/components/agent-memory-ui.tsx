@@ -62,8 +62,8 @@ export function MemoryCard({ item, onOpen }: { item: AgentMemoryItem; onOpen: ()
       onClick={onOpen}
       aria-label={`${candidate ? '待确认，' : ''}${MEMORY_KEY_LABEL[item.memoryKey] ?? item.category}：${item.content ?? '暂无正文'}`}
       className={
-        'flex w-full items-start gap-3 rounded-card border px-3.5 py-3 text-left transition-colors duration-150 ' +
-        (candidate ? 'border-accent/40 bg-accent-soft/40 hover:bg-accent-soft/60' : 'border-border bg-surface hover:bg-muted')
+        'surface-card flex w-full items-start gap-3 rounded-card border px-4 py-3.5 text-left transition-colors duration-150 ' +
+        (candidate ? 'border-accent/40 bg-accent-soft/40 hover:bg-accent-soft/60' : 'border-border bg-surface hover:bg-muted/40')
       }
     >
       <span className="text-[17px]">{MEMORY_KEY_ICON[item.memoryKey] ?? '💡'}</span>

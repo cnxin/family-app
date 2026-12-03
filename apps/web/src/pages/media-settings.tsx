@@ -30,7 +30,7 @@ export function MediaSettingsPage() {
   if (!canManage) {
     return (
       <Page title="观影设置" subtitle="媒体服务 · 搜索数据源 · 用户映射">
-        <Panel className="p-3">
+        <Panel className="bg-muted/20 p-3.5">
           <EmptyState
             emoji="🔐"
             title="这一页只有家庭管理员能改"

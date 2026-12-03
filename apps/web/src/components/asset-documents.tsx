@@ -54,18 +54,24 @@ export function AssetDocumentsPanel({ asset }: { asset: HomeAsset }) {
             key={document.id}
             aria-label={document.title}
             className={
-              'flex items-center gap-1 px-3.5 py-2.5 ' + (index ? 'border-t border-border' : '')
+              'flex items-center gap-2.5 px-4 py-3 transition-colors duration-150 hover:bg-muted/35 ' +
+              (index ? 'border-t border-border/80' : '')
             }
           >
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg tint-amber">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width={15} height={15} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="block shrink-0">
+                <path d="M14 3.5H7.5A1.75 1.75 0 0 0 5.75 5.25v13.5c0 .97.78 1.75 1.75 1.75h9a1.75 1.75 0 0 0 1.75-1.75V8ZM14 3.5V8h4.25" />
+              </svg>
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px]">{document.title}</p>
+              <p className="truncate text-[13px] font-medium">{document.title}</p>
               <p className="text-[12px] text-ink-soft">
                 {ASSET_DOCUMENT_LABELS[document.type]} · {document.createdBy.name}
               </p>
             </div>
             <Button
               variant="ghost"
-              className="h-8 shrink-0 px-2 text-[13px]"
+              className="h-8 shrink-0 rounded-full px-2.5 text-[13px]"
               aria-label={`打开资料${document.title}`}
               disabled={openingId === document.id}
               onClick={() => void open(document)}
@@ -74,7 +80,7 @@ export function AssetDocumentsPanel({ asset }: { asset: HomeAsset }) {
             </Button>
             <Button
               variant="ghost"
-              className="h-8 shrink-0 px-2 text-[13px] text-danger"
+              className="h-8 shrink-0 rounded-full px-2.5 text-[13px] text-danger"
               aria-label={`删除资料${document.title}`}
               onClick={() => setRemoving(document)}
             >

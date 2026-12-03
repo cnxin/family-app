@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ViewingSession, ViewingSessionStatus } from '@family/contracts';
 import { mediaAsset, useViewingSessions } from '../lib/queries';
 import { useAuth } from '../lib/auth';
+import { NavIcon } from '../components/nav-icon';
 import { SoftLink } from '../components/soft-link';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
@@ -45,13 +46,17 @@ function Poster({ session }: { session: ViewingSession }) {
   const [failed, setFailed] = useState(false);
   const src = mediaAsset(session.posterUrl);
   if (!src || failed) {
-    return <span className="grid h-[72px] w-12 shrink-0 place-items-center rounded bg-muted">🎞️</span>;
+    return (
+      <span className="flex h-[72px] w-12 shrink-0 items-center justify-center rounded-lg tint-sky">
+        <NavIcon name="media" size={18} />
+      </span>
+    );
   }
   return (
     <img
       src={src}
       alt=""
-      className="h-[72px] w-12 shrink-0 rounded object-cover"
+      className="h-[72px] w-12 shrink-0 rounded-lg object-cover ring-1 ring-border/60"
       onError={() => setFailed(true)}
     />
   );
@@ -99,7 +104,7 @@ export function MediaHistoryPage() {
         />
       }
     >
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5">
         <QueryFrame query={history} skeleton={<ListSkeleton rows={4} />}>
           {visible.length === 0 ? (
           <EmptyState
@@ -108,7 +113,7 @@ export function MediaHistoryPage() {
             hint="家里人在 Plex 或 Emby 上看片，这儿就会记一笔"
           />
         ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             {visible.map((one) => {
               const percent = Math.max(0, Math.min(100, one.percentage));
               const url = mediaAsset(one.playbackUrl);
@@ -116,16 +121,16 @@ export function MediaHistoryPage() {
                 <article
                   key={one.id}
                   aria-label={one.title}
-                  className="flex gap-3 rounded-card border border-border p-3"
+                  className="surface-card flex gap-3.5 rounded-card border border-border bg-surface p-3.5"
                 >
                   <Poster key={one.posterUrl ?? one.id} session={one} />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <div className="flex items-start gap-2">
-                      <p className="line-clamp-2 min-w-0 flex-1 text-[14px] font-medium">
+                      <p className="line-clamp-2 min-w-0 flex-1 text-[14px] font-semibold tracking-[-0.01em]">
                         {one.title}
                       </p>
                       <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${STATUS_STYLE[one.status]}`}
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${STATUS_STYLE[one.status]}`}
                       >
                         {STATUS_LABELS[one.status]}
                       </span>
@@ -138,9 +143,9 @@ export function MediaHistoryPage() {
                       {one.participants.map((participant) => participant.member.name).join('、') ||
                         '家里人'}
                     </p>
-                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-accent"
+                        className="h-full rounded-full bg-accent transition-[width] duration-500"
                         style={{ width: `${percent}%` }}
                       />
                     </div>

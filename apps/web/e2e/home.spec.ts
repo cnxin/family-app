@@ -40,9 +40,9 @@ test('家里冷启动：17 个 shelf（含管理员专属外部访问）、无�
   await expect(page.locator('main h1')).toHaveText('家里');
   await expect(page.getByRole('heading', { name: '家里在用的' })).toBeVisible();
   await expect(page.locator('[data-home-grid] a')).toHaveCount(SHELF_MODULE_KEYS.length);
-  await expect(page.locator('[data-home-status]').first()).toBeVisible();
-  for (const text of await page.locator('[data-home-status]').allTextContents()) {
-    expect(text.trim()).not.toMatch(/已载入|^\d+$/);
+  await expect(page.locator('[data-home-badge]').first()).toBeVisible();
+  for (const text of await page.locator('[data-home-badge]').allTextContents()) {
+    expect(text.trim()).toMatch(/^([1-9]\d*|99\+)$/);
   }
   await expect(page.getByRole('button', { name: '编辑置顶' })).toBeVisible();
   await expect(page.getByText('还可以开启', { exact: true })).toHaveCount(0);
@@ -56,13 +56,13 @@ test('家里冷启动：17 个 shelf（含管理员专属外部访问）、无�
 test('家里点资产到规范路径；异步预取成功后也不展示载入计数', async ({ page }) => {
   await page.goto('/home');
   const tile = page.locator('[data-home-grid]').getByRole('link', { name: '资产', exact: true });
-  await expect(tile.locator('[data-home-status]')).toBeVisible();
+  await expect(tile.locator('[data-home-badge]')).toBeVisible();
   const responsePromise = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/assets');
   await tile.hover();
   const response = await responsePromise;
   expect(response.status()).toBe(200);
   expect(Array.isArray((await response.json()).data)).toBe(true);
-  await expect(tile.locator('[data-home-status]')).not.toHaveText(/已载入|^\d+$/);
+  await expect(tile.locator('[data-home-badge]')).toHaveText(/^([1-9]\d*|99\+)$/);
   await tile.click();
   await expect(page).toHaveURL(/\/house\/assets$/);
   await expect(page.locator('main h1')).toHaveText('家庭资产');
@@ -89,7 +89,7 @@ test('从菜谱回家里不展示缓存计数，也不补发菜谱请求', async
   const paths = watchRequests(page);
   await homeNavigation(page, isMobile).click();
   await expect(page).toHaveURL(/\/home$/);
-  await expect(page.getByRole('link', { name: '菜谱', exact: true }).locator('[data-home-status]'))
+  await expect(page.getByRole('link', { name: '菜谱', exact: true }).locator('[data-home-badge]'))
     .toHaveCount(0);
   await page.waitForLoadState('networkidle');
   expect(paths.some((path) => path.startsWith('/api/recipes'))).toBe(false);

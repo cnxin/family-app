@@ -33,9 +33,9 @@ export function ExternalAccessSettingsPage() {
       actions={
         <SoftLink
           to="/house/external-access"
-          className="inline-flex min-h-11 items-center rounded-lg border border-border bg-surface px-3.5 text-sm transition-colors duration-150 hover:bg-muted"
+          className="inline-flex min-h-10 items-center rounded-full border border-border bg-surface px-4 text-[13px] font-medium transition-colors duration-150 hover:bg-muted"
         >
-          返回概览
+          ← 返回概览
         </SoftLink>
       }
     >

@@ -35,10 +35,10 @@ export function AgentMemoriesPage() {
       subtitle="它记住了什么、哪些还没确认，都在这儿；随时可以改或忘掉"
       actions={
         <div className="flex gap-1.5">
-          <Button variant="outline" className="h-9 px-3 text-[13px]" onClick={() => setClearing(true)}>
+          <Button variant="outline" className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setClearing(true)}>
             清空我的记忆
           </Button>
-          <Button className="h-9 px-3 text-[13px]" onClick={() => setAdding(true)}>
+          <Button className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setAdding(true)}>
             + 记一条
           </Button>
         </div>
@@ -64,7 +64,7 @@ export function AgentMemoriesPage() {
         </div>
       }
     >
-      <Panel className="p-3">
+      <Panel className="bg-muted/20 p-3.5">
         {notConfigured && memories.data === undefined ? (
           <EmptyState
             emoji="🧠"
@@ -84,7 +84,7 @@ export function AgentMemoriesPage() {
             }
           />
         ) : (
-          <div className="grid gap-2 lg:grid-cols-2 lg:items-start">
+          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
             {rows.map((item) => (
               <MemoryCard key={item.id} item={item} onOpen={() => setOpen(item)} />
             ))}

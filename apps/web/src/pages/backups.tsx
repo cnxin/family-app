@@ -13,6 +13,7 @@ import {
 } from '../lib/queries';
 import { useAuth } from '../lib/auth';
 import { BackupPolicyPanel } from '../components/backup-policy-form';
+import { NavIcon } from '../components/nav-icon';
 import { QueryFailure, StaleNotice } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { pushToast } from '../lib/toast';
@@ -120,14 +121,14 @@ export function BackupsPage() {
         <div className="flex flex-wrap gap-1.5">
           <Button
             variant="outline"
-            className="h-9 px-3 text-[13px]"
+            className="h-9 rounded-full px-3.5 text-[13px]"
             disabled={busy || Boolean(activeRun) || !workerOnline}
             onClick={() => setAsk({ kind: 'capacity' })}
           >
             查容量
           </Button>
           <Button
-            className="h-9 px-3 text-[13px]"
+            className="h-9 rounded-full px-3.5 text-[13px]"
             disabled={busy || Boolean(activeRun) || !workerOnline}
             onClick={() => setAsk({ kind: 'backup' })}
           >
@@ -145,14 +146,24 @@ export function BackupsPage() {
             <div
               key={run.id}
               aria-label={`${BACKUP_KIND_LABELS[run.kind]} ${backupTime(run.finishedAt ?? run.createdAt)}`}
-              className={'flex flex-wrap items-center gap-2 px-3.5 py-2.5 ' + (index ? 'border-t border-border' : '')}
+              className={
+                'flex flex-wrap items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/35 ' +
+                (index ? 'border-t border-border/80' : '')
+              }
             >
+              <span
+                className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${
+                  run.kind === 'restore_drill' ? 'tint-pine' : 'tint-amber'
+                }`}
+              >
+                <NavIcon name={run.kind === 'restore_drill' ? 'tasks' : 'backups'} size={17} />
+              </span>
               <div className="min-w-[180px] flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[14px]">{BACKUP_KIND_LABELS[run.kind]}</span>
+                  <span className="text-[14px] font-medium">{BACKUP_KIND_LABELS[run.kind]}</span>
                   <span
                     className={
-                      'rounded-full px-2 py-0.5 text-[11px] ' +
+                      'rounded-full px-2.5 py-0.5 text-[11px] font-medium ' +
                       (STATUS_STYLE[run.status] ?? 'bg-muted text-ink-soft')
                     }
                   >
@@ -179,7 +190,7 @@ export function BackupsPage() {
               {run.status === 'queued' ? (
                 <Button
                   variant="ghost"
-                  className="h-8 shrink-0 px-2 text-[13px] text-danger"
+                  className="h-8 shrink-0 rounded-full px-2.5 text-[13px] text-danger"
                   disabled={busy}
                   onClick={() => setAsk({ kind: 'cancel', run })}
                 >
@@ -189,7 +200,7 @@ export function BackupsPage() {
               {run.artifactAvailable ? (
                 <Button
                   variant="ghost"
-                  className="h-8 shrink-0 px-2 text-[13px]"
+                  className="h-8 shrink-0 rounded-full px-2.5 text-[13px]"
                   aria-label={`拿这次备份做恢复演练`}
                   // worker 离线时排了也没人领，所以这里和顶部按钮一样要判 workerOnline
                   disabled={busy || Boolean(activeRun) || !workerOnline}
@@ -205,34 +216,53 @@ export function BackupsPage() {
 
       <aside className="flex shrink-0 flex-col gap-4 lg:w-[320px]">
         <Panel title="现在的状态" grow={false}>
-          <div className="flex flex-col gap-2.5 px-3.5 py-3 text-[13px]">
+          <div className="flex flex-col gap-3 px-4 py-3.5 text-[13px]">
             <div className="flex items-center justify-between gap-2">
               <span className="text-ink-soft">备份 worker</span>
-              <span className={workerOnline ? 'text-accent' : 'text-danger'}>
+              <span className={'inline-flex items-center gap-1.5 font-medium ' + (workerOnline ? 'text-accent' : 'text-danger')}>
+                <span className={'size-2 rounded-full ' + (workerOnline ? 'bg-accent ring-2 ring-accent/20' : 'bg-danger')} />
                 {workerOnline ? '在线' : '离线'}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-ink-soft">存储</span>
-              <span
-                className={
-                  policy.capacityStatus === 'critical'
-                    ? 'text-danger'
-                    : policy.capacityStatus === 'warning'
-                      ? 'text-warm'
-                      : ''
-                }
-              >
-                {CAPACITY_LABEL[policy.capacityStatus]} · 用了 {percent}%
-              </span>
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-soft">存储</span>
+                <span
+                  className={
+                    'font-medium tabular-nums ' +
+                    (policy.capacityStatus === 'critical'
+                      ? 'text-danger'
+                      : policy.capacityStatus === 'warning'
+                        ? 'text-warm'
+                        : '')
+                  }
+                >
+                  {CAPACITY_LABEL[policy.capacityStatus]} · 用了 {percent}%
+                </span>
+              </div>
+              {total > 0 ? (
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={
+                      'h-full rounded-full transition-[width] duration-500 ' +
+                      (policy.capacityStatus === 'critical'
+                        ? 'bg-danger'
+                        : policy.capacityStatus === 'warning'
+                          ? 'bg-warm'
+                          : 'bg-accent')
+                    }
+                    style={{ width: `${percent}%` }}
+                  />
+                </div>
+              ) : null}
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-ink-soft">还能存</span>
-              <span>{backupBytes(policy.storageAvailableBytes)}</span>
+              <span className="font-medium tabular-nums">{backupBytes(policy.storageAvailableBytes)}</span>
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="text-ink-soft">最近一次备份</span>
-              <span>
+              <span className="tabular-nums">
                 {latestBackup ? backupBytes(latestBackup.totalBytes) : '还没有'}
                 {latestBackup ? ` · ${backupTime(latestBackup.finishedAt)}` : ''}
               </span>

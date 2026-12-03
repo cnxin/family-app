@@ -11,6 +11,7 @@ import {
   MEDIA_STATUS_STYLE,
   mediaAsset,
 } from '../lib/queries';
+import { NavIcon } from './nav-icon';
 import { Button, Checkbox } from './ui';
 
 function scheduleLabel(date: string) {
@@ -25,13 +26,17 @@ function Poster({ entry }: { entry: HouseholdMedia }) {
   const [failed, setFailed] = useState(false);
   const src = mediaAsset(entry.mediaTitle.posterUrl);
   if (!src || failed) {
-    return <span className="grid h-[108px] w-[72px] shrink-0 place-items-center rounded bg-muted text-xl">🎞️</span>;
+    return (
+      <span className="flex h-[108px] w-[72px] shrink-0 items-center justify-center rounded-lg tint-sky">
+        <NavIcon name="media" size={22} />
+      </span>
+    );
   }
   return (
     <img
       src={src}
       alt=""
-      className="h-[108px] w-[72px] shrink-0 rounded object-cover"
+      className="h-[108px] w-[72px] shrink-0 rounded-lg object-cover ring-1 ring-border/60"
       onError={() => setFailed(true)}
     />
   );
@@ -84,16 +89,19 @@ export function MediaWatchlistCard({
   return (
     <article
       aria-label={entry.mediaTitle.title}
-      className="flex gap-3 rounded-card border border-border p-3"
+      className={
+        'surface-card flex gap-3.5 rounded-card border bg-surface p-3.5 transition-colors duration-150 ' +
+        (selected ? 'border-accent ring-2 ring-accent/20' : 'border-border')
+      }
     >
       <Poster key={entry.mediaTitle.posterUrl ?? entry.id} entry={entry} />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start gap-2">
-          <p className="line-clamp-2 min-w-0 flex-1 text-[14px] font-medium">
+          <p className="line-clamp-2 min-w-0 flex-1 text-[14px] font-semibold tracking-[-0.01em]">
             {entry.mediaTitle.title}
           </p>
           <span
-            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${MEDIA_STATUS_STYLE[entry.status]}`}
+            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${MEDIA_STATUS_STYLE[entry.status]}`}
           >
             {MEDIA_STATUS_LABELS[entry.status]}
           </span>

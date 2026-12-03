@@ -26,10 +26,18 @@ import { ListSkeleton } from '../components/skeleton';
 
 function Stat({ value, label, tone }: { value: number; label: string; tone?: 'warm' | 'danger' }) {
   const color = !value ? 'text-ink' : tone === 'danger' ? 'text-danger' : tone === 'warm' ? 'text-warm' : 'text-ink';
+  const tint =
+    !value
+      ? ''
+      : tone === 'danger'
+        ? 'border-danger/30 bg-danger/[0.04]'
+        : tone === 'warm'
+          ? 'border-warm/30 bg-warm-soft/35'
+          : '';
   return (
-    <Card className="flex-1 px-3 py-2.5">
-      <p className={`text-xl font-semibold tabular-nums ${color}`}>{value}</p>
-      <p className="mt-0.5 text-[12px] text-ink-soft">{label}</p>
+    <Card className={`flex-1 px-3.5 py-3 ${tint}`}>
+      <p className={`text-[21px] font-semibold tracking-[-0.02em] tabular-nums ${color}`}>{value}</p>
+      <p className="mt-0.5 text-[12px] font-medium text-ink-soft">{label}</p>
     </Card>
   );
 }
@@ -185,7 +193,7 @@ export function InventoryView() {
 
       {groups.map(({ key, label, items: rows }) => (
         <div key={key} data-inventory-group={label}>
-          <p className="sticky top-0 z-10 border-b border-border bg-surface/90 px-3.5 py-1.5 text-[12px] font-medium text-ink-soft backdrop-blur">
+          <p className="sticky top-0 z-10 border-b border-border/70 bg-muted/45 px-4 py-1.5 text-[11.5px] font-semibold tracking-wide text-ink-soft backdrop-blur-md">
             {grouping === 'category' ? `${CATEGORY_EMOJI[label as InventoryCategory]} ${label}` : label}
           </p>
           <div>
