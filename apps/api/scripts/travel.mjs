@@ -94,6 +94,33 @@ try {
     '不同载荷复用幂等键、无效日期和跨创建者维护均被拒绝',
   );
 
+  const [tooLongSpan, badCalDate, blankPlanTitle, badPlanStatus, emptyPlanPatch, badPlanId] =
+    await Promise.all([
+      request('/travel-plans', owner.accessToken, 'POST', {
+        title: '超长跨度', startDate: '2197-01-01', endDate: '2199-12-22', idempotencyKey: randomUUID(),
+      }),
+      request('/travel-plans', owner.accessToken, 'POST', {
+        title: '非法日历日', startDate: '2026-02-29', endDate: '2026-03-01', idempotencyKey: randomUUID(),
+      }),
+      request('/travel-plans', owner.accessToken, 'POST', {
+        title: '   ', startDate: '2199-12-20', endDate: '2199-12-22', idempotencyKey: randomUUID(),
+      }),
+      request('/travel-plans?status=invalid', owner.accessToken),
+      request(`/travel-plans/${planId}`, owner.accessToken, 'PATCH', {
+        expectedVersion: 1, idempotencyKey: randomUUID(),
+      }),
+      request('/travel-plans/not-a-uuid', owner.accessToken),
+    ]);
+  assert(
+    tooLongSpan.status === 400 &&
+      badCalDate.status === 400 &&
+      blankPlanTitle.status === 400 &&
+      badPlanStatus.status === 400 &&
+      emptyPlanPatch.status === 400 &&
+      badPlanId.status === 400,
+    '行程跨度上限、非法日期、空白标题、非法状态、空修改载荷与非法路径 UUID 均返回 400',
+  );
+
   console.log('2. 家庭分工、清单协作和并发版本');
   const members = await request('/members', owner.accessToken);
   const memberId = members.data.find((entry) => entry.name === '妈妈').id;
@@ -206,6 +233,39 @@ try {
       appliedAgain.data.version === applied.data.version &&
       appliedWithNewKey.status === 409,
     '模板应用展示预计项、同一操作重试不重复且同一模板不能二次应用',
+  );
+
+  const [highQtyItem, emptyItemPatch, badItemId, emptyTplItems, blankNestedTpl, emptyTplPatch, badTplStatus] =
+    await Promise.all([
+      request(`/travel-plans/${planId}/items`, owner.accessToken, 'POST', {
+        title: '数量越界', category: 'other', quantity: 100, idempotencyKey: randomUUID(),
+      }),
+      request(`/travel-plans/${planId}/items/${pendingRow.id}`, owner.accessToken, 'PATCH', {
+        expectedVersion: 1, idempotencyKey: randomUUID(),
+      }),
+      request(`/travel-plans/${planId}/items/not-a-uuid`, owner.accessToken, 'PATCH', {
+        title: '坏ID', expectedVersion: 1, idempotencyKey: randomUUID(),
+      }),
+      request('/travel-templates', member.accessToken, 'POST', {
+        title: '空模板', items: [], idempotencyKey: randomUUID(),
+      }),
+      request('/travel-templates', member.accessToken, 'POST', {
+        title: '空白子项', items: [{ title: '   ', category: 'other' }], idempotencyKey: randomUUID(),
+      }),
+      request(`/travel-templates/${template.data.id}`, member.accessToken, 'PATCH', {
+        expectedVersion: 1, idempotencyKey: randomUUID(),
+      }),
+      request('/travel-templates?status=invalid', member.accessToken),
+    ]);
+  assert(
+    highQtyItem.status === 400 &&
+      emptyItemPatch.status === 400 &&
+      badItemId.status === 400 &&
+      emptyTplItems.status === 400 &&
+      blankNestedTpl.status === 400 &&
+      emptyTplPatch.status === 400 &&
+      badTplStatus.status === 400,
+    '清单项数量边界、嵌套模板数组/子项、空修改载荷与筛选状态校验均返回 400',
   );
 
   console.log('4. 日历、提醒和显式完成状态');

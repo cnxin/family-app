@@ -34,8 +34,18 @@ export const TRAVEL_CHECKLIST_CATEGORIES = [
 export const travelChecklistCategory = z.enum(TRAVEL_CHECKLIST_CATEGORIES);
 export type TravelChecklistCategory = z.infer<typeof travelChecklistCategory>;
 
-const idempotencyKey = z.string().min(1).max(180);
+const idempotencyKey = z
+  .string()
+  .min(1)
+  .max(180)
+  .refine((value) => value.trim().length > 0, '幂等键不能为空');
 const expectedVersion = z.number().int().min(1);
+const nonBlankTitle = (label: string) =>
+  z
+    .string()
+    .min(1)
+    .max(120)
+    .refine((value) => value.trim().length > 0, `${label}不能为空`);
 
 // ---- 响应 -------------------------------------------------------------------
 
@@ -116,62 +126,128 @@ export type TravelPackingTemplate = z.infer<typeof travelPackingTemplateSchema>;
 export const travelPlanListQuery = z.object({
   status: z.enum(['active', 'completed', 'cancelled', 'archived', 'all']).optional(),
 });
+export type TravelPlanListQuery = z.infer<typeof travelPlanListQuery>;
+
 export const travelTemplateListQuery = z.object({
   status: z.enum(['active', 'archived', 'all']).optional(),
 });
+export type TravelTemplateListQuery = z.infer<typeof travelTemplateListQuery>;
 
-export const createTravelPlanBody = z.object({
-  title: z.string().min(1).max(120),
+const travelPlanMutableFields = z.object({
+  title: nonBlankTitle('行程名称'),
   destination: z.string().max(120).nullish(),
   startDate: dateOnly,
   endDate: dateOnly,
   note: z.string().max(1000).nullish(),
-  idempotencyKey,
 });
-export const updateTravelPlanBody = createTravelPlanBody
-  .omit({ idempotencyKey: true })
+
+export const createTravelPlanBody = travelPlanMutableFields
+  .extend({ idempotencyKey })
+  .superRefine((value, ctx) => {
+    const startMs = Date.parse(`${value.startDate}T00:00:00.000Z`);
+    const endMs = Date.parse(`${value.endDate}T00:00:00.000Z`);
+    if (startMs > endMs) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['endDate'],
+        message: '返程日期不能早于出发日期',
+      });
+    } else if ((endMs - startMs) / 86_400_000 > 730) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['endDate'],
+        message: '单个出行计划最长为 731 天',
+      });
+    }
+  });
+export type CreateTravelPlanBody = z.infer<typeof createTravelPlanBody>;
+
+const UPDATABLE_PLAN_KEYS = [
+  'title',
+  'destination',
+  'startDate',
+  'endDate',
+  'note',
+] as const;
+
+export const updateTravelPlanBody = travelPlanMutableFields
   .partial()
-  .extend({ expectedVersion, idempotencyKey });
+  .extend({ expectedVersion, idempotencyKey })
+  .refine(
+    (value) => UPDATABLE_PLAN_KEYS.some((key) => value[key] !== undefined),
+    '至少提供一个需要更新的字段',
+  );
+export type UpdateTravelPlanBody = z.infer<typeof updateTravelPlanBody>;
 
 /** 完成 / 重开 / 取消 / 归档 / 恢复，以及清单项和模板的同类操作共用。 */
 export const travelVersionOperationBody = z.object({ expectedVersion, idempotencyKey });
 export type TravelVersionOperationBody = z.infer<typeof travelVersionOperationBody>;
 
-export const createTravelItemBody = z.object({
-  title: z.string().min(1).max(120),
+const travelItemMutableFields = z.object({
+  title: nonBlankTitle('清单项'),
   category: travelChecklistCategory,
   quantity: z.number().int().min(1).max(99).optional(),
   note: z.string().max(500).nullish(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
   assignedMemberId: uuid.nullish(),
-  idempotencyKey,
 });
-export const updateTravelItemBody = createTravelItemBody
-  .omit({ idempotencyKey: true })
+
+export const createTravelItemBody = travelItemMutableFields.extend({ idempotencyKey });
+export type CreateTravelItemBody = z.infer<typeof createTravelItemBody>;
+
+const UPDATABLE_ITEM_KEYS = [
+  'title',
+  'category',
+  'quantity',
+  'note',
+  'sortOrder',
+  'assignedMemberId',
+] as const;
+
+export const updateTravelItemBody = travelItemMutableFields
   .partial()
-  .extend({ expectedVersion, idempotencyKey });
+  .extend({ expectedVersion, idempotencyKey })
+  .refine(
+    (value) => UPDATABLE_ITEM_KEYS.some((key) => value[key] !== undefined),
+    '至少提供一个需要更新的字段',
+  );
+export type UpdateTravelItemBody = z.infer<typeof updateTravelItemBody>;
 
 export const travelTemplateItemInput = z.object({
-  title: z.string().min(1).max(120),
+  title: nonBlankTitle('模板项'),
   category: travelChecklistCategory,
   quantity: z.number().int().min(1).max(99).optional(),
 });
-export const createTravelTemplateBody = z.object({
-  title: z.string().min(1).max(120),
+export type TravelTemplateItemInput = z.infer<typeof travelTemplateItemInput>;
+
+const travelTemplateMutableFields = z.object({
+  title: nonBlankTitle('模板名称'),
   description: z.string().max(500).nullish(),
   items: z.array(travelTemplateItemInput).min(1).max(100),
+});
+
+export const createTravelTemplateBody = travelTemplateMutableFields.extend({
   idempotencyKey,
 });
-export const updateTravelTemplateBody = createTravelTemplateBody
-  .omit({ idempotencyKey: true })
+export type CreateTravelTemplateBody = z.infer<typeof createTravelTemplateBody>;
+
+const UPDATABLE_TEMPLATE_KEYS = ['title', 'description', 'items'] as const;
+
+export const updateTravelTemplateBody = travelTemplateMutableFields
   .partial()
-  .extend({ expectedVersion, idempotencyKey });
+  .extend({ expectedVersion, idempotencyKey })
+  .refine(
+    (value) => UPDATABLE_TEMPLATE_KEYS.some((key) => value[key] !== undefined),
+    '至少提供一个需要更新的字段',
+  );
+export type UpdateTravelTemplateBody = z.infer<typeof updateTravelTemplateBody>;
 
 export const applyTravelTemplateBody = z.object({
   expectedPlanVersion: expectedVersion,
   expectedTemplateVersion: expectedVersion,
   idempotencyKey,
 });
+export type ApplyTravelTemplateBody = z.infer<typeof applyTravelTemplateBody>;
 
 export const travelItemParams = z.object({ planId: uuid, itemId: uuid });
 export const travelApplyParams = z.object({ planId: uuid, templateId: uuid });
