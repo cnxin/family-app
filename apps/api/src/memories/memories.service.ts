@@ -6,7 +6,7 @@ import { JwtUser } from '../auth/jwt.guard';
 import { FamilyMemory } from '../entities';
 import { UPLOAD_DIR } from '../upload/upload.module';
 import { isHouseholdManager, normalizedText } from '@family/shared';
-import { MemoryListQueryDto } from './memories.dto';
+import type { MemoryListQuery } from '@family/contracts';
 import { sourceTargetPath } from './memories.helpers';
 import { MemoryPhotosService } from './memory-photos.service';
 
@@ -24,7 +24,7 @@ export class MemoriesService {
     private readonly photoService: MemoryPhotosService,
   ) {}
 
-  async list(query: MemoryListQueryDto, user: JwtUser) {
+  async list(query: MemoryListQuery, user: JwtUser) {
     const status = query.status ?? 'active';
     const builder = this.memoryBuilder().where(
       'memory.householdId = :householdId',

@@ -1,9 +1,7 @@
 import {
   BadRequestException,
-  Body,
   Controller,
   Get,
-  Param,
   Patch,
   Post,
   Query,
@@ -15,15 +13,22 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { extname } from 'node:path';
 import { memoryStorage } from 'multer';
+import {
+  createMemoryBody,
+  memoryListQuery,
+  memoryVersionOperationBody,
+  updateMemoryBody,
+  uploadMemoryPhotoBody,
+  uuid,
+  type CreateMemoryBody,
+  type MemoryListQuery,
+  type MemoryVersionOperationBody,
+  type UpdateMemoryBody,
+  type UploadMemoryPhotoBody,
+} from '@family/contracts';
 import { CurrentUser, JwtUser, Public } from '../auth/jwt.guard';
 import { multipartLimits } from '../common/multipart';
-import {
-  MemoryListQueryDto,
-  CreateMemoryDto,
-  UpdateMemoryDto,
-  MemoryVersionOperationDto,
-  UploadMemoryPhotoDto,
-} from './memories.dto';
+import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
 import { MemoriesService } from './memories.service';
 import { MemoryPhotosService } from './memory-photos.service';
 import { MemoryWritesService } from './memory-writes.service';
@@ -44,24 +49,24 @@ export class MemoriesController {
   ) {}
 
   @Get('memories')
-  list(@Query() query: MemoryListQueryDto, @CurrentUser() user: JwtUser) {
+  list(@ZodQuery(memoryListQuery) query: MemoryListQuery, @CurrentUser() user: JwtUser) {
     return this.service.list(query, user);
   }
 
   @Get('memories/:id')
-  detail(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  detail(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.detail(id, user);
   }
 
   @Post('memories')
-  create(@Body() dto: CreateMemoryDto, @CurrentUser() user: JwtUser) {
+  create(@ZodBody(createMemoryBody) dto: CreateMemoryBody, @CurrentUser() user: JwtUser) {
     return this.writes.create(dto, user);
   }
 
   @Patch('memories/:id')
   update(
-    @Param('id') id: string,
-    @Body() dto: UpdateMemoryDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateMemoryBody) dto: UpdateMemoryBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.writes.update(id, dto, user);
@@ -69,8 +74,8 @@ export class MemoriesController {
 
   @Post('memories/:id/archive')
   archive(
-    @Param('id') id: string,
-    @Body() dto: MemoryVersionOperationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(memoryVersionOperationBody) dto: MemoryVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.writes.archive(id, dto, user);
@@ -78,8 +83,8 @@ export class MemoriesController {
 
   @Post('memories/:id/restore')
   restore(
-    @Param('id') id: string,
-    @Body() dto: MemoryVersionOperationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(memoryVersionOperationBody) dto: MemoryVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.writes.restore(id, dto, user);
@@ -100,8 +105,8 @@ export class MemoriesController {
     }),
   )
   uploadPhoto(
-    @Param('id') id: string,
-    @Body() dto: UploadMemoryPhotoDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(uploadMemoryPhotoBody) dto: UploadMemoryPhotoBody,
     @UploadedFile() file: Express.Multer.File | undefined,
     @CurrentUser() user: JwtUser,
   ) {
@@ -111,8 +116,8 @@ export class MemoriesController {
   @Public()
   @Get('memories/:memoryId/photos/:photoId/content')
   async photoContent(
-    @Param('memoryId') memoryId: string,
-    @Param('photoId') photoId: string,
+    @ZodParam('memoryId', uuid) memoryId: string,
+    @ZodParam('photoId', uuid) photoId: string,
     @Query('expires') expires: string,
     @Query('signature') signature: string,
     @Res() response: Response,

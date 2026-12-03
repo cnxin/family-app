@@ -94,6 +94,51 @@ try {
   });
   assert(keyConflict.status === 409, '相同幂等键不能复用于不同内容');
 
+  const [badDateCreate, blankTitleCreate, moduleOnlyCreate, idOnlyCreate, tooManyTagsCreate] =
+    await Promise.all([
+      request('/memories', member.accessToken, 'POST', {
+        title: '非法日期',
+        happenedOn: '2026-02-29',
+        category: 'daily',
+        idempotencyKey: randomUUID(),
+      }),
+      request('/memories', member.accessToken, 'POST', {
+        title: '   ',
+        happenedOn: '2026-05-02',
+        category: 'daily',
+        idempotencyKey: randomUUID(),
+      }),
+      request('/memories', member.accessToken, 'POST', {
+        title: '缺来源ID',
+        happenedOn: '2026-05-02',
+        category: 'travel',
+        sourceModule: 'travel',
+        idempotencyKey: randomUUID(),
+      }),
+      request('/memories', member.accessToken, 'POST', {
+        title: '缺来源模块',
+        happenedOn: '2026-05-02',
+        category: 'travel',
+        sourceId: randomUUID(),
+        idempotencyKey: randomUUID(),
+      }),
+      request('/memories', member.accessToken, 'POST', {
+        title: '标签过多',
+        happenedOn: '2026-05-02',
+        category: 'daily',
+        tags: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
+        idempotencyKey: randomUUID(),
+      }),
+    ]);
+  assert(
+    badDateCreate.status === 400 &&
+      blankTitleCreate.status === 400 &&
+      moduleOnlyCreate.status === 400 &&
+      idOnlyCreate.status === 400 &&
+      tooManyTagsCreate.status === 400,
+    '创建回忆校验纯日历日期、非空标题、来源配对与标签上限均返回 400',
+  );
+
   console.log('2. 创建者权限、版本并发和组合检索');
   const ownerCannotEditYet = await request(
     `/memories/${memoryId}`,
@@ -130,6 +175,36 @@ try {
     '旧版本编辑被拒绝且关键词、分类、标签和年份可组合检索',
   );
 
+  const [lowYearList, highYearList, zeroLimitList, highLimitList, badStatusList, emptyUpdate, zeroVerUpdate, badIdDetail] =
+    await Promise.all([
+      request('/memories?year=1899', owner.accessToken),
+      request('/memories?year=2201', owner.accessToken),
+      request('/memories?limit=0', owner.accessToken),
+      request('/memories?limit=201', owner.accessToken),
+      request('/memories?status=invalid', owner.accessToken),
+      request(`/memories/${memoryId}`, member.accessToken, 'PATCH', {
+        expectedVersion: 2,
+        idempotencyKey: randomUUID(),
+      }),
+      request(`/memories/${memoryId}`, member.accessToken, 'PATCH', {
+        title: '非法版本',
+        expectedVersion: 0,
+        idempotencyKey: randomUUID(),
+      }),
+      request('/memories/not-a-uuid', owner.accessToken),
+    ]);
+  assert(
+    lowYearList.status === 400 &&
+      highYearList.status === 400 &&
+      zeroLimitList.status === 400 &&
+      highLimitList.status === 400 &&
+      badStatusList.status === 400 &&
+      emptyUpdate.status === 400 &&
+      zeroVerUpdate.status === 400 &&
+      badIdDetail.status === 400,
+    '列表年份/条数越界、空更新载荷、非法版本与非法路径 UUID 均返回 400',
+  );
+
   console.log('3. 私有照片、上传幂等和短时签名读取');
   const photoKey = randomUUID();
   const photo = await uploadPhoto(
@@ -159,6 +234,20 @@ try {
       content.headers.get('cache-control') === 'private, no-store' &&
       content.headers.get('content-type')?.startsWith('image/png'),
     '照片私有保存、重复上传收敛并仅通过短时签名读取',
+  );
+
+  const [blankPhotoKey, longCaptionPhoto, badPhotoParamRes, tamperedSigRes] = await Promise.all([
+    uploadPhoto(`/memories/${memoryId}/photos`, member.accessToken, '   ', '空白幂等键'),
+    uploadPhoto(`/memories/${memoryId}/photos`, member.accessToken, randomUUID(), '说'.repeat(241)),
+    fetch(`${BASE}/memories/not-a-uuid/photos/${photo.data.id}/content`),
+    fetch(`${BASE}/memories/${memoryId}/photos/${photo.data.id}/content?expires=9999999999&signature=bad`),
+  ]);
+  assert(
+    blankPhotoKey.status === 400 &&
+      longCaptionPhoto.status === 400 &&
+      badPhotoParamRes.status === 400 &&
+      tamperedSigRes.status === 403,
+    '照片上传表单约束与非法 UUID 路径返回 400，无效访问签名保持 403',
   );
 
   console.log('4. 归档恢复、来源隔离和不可变操作记录');

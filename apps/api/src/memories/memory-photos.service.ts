@@ -20,7 +20,7 @@ import { JwtUser } from '../auth/jwt.guard';
 import { jwtSecret } from '../common/config';
 import { FamilyMemory, FamilyMemoryPhoto } from '../entities';
 import { isUniqueViolation, normalizedRequiredText, normalizedText } from '@family/shared';
-import { UploadMemoryPhotoDto } from './memories.dto';
+import type { UploadMemoryPhotoBody } from '@family/contracts';
 import { assertCanManage } from './memories.helpers';
 import { PRIVATE_MEMORY_UPLOAD_DIR } from './memories.service';
 
@@ -62,7 +62,7 @@ export class MemoryPhotosService {
 
   async uploadPhoto(
     memoryId: string,
-    dto: UploadMemoryPhotoDto,
+    dto: UploadMemoryPhotoBody,
     file: Express.Multer.File | undefined,
     user: JwtUser,
   ) {
