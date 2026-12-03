@@ -5,7 +5,10 @@ import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
 import { encryptIntegrationCredential } from '../common/integration-credentials';
 import { GuestWifiProfile } from '../entities';
-import { CreateGuestWifiProfileDto, UpdateGuestWifiProfileDto } from './guests.dto';
+import type {
+  CreateGuestWifiProfileBody,
+  UpdateGuestWifiProfileBody,
+} from '@family/contracts';
 import { profileGuestWifi, validateWifiPassword } from './guests.helpers';
 
 /** 访客 Wi-Fi 配置：列表、新增、修改，密码加密存（J7.2 从 GuestsService 拆出）。 */
@@ -25,7 +28,7 @@ export class GuestWifiProfilesService {
     return profiles.map(profileGuestWifi);
   }
 
-  async createGuestWifiProfile(dto: CreateGuestWifiProfileDto, user: JwtUser) {
+  async createGuestWifiProfile(dto: CreateGuestWifiProfileBody, user: JwtUser) {
     const name = dto.name.trim();
     const ssid = dto.ssid.trim();
     if (!name) throw new BadRequestException('配置名称不能为空');
@@ -55,7 +58,7 @@ export class GuestWifiProfilesService {
     return profileGuestWifi(profile);
   }
 
-  async updateGuestWifiProfile(id: string, dto: UpdateGuestWifiProfileDto, user: JwtUser) {
+  async updateGuestWifiProfile(id: string, dto: UpdateGuestWifiProfileBody, user: JwtUser) {
     if (!Object.keys(dto).length) throw new BadRequestException('至少需要修改一个字段');
     const profile = await this.guestWifiProfiles
       .createQueryBuilder('guestWifiProfile')

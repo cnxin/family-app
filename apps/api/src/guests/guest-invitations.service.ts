@@ -4,7 +4,7 @@ import { DataSource, IsNull, MoreThan } from 'typeorm';
 import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
 import { GuestInvitation, VisitGuest } from '../entities';
-import { CreateGuestInvitationDto } from './guests.dto';
+import type { CreateGuestInvitationBody } from '@family/contracts';
 import { hashToken, invitationProfile } from './guests.helpers';
 import { GuestsService } from './guests.service';
 
@@ -16,7 +16,7 @@ export class GuestInvitationsService {
     private readonly guestsService: GuestsService,
   ) {}
 
-  async createInvitation(visitId: string, dto: CreateGuestInvitationDto, user: JwtUser) {
+  async createInvitation(visitId: string, dto: CreateGuestInvitationBody, user: JwtUser) {
     return this.dataSource.transaction(async (manager) => {
       const visit = await this.guestsService.findVisit(visitId, user.householdId, manager);
       if (visit.status !== 'scheduled') throw new ConflictException('只有进行中的来访可以创建邀请');
