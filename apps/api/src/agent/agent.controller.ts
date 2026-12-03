@@ -158,6 +158,11 @@ class UpdateAgentSettingsDto {
   @MaxLength(120)
   providerModel?: string | null;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  providerVisionModel?: string | null;
+
   /** 新 key 原文：只写不读，存库前加密；null 清掉。 */
   @IsOptional()
   @IsString()

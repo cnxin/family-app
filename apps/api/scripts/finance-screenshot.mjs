@@ -86,6 +86,56 @@ try {
   const refusedBeforeSetup = await recognize(owner.accessToken);
   assert(closed.visionAvailable === false && refusedBeforeSetup.status === 403, '状态 visionAvailable = false，识别接口 403');
 
+  console.log('1b. DeepSeek 纯文本模型与视觉模型（主模型直填 / providerVisionModel 独立配置）判定及识图');
+  await patch({
+    providerKind: 'deepseek',
+    providerBaseUrl: model.url,
+    providerModel: 'deepseek-chat',
+    providerVisionModel: null,
+    providerKey: model.key,
+    enabled: true,
+    tier2Scope: 'admins',
+    tier2DailyLimit: 50,
+  });
+  const dsChatChecked = await request('/agent/settings/provider-check', owner.accessToken, 'POST');
+  const dsChatStatus = (await request('/agent/status', owner.accessToken)).data;
+  const dsChatRefused = await recognize(owner.accessToken);
+  assert(
+    dsChatChecked.data?.ok === true && dsChatStatus.visionAvailable === false && dsChatRefused.status === 403,
+    '选 deepseek + deepseek-chat：即使测通，visionAvailable 仍为 false，截图识别 403',
+  );
+  await patch({ providerModel: 'deepseek-flash' });
+  const dsFlashChecked = await request('/agent/settings/provider-check', owner.accessToken, 'POST');
+  const dsFlashStatus = (await request('/agent/status', owner.accessToken)).data;
+  const dsFlashRecognized = await recognize(owner.accessToken);
+  assert(
+    dsFlashChecked.data?.ok === true &&
+      dsFlashStatus.visionAvailable === true &&
+      dsFlashRecognized.status === 201 &&
+      model.requests.at(-1)?.model === 'deepseek-flash',
+    '选 deepseek + 主模型 deepseek-flash：visionAvailable = true，截图识别 201 且请求发往 deepseek-flash',
+  );
+  await patch({ providerModel: 'deepseek-chat', providerVisionModel: 'deepseek-flash' });
+  const dsSplitChecked = await request('/agent/settings/provider-check', owner.accessToken, 'POST');
+  const dsSplitStatus = (await request('/agent/status', owner.accessToken)).data;
+  const dsSplitRecognized = await recognize(owner.accessToken);
+  const dsSplitRun = (
+    await db.query(
+      `SELECT "modelAlias" FROM agent_runs WHERE "householdId" = $1 AND "runtimeVersion" = 'vision-1' ORDER BY "createdAt" DESC LIMIT 1`,
+      [householdId],
+    )
+  ).rows[0];
+  assert(
+    dsSplitChecked.data?.ok === true &&
+      dsSplitChecked.data?.settings?.providerModel === 'deepseek-chat' &&
+      dsSplitChecked.data?.settings?.providerVisionModel === 'deepseek-flash' &&
+      dsSplitStatus.visionAvailable === true &&
+      dsSplitRecognized.status === 201 &&
+      model.requests.at(-1)?.model === 'deepseek-flash' &&
+      dsSplitRun?.modelAlias === 'deepseek-flash',
+    '对话保留 deepseek-chat、单独配置 providerVisionModel = deepseek-flash：visionAvailable = true，截图识别走 deepseek-flash 并记入审计 run',
+  );
+
   console.log('2. 配好云端模型（假模型服务）、测通、打开第 2 档；运行方式不动');
   await patch({ providerKind: 'custom', providerBaseUrl: model.url, providerModel: 'fake-vision', providerKey: model.key });
   const checked = await request('/agent/settings/provider-check', owner.accessToken, 'POST');
@@ -233,6 +283,7 @@ try {
     providerKind: null,
     providerBaseUrl: null,
     providerModel: null,
+    providerVisionModel: null,
     providerKey: null,
   });
   await model.stop();

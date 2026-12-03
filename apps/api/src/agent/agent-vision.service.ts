@@ -20,7 +20,7 @@ import type { JwtUser } from '../auth/jwt.guard';
 import { AgentConversation, AgentRun } from '../entities';
 import { AgentService } from './agent.service';
 import { DAILY_LIMIT_TEXT, tier2Quota } from './agent-quota';
-import { openAICompatibleProvider, settingProviderConfig } from './native/provider-factory';
+import { openAICompatibleProvider, settingVisionProviderConfig } from './native/provider-factory';
 import { visionAvailable } from './vision-access';
 
 export const VISION_RUNTIME_VERSION = 'vision-1';
@@ -53,7 +53,7 @@ export class AgentVisionService {
 
   async recognize<T>(user: JwtUser, request: VisionRequest<T>): Promise<T> {
     const setting = await this.agent.settingsFor(user);
-    const config = settingProviderConfig(setting);
+    const config = settingVisionProviderConfig(setting);
     if (!visionAvailable(setting, user) || !config) {
       throw new ForbiddenException('截图识别要用云端模型：第 2 档对你开放、配的模型能看图并且测通过才行');
     }

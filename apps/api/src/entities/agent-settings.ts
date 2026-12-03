@@ -108,6 +108,10 @@ export class AgentSetting {
   @Column({ type: 'varchar', length: 120, nullable: true })
   providerModel: string | null;
 
+  /** 可选独立看图模型（同服务商同 Key，用于截图记账等视觉识别）；留空表示直接复用 providerModel。 */
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  providerVisionModel: string | null;
+
   @Column({ type: 'text', nullable: true })
   providerKeyEncrypted: string | null;
 

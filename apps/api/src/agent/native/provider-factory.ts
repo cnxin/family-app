@@ -111,6 +111,24 @@ export function settingProviderConfig(setting: AgentSetting): NativeProviderConf
   };
 }
 
+/** 有效看图模型：优先使用单独指定的 providerVisionModel，留空时回退共用 providerModel。 */
+export function effectiveVisionModel(
+  setting: Pick<AgentSetting, 'providerModel' | 'providerVisionModel'>,
+): string | null {
+  return setting.providerVisionModel ?? setting.providerModel;
+}
+
+/** 看图（截图记账）用的云端配置：共用同一个 providerBaseUrl 与 providerKey，模型取 effectiveVisionModel。 */
+export function settingVisionProviderConfig(setting: AgentSetting): NativeProviderConfig | null {
+  const config = settingProviderConfig(setting);
+  const visionModel = effectiveVisionModel(setting);
+  if (!config || !visionModel) return null;
+  return {
+    ...config,
+    model: visionModel,
+  };
+}
+
 /** 只要地址和 key（「获取列表」不需要模型名）；没存或 key 解不开返回 null。 */
 export function settingProviderEndpoint(setting: AgentSetting): { baseUrl: string; apiKey: string } | null {
   if (!setting.providerBaseUrl || !setting.providerKeyEncrypted) return null;

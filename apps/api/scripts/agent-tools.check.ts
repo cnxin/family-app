@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { ToolRegistry, providerQuirks, toJsonSchema, type ModelEvent } from '@family/agent-core';
+import { ToolRegistry, providerQuirks, supportsVisionModel, toJsonSchema, type ModelEvent } from '@family/agent-core';
 import {
   AGENT_PROVIDER_KINDS,
   AGENT_PROVIDER_PRESETS,
@@ -22,6 +22,7 @@ import {
   pluginProposals,
   proposalToolName,
   queryToolName,
+  supportsProviderVisionModel,
   type AgentMemoryToolName,
   type AgentProposalToolName,
   type AgentReadToolName,
@@ -33,7 +34,9 @@ import { createAgentToolRegistry, type AgentToolContext, type AgentToolDeps } fr
 import type { PluginFacadeRegistry } from '../src/system/plugin-facades.registry';
 import { fakeAgentScript } from '../src/agent/fake-script';
 import { ScriptedModelProvider } from '../src/agent/native/scripted-provider';
+import { encryptProviderKey } from '../src/agent/agent.crypto';
 import { toolAccess } from '../src/agent/tool-access';
+import { visionAvailable } from '../src/agent/vision-access';
 
 let passed = 0;
 async function check(name: string, run: () => void | Promise<void>) {
@@ -346,6 +349,73 @@ void (async () => {
       assert.equal(preset.baseUrl, quirks.defaultBaseUrl, kind);
       assert.equal(preset.model, quirks.recommendedModel, kind);
       assert.equal(preset.label, quirks.label, kind);
+      assert.equal(supportsVisionModel(kind, preset.model), false, `${kind} 默认推荐对话模型 ${preset.model} 为纯文本`);
+      assert.equal(supportsVisionModel(kind, preset.visionModel), true, `${kind} 推荐看图模型 ${preset.visionModel} 支持多模态`);
+    }
+    const samples: [typeof AGENT_PROVIDER_KINDS[number], string, boolean][] = [
+      ['deepseek', 'deepseek-chat', false],
+      ['deepseek', 'deepseek-reasoner', false],
+      ['deepseek', 'deepseek-flash', true],
+      ['qwen', 'qwen-plus', false],
+      ['qwen', 'qwen-vl-max', true],
+      ['qwen', 'qwen3-vl-plus', true],
+      ['zhipu', 'glm-4-plus', false],
+      ['zhipu', 'glm-4-flash', false],
+      ['zhipu', 'glm-4v-plus', true],
+      ['zhipu', 'glm-4.5v', true],
+      ['kimi', 'moonshot-v1-8k', false],
+      ['kimi', 'moonshot-v1-8k-vision-preview', true],
+      ['kimi', 'kimi-k2.5', true],
+      ['custom', 'self-hosted-vl', true],
+    ];
+    for (const [kind, model, expected] of samples) {
+      const quirksKey = kind === 'custom' ? 'generic' : kind;
+      assert.equal(supportsVisionModel(quirksKey, model), expected, `agent-core ${kind}/${model}`);
+      assert.equal(supportsProviderVisionModel(kind, model), expected, `contracts ${kind}/${model}`);
+    }
+  });
+  await check('visionAvailable：按有效看图模型（providerVisionModel ?? providerModel）精准判定', () => {
+    const previousKey = process.env.AGENT_DATA_KEY;
+    process.env.AGENT_DATA_KEY = process.env.AGENT_DATA_KEY || '0123456789abcdef'.repeat(4);
+    try {
+      const householdId = '11111111-1111-4111-8111-111111111111';
+      const encrypted = encryptProviderKey('sk-unit-test-1234', householdId);
+      assert.ok(encrypted);
+      const base = as<AgentSetting>({
+        householdId,
+        enabled: true,
+        providerCheckOk: true,
+        tier2Scope: 'admins',
+        providerKind: 'deepseek',
+        providerBaseUrl: 'https://api.deepseek.com',
+        providerModel: 'deepseek-chat',
+        providerVisionModel: null,
+        providerKeyEncrypted: encrypted,
+      });
+      assert.equal(visionAvailable(base, { role: 'owner' }), false, 'deepseek + deepseek-chat 不开放看图');
+      assert.equal(
+        visionAvailable({ ...base, providerModel: 'deepseek-flash' }, { role: 'owner' }),
+        true,
+        '主模型直接用 deepseek-flash 时开放看图',
+      );
+      assert.equal(
+        visionAvailable({ ...base, providerVisionModel: 'deepseek-flash' }, { role: 'owner' }),
+        true,
+        '对话用 deepseek-chat、单独指定 providerVisionModel=deepseek-flash 时开放看图',
+      );
+      assert.equal(
+        visionAvailable({ ...base, providerVisionModel: 'deepseek-flash' }, { role: 'member' }),
+        false,
+        'tier2Scope=admins 时普通成员仍关闭',
+      );
+      assert.equal(
+        visionAvailable({ ...base, tier2Scope: 'all', providerVisionModel: 'deepseek-flash' }, { role: 'member' }),
+        true,
+        'tier2Scope=all 时普通成员开放',
+      );
+    } finally {
+      if (previousKey === undefined) delete process.env.AGENT_DATA_KEY;
+      else process.env.AGENT_DATA_KEY = previousKey;
     }
   });
 

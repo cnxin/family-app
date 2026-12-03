@@ -46,6 +46,8 @@ if [ -n "${DOCKER_BIN:-}" ]; then
   :
 elif command -v docker >/dev/null 2>&1; then
   DOCKER_BIN=docker
+elif [ -x /usr/local/bin/docker ]; then
+  DOCKER_BIN=/usr/local/bin/docker
 elif [ -x /Applications/Docker.app/Contents/Resources/bin/docker ]; then
   DOCKER_BIN=/Applications/Docker.app/Contents/Resources/bin/docker
 else
@@ -154,14 +156,29 @@ prune_rollback_tags() {
 
 step '检查工作区与运行状态'
 HAS_GIT=0
+HAS_GIT_BIN=0
+if command -v git >/dev/null 2>&1; then
+  HAS_GIT_BIN=1
+fi
 if [ -d "$REPO_ROOT/.git" ]; then
-  HAS_GIT=1
-  if [ -n "$(git -C "$REPO_ROOT" status --porcelain --untracked-files=no)" ]; then
-    printf '仓库里有未提交的改动，先处理干净再升级。\n' >&2
+  if [ "$HAS_GIT_BIN" -eq 1 ]; then
+    HAS_GIT=1
+    if [ -n "$(git -C "$REPO_ROOT" status --porcelain --untracked-files=no)" ]; then
+      printf '仓库里有未提交的改动，先处理干净再升级。\n' >&2
+      exit 1
+    fi
+  elif [ "$PULL" -eq 1 ]; then
+    printf '检测到 .git 目录但宿主机未安装 git 命令，无法自动拉取代码；请先安装 Git 套件，或传 --no-pull 走镜像拉取升级。\n' >&2
     exit 1
+  else
+    printf '宿主机未安装 git 命令，已传 --no-pull，跳过 git status 检查。\n'
   fi
 elif [ "$IMAGE_MODE" = build ]; then
   printf '当前目录不是 Git 仓库，无法执行本地源码构建；请配置 IMAGE_PREFIX 或传 --pull-images。\n' >&2
+  exit 1
+fi
+if [ "$IMAGE_MODE" = build ] && [ "$HAS_GIT_BIN" -eq 0 ]; then
+  printf '宿主机未安装 git 命令，无法执行本地源码构建；请先安装 Git，或配置 IMAGE_PREFIX 走镜像拉取升级。\n' >&2
   exit 1
 fi
 
@@ -212,6 +229,15 @@ if [ "$PULL" -eq 1 ] && [ "$HAS_GIT" -eq 1 ]; then
   step '拉取仓库编排与脚本'
   git -C "$REPO_ROOT" pull --ff-only
 fi
+
+# 群晖等 Docker 引擎拒绝自动创建宿主机不存在的绑定挂载目录：启动前确保 backup-worker 受管备份目录存在。
+ENV_MANAGED_BACKUP_ROOT=$(sed -n 's/^FAMILY_APP_BACKUP_ROOT=//p' "$ENV_FILE" | tail -n 1 | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/")
+MANAGED_BACKUP_ROOT=${FAMILY_APP_BACKUP_ROOT:-${ENV_MANAGED_BACKUP_ROOT:-./backups-production-managed}}
+case "$MANAGED_BACKUP_ROOT" in
+  /*) ;;
+  *) MANAGED_BACKUP_ROOT="$REPO_ROOT/${MANAGED_BACKUP_ROOT#./}" ;;
+esac
+mkdir -p "$MANAGED_BACKUP_ROOT"
 
 if [ "$IMAGE_MODE" = pull ]; then
   step '拉取预构建生产镜像'

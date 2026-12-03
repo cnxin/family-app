@@ -24,12 +24,31 @@ openssl rand -base64 32 > deploy/secrets/agent_data_key.txt
 chmod 600 deploy/.env.production deploy/secrets/*.txt
 ```
 
+**Linux / 群晖 NAS 宿主机的 `deploy/secrets/` 权限固化**（macOS Docker Desktop 会自动映射挂载属主，保持上面的 `600` 即可；Linux 原生 Docker 直接保留宿主机 UID/GID 绑定挂载）：
+
+- 单纯 `chmod 600` 会导致容器内非 root 进程 `postgres`（UID/GID `70`）与 `node`（UID/GID `1000`）报 `Permission denied`；而单纯 `chown 1000:1000` + `600` 又会导致宿主机非 root 运维账号执行 `upgrade-prod.sh` 校验 `agent_data_key.txt` 时无读取权限。
+- 标准做法：`deploy/secrets/` 目录设 `$(id -u):1000` + `750`，4 个应用密钥（及可选连接器令牌）设 `$(id -u):1000` + `640`，`db_password.txt` 设 `1000:70` + `640`（API 容器 `node` 走属主 `1000` 读，`db` 容器 `postgres` 走属组 `70` 读）。可直接运行辅助脚本一键设置：
+
+```bash
+# 方式一：使用仓库自带辅助脚本（自动识别当前 sudo 调用方 UID）
+sudo sh scripts/fix-linux-secret-perms.sh
+
+# 方式二：手动按标准矩阵设置
+OPS_UID=$(id -u)
+sudo chown "$OPS_UID:1000" deploy/secrets
+sudo chmod 750 deploy/secrets
+sudo chown "$OPS_UID:1000" deploy/secrets/jwt_secret.txt deploy/secrets/bootstrap_secret.txt deploy/secrets/integration_secret.txt deploy/secrets/agent_data_key.txt
+sudo chmod 640 deploy/secrets/jwt_secret.txt deploy/secrets/bootstrap_secret.txt deploy/secrets/integration_secret.txt deploy/secrets/agent_data_key.txt
+sudo chown 1000:70 deploy/secrets/db_password.txt
+sudo chmod 640 deploy/secrets/db_password.txt
+```
+
 编辑 `deploy/.env.production`：
 
 - `SITE_ADDRESS` 填实际域名，例如 `family.example.com`；Caddy 会自动启用 HTTPS。
 - `CORS_ORIGINS` 填完整来源，例如 `https://family.example.com`。多个来源用逗号分隔。
 - `APP_VERSION` 建议使用发布版本或 Git 提交短哈希，不要长期依赖 `latest`。
-- 根据主机内存调整资源限制。默认值适合小型家庭实例的起点，不等于容量承诺。
+- 根据主机内存调整资源限制。默认值适合小型家庭实例的起点，不等于容量承诺。**群晖 DSM 7.x 等未开启 CPU CFS 调度器的 Linux 内核**，非零 `*_CPU_LIMIT` 会报 `NanoCPUs can not be set`；将 `API_CPU_LIMIT`、`DB_CPU_LIMIT`、`WEB_CPU_LIMIT`、`BACKUP_CPU_LIMIT` 设为 `0` 即可（内存上限仍正常生效）。
 - `integration_secret.txt` 用于加密数据库中的家庭连接凭据，必须独立备份且在恢复数据库时一并恢复。丢失或错误轮换会使已有家庭凭据无法解密。
 - `agent_data_key.txt`（**生产必需**，不再只属于 Hermes）用 AES-256-GCM 加密小管家的对话正文和云端服务商 key（J4.3 起）。`docker-compose.prod.yml` 直接引用它：文件不存在 API 起不来，升级脚本会先检查。和 `integration_secret.txt` 一样必须独立备份、恢复数据库时一并恢复；丢失或直接轮换会导致已有对话和服务商 key 无法解密。
 
@@ -124,10 +143,12 @@ docker compose -f docker-compose.dev.yml -f docker-compose.local-agent.yml up -d
    ```
 
 4. **后续每次改完代码合入 `main`、等 CI 绿灯后，同步升级到 NAS**：
-   `scripts/upgrade-prod.sh` 检测到 `IMAGE_PREFIX` 非空时会自动切换为拉取模式（或显式加 `--pull-images`），仍完整执行「打旧版回滚标签 → 备份数据库与附件 → 拉取编排与成品镜像 → 平滑切换与自动迁移 → 健康检查 → 修剪旧回滚标签」：
+   `scripts/upgrade-prod.sh` 检测到 `IMAGE_PREFIX` 非空时会自动切换为拉取模式（或显式加 `--pull-images`），自动兼容群晖非交互 SSH 的 `/usr/local/bin/docker` 路径并在启动前确保受管备份挂载目录存在，完整执行「打旧版回滚标签 → 备份数据库与附件 → 拉取编排与成品镜像 → 平滑切换与自动迁移 → 健康检查 → 修剪旧回滚标签」：
 
    ```bash
    ./scripts/upgrade-prod.sh
+   # 若群晖宿主机未安装 Git 套件，手动同步编排文件后传 --no-pull 跳过 git 检查与拉取：
+   ./scripts/upgrade-prod.sh --no-pull
    ```
 
 ### 方式 B：在主机本地构建源码镜像（`IMAGE_PREFIX` 留空）
@@ -149,7 +170,7 @@ docker compose --env-file deploy/.env.production \
 `docker-compose.agent.yml`。使用具有家庭管理权限的账号完成以下设置：
 
 1. 从“家庭设置”进入“小管家设置”，或在“问问小管家”页面点“设置”。
-2. 打开“云端助理（第 2 档）”，选择云端服务商，保存模型地址、模型名和 key。试用期间保留“只对管理员开放”，并按需要确认每日上限和“发出前脱敏”。
+2. 打开“云端助理（第 2 档）”，选择云端服务商，保存模型地址、模型名和 key（如需对话用纯文本模型如 `deepseek-chat` / `qwen-plus`、截图记账走同服务商同 Key 下的多模态模型如 `deepseek-flash` / `qwen-vl-max`，可展开“看图模型”单独填写；主模型本身支持看图则留空共用即可）。试用期间保留“只对管理员开放”，并按需要确认每日上限和“发出前脱敏”。
 3. 点“测一下”，确认状态为“测通了”。只要服务商、地址、模型或 key 有变化，就要重新测试。
 4. 在“谁来回答”中选择“小管家自带”。后端会拒绝在云端模型未测通时切换到该运行方式。
 5. 回到“问问小管家”，确认标题下显示“小管家自带 · 服务商”，再发送一条实际问题验证回答与工具事件。页面显示“暂时连不上”时先检查家庭服务商配置，不要通过启动 Hermes 来代替 Native 配置。
