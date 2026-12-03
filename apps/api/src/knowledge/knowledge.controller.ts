@@ -1,11 +1,18 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { CurrentUser, JwtUser } from '../auth/jwt.guard';
+import { Controller, Get, Patch, Post } from '@nestjs/common';
 import {
-  KnowledgeListQueryDto,
-  CreateKnowledgeArticleDto,
-  UpdateKnowledgeArticleDto,
-  KnowledgeVersionOperationDto,
-} from './knowledge.dto';
+  createKnowledgeArticleBody,
+  knowledgeListQuery,
+  knowledgeRevisionVersionParam,
+  knowledgeVersionOperationBody,
+  updateKnowledgeArticleBody,
+  uuid,
+  type CreateKnowledgeArticleBody,
+  type KnowledgeListQuery,
+  type KnowledgeVersionOperationBody,
+  type UpdateKnowledgeArticleBody,
+} from '@family/contracts';
+import { CurrentUser, JwtUser } from '../auth/jwt.guard';
+import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
 import { KnowledgeService } from './knowledge.service';
 
 @Controller()
@@ -13,29 +20,35 @@ export class KnowledgeController {
   constructor(private readonly service: KnowledgeService) {}
 
   @Get('knowledge-articles')
-  list(@Query() query: KnowledgeListQueryDto, @CurrentUser() user: JwtUser) {
+  list(
+    @ZodQuery(knowledgeListQuery) query: KnowledgeListQuery,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.list(query, user);
   }
 
   @Get('knowledge-articles/:id/revisions')
-  revisions(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  revisions(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.listRevisions(id, user);
   }
 
   @Get('knowledge-articles/:id')
-  detail(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  detail(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.detail(id, user);
   }
 
   @Post('knowledge-articles')
-  create(@Body() dto: CreateKnowledgeArticleDto, @CurrentUser() user: JwtUser) {
+  create(
+    @ZodBody(createKnowledgeArticleBody) dto: CreateKnowledgeArticleBody,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.create(dto, user);
   }
 
   @Patch('knowledge-articles/:id')
   update(
-    @Param('id') id: string,
-    @Body() dto: UpdateKnowledgeArticleDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateKnowledgeArticleBody) dto: UpdateKnowledgeArticleBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.update(id, dto, user);
@@ -43,8 +56,8 @@ export class KnowledgeController {
 
   @Post('knowledge-articles/:id/archive')
   archive(
-    @Param('id') id: string,
-    @Body() dto: KnowledgeVersionOperationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(knowledgeVersionOperationBody) dto: KnowledgeVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.archive(id, dto, user);
@@ -52,8 +65,8 @@ export class KnowledgeController {
 
   @Post('knowledge-articles/:id/restore')
   restore(
-    @Param('id') id: string,
-    @Body() dto: KnowledgeVersionOperationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(knowledgeVersionOperationBody) dto: KnowledgeVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.restore(id, dto, user);
@@ -61,9 +74,9 @@ export class KnowledgeController {
 
   @Post('knowledge-articles/:id/revisions/:version/restore')
   restoreRevision(
-    @Param('id') id: string,
-    @Param('version') version: string,
-    @Body() dto: KnowledgeVersionOperationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodParam('version', knowledgeRevisionVersionParam) version: number,
+    @ZodBody(knowledgeVersionOperationBody) dto: KnowledgeVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.restoreRevision(id, version, dto, user);

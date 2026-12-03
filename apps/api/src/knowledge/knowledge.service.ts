@@ -16,12 +16,12 @@ import {
 } from '../entities';
 import { rawFingerprint as fingerprint } from '../common/fingerprint';
 import { isHouseholdManager, normalizedRequiredText, normalizedText } from '@family/shared';
-import {
-  KnowledgeListQueryDto,
-  CreateKnowledgeArticleDto,
-  UpdateKnowledgeArticleDto,
-  KnowledgeVersionOperationDto,
-} from './knowledge.dto';
+import type {
+  CreateKnowledgeArticleBody,
+  KnowledgeListQuery,
+  KnowledgeVersionOperationBody,
+  UpdateKnowledgeArticleBody,
+} from '@family/contracts';
 import {
   normalizedTags,
   saveRevision,
@@ -40,7 +40,7 @@ export class KnowledgeService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async list(query: KnowledgeListQueryDto, user: JwtUser) {
+  async list(query: KnowledgeListQuery, user: JwtUser) {
     const status = query.status ?? 'active';
     const builder = this.articles
       .createQueryBuilder('article')
@@ -93,7 +93,7 @@ export class KnowledgeService {
     return revisions.map((revision) => revisionResponse(revision));
   }
 
-  async create(dto: CreateKnowledgeArticleDto, user: JwtUser) {
+  async create(dto: CreateKnowledgeArticleBody, user: JwtUser) {
     if (dto.isPinned && !isHouseholdManager(user)) {
       throw new ForbiddenException('只有家庭管理员可以置顶知识文章');
     }
@@ -167,7 +167,7 @@ export class KnowledgeService {
     }
   }
 
-  async update(id: string, dto: UpdateKnowledgeArticleDto, user: JwtUser) {
+  async update(id: string, dto: UpdateKnowledgeArticleBody, user: JwtUser) {
     const fields = {
       ...(dto.title !== undefined
         ? { title: normalizedRequiredText(dto.title, '标题') }
@@ -207,7 +207,7 @@ export class KnowledgeService {
     );
   }
 
-  archive(id: string, dto: KnowledgeVersionOperationDto, user: JwtUser) {
+  archive(id: string, dto: KnowledgeVersionOperationBody, user: JwtUser) {
     return this.mutate(
       id,
       dto,
@@ -223,7 +223,7 @@ export class KnowledgeService {
     );
   }
 
-  restore(id: string, dto: KnowledgeVersionOperationDto, user: JwtUser) {
+  restore(id: string, dto: KnowledgeVersionOperationBody, user: JwtUser) {
     return this.mutate(
       id,
       dto,
@@ -240,8 +240,8 @@ export class KnowledgeService {
 
   async restoreRevision(
     id: string,
-    versionValue: string,
-    dto: KnowledgeVersionOperationDto,
+    versionValue: number | string,
+    dto: KnowledgeVersionOperationBody,
     user: JwtUser,
   ) {
     const targetVersion = Number(versionValue);
@@ -279,7 +279,7 @@ export class KnowledgeService {
 
   private async mutate(
     id: string,
-    dto: KnowledgeVersionOperationDto,
+    dto: KnowledgeVersionOperationBody,
     changeType: KnowledgeRevisionChangeType,
     fingerprintPayload: Record<string, unknown>,
     user: JwtUser,

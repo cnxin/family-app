@@ -91,19 +91,42 @@ try {
   );
   assert(keyConflict.status === 409, '相同幂等键不能复用于不同载荷');
 
-  const invalidUrl = await request(
-    '/knowledge-articles',
-    owner.accessToken,
-    'POST',
-    {
+  const [invalidUrl, jsUrl, blankTitle, tooManyTags] = await Promise.all([
+    request('/knowledge-articles', owner.accessToken, 'POST', {
       title: '不安全链接',
       category: 'other',
       content: '无效',
       referenceUrl: 'ftp://example.com/file',
       idempotencyKey: randomUUID(),
-    },
+    }),
+    request('/knowledge-articles', owner.accessToken, 'POST', {
+      title: '脚本链接',
+      category: 'other',
+      content: '无效',
+      referenceUrl: 'javascript:alert(1)',
+      idempotencyKey: randomUUID(),
+    }),
+    request('/knowledge-articles', owner.accessToken, 'POST', {
+      title: '   ',
+      category: 'other',
+      content: '空白标题',
+      idempotencyKey: randomUUID(),
+    }),
+    request('/knowledge-articles', owner.accessToken, 'POST', {
+      title: '标签过多',
+      category: 'other',
+      content: '超限',
+      tags: ['1', '2', '3', '4', '5', '6', '7', '8', '9'],
+      idempotencyKey: randomUUID(),
+    }),
+  ]);
+  assert(
+    invalidUrl.status === 400 &&
+      jsUrl.status === 400 &&
+      blankTitle.status === 400 &&
+      tooManyTags.status === 400,
+    '参考链接只接受 HTTP/HTTPS，且空白标题与超限标签均返回 400',
   );
-  assert(invalidUrl.status === 400, '参考链接只接受 HTTP 或 HTTPS');
 
   console.log('2. 编辑权限、并发版本和管理员置顶');
   const ownerArticle = await request(
@@ -212,6 +235,39 @@ try {
         '3,2,1' &&
       !JSON.stringify(revisionsBeforeRestore.data).includes(createKey),
     '关键词、分类和标签可组合检索且历史不暴露幂等内部字段',
+  );
+
+  const [validLimitList, zeroLimitList, highLimitList, badStatusList, emptyUpdate, zeroVerUpdate, badIdDetail, badRevVer] =
+    await Promise.all([
+      request('/knowledge-articles?limit=20', owner.accessToken),
+      request('/knowledge-articles?limit=0', owner.accessToken),
+      request('/knowledge-articles?limit=201', owner.accessToken),
+      request('/knowledge-articles?status=invalid', owner.accessToken),
+      request(`/knowledge-articles/${articleId}`, member.accessToken, 'PATCH', {
+        expectedVersion: 3,
+        idempotencyKey: randomUUID(),
+      }),
+      request(`/knowledge-articles/${articleId}`, member.accessToken, 'PATCH', {
+        summary: '非法版本号',
+        expectedVersion: 0,
+        idempotencyKey: randomUUID(),
+      }),
+      request('/knowledge-articles/not-a-uuid', owner.accessToken),
+      request(`/knowledge-articles/${articleId}/revisions/0/restore`, member.accessToken, 'POST', {
+        expectedVersion: 3,
+        idempotencyKey: randomUUID(),
+      }),
+    ]);
+  assert(
+    validLimitList.status === 200 &&
+      zeroLimitList.status === 400 &&
+      highLimitList.status === 400 &&
+      badStatusList.status === 400 &&
+      emptyUpdate.status === 400 &&
+      zeroVerUpdate.status === 400 &&
+      badIdDetail.status === 400 &&
+      badRevVer.status === 400,
+    '列表查询参数、空字段编辑、非法版本号及路径参数校验均符合契约',
   );
 
   const restoreKey = randomUUID();
