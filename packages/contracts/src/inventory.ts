@@ -97,14 +97,18 @@ export const inventoryItemWithSummarySchema = inventoryItemSchema.extend({
   batchSummary: inventoryBatchSummarySchema,
 });
 
+const MAX_INVENTORY_QTY = 99_999_999.99;
+const nonBlank = (max: number, message: string) =>
+  z.string().min(1).max(max).refine((v) => v.trim().length > 0, { message });
+
 export const createInventoryItemBody = z.object({
   ingredientId: uuid.nullish(),
-  name: z.string().min(1).max(80),
+  name: nonBlank(80, '库存名称不能为空'),
   category: inventoryCategory,
-  quantity: z.number().min(0),
-  unit: z.string().min(1).max(16),
-  lowStockThreshold: z.number().min(0),
-  restockQuantity: z.number().min(0.01),
+  quantity: z.number().min(0).max(MAX_INVENTORY_QTY),
+  unit: nonBlank(16, '库存单位不能为空'),
+  lowStockThreshold: z.number().min(0).max(MAX_INVENTORY_QTY),
+  restockQuantity: z.number().min(0.01).max(MAX_INVENTORY_QTY),
   /** I1：默认位置；不填不拦 */
   defaultLocationId: uuid.nullish(),
 });
@@ -112,7 +116,11 @@ export type CreateInventoryItemBody = z.infer<typeof createInventoryItemBody>;
 
 export const updateInventoryItemBody = createInventoryItemBody
   .partial()
-  .extend({ idempotencyKey: z.string().max(120).optional() });
+  .extend({ idempotencyKey: z.string().max(120).nullish() })
+  .refine(
+    (body) => Object.entries(body).some(([k, v]) => k !== 'idempotencyKey' && v !== undefined),
+    { message: '至少需要修改一个字段' },
+  );
 export type UpdateInventoryItemBody = z.infer<typeof updateInventoryItemBody>;
 
 // ---- 流水 -------------------------------------------------------------------
@@ -163,6 +171,7 @@ export const inventoryTransactionsQuery = z.object({
   inventoryItemId: uuid.optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
+export type InventoryTransactionsQuery = z.infer<typeof inventoryTransactionsQuery>;
 
 // ---- 批次 -------------------------------------------------------------------
 
@@ -197,27 +206,35 @@ export const inventoryBatchesQuery = z.object({
   status: z.enum(['all', 'active', 'expiring', 'expired']).optional(),
   days: z.coerce.number().int().min(1).max(90).optional(),
 });
+export type InventoryBatchesQuery = z.infer<typeof inventoryBatchesQuery>;
 
-export const batchDatesInput = z.object({
-  receivedOn: z.string().max(10).nullish(),
-  productionDate: z.string().max(10).nullish(),
-  expiresOn: z.string().max(10).nullish(),
-  openedOn: z.string().max(10).nullish(),
+const batchDatesBase = z.object({
+  receivedOn: dateOnly.nullish(),
+  productionDate: dateOnly.nullish(),
+  expiresOn: dateOnly.nullish(),
+  openedOn: dateOnly.nullish(),
 });
+const validBatchDateOrder = (d: z.infer<typeof batchDatesBase>) =>
+  !d.productionDate || !d.expiresOn || d.expiresOn >= d.productionDate;
+const batchDateOrderError = { message: '到期日期不能早于生产日期', path: ['expiresOn'] };
+
+export const batchDatesInput = batchDatesBase.refine(validBatchDateOrder, batchDateOrderError);
 export type BatchDatesInput = z.infer<typeof batchDatesInput>;
 
-export const createInventoryBatchBody = batchDatesInput.extend({
-  inventoryItemId: uuid,
-  quantity: z.number().min(0.01),
-  idempotencyKey: z.string().min(1).max(120),
-  /** I1：放哪儿；不填取物品的默认位置 */
-  locationId: uuid.nullish(),
-});
+export const createInventoryBatchBody = batchDatesBase
+  .extend({
+    inventoryItemId: uuid,
+    quantity: z.number().min(0.01).max(MAX_INVENTORY_QTY),
+    idempotencyKey: nonBlank(120, '需要提供幂等键'),
+    /** I1：放哪儿；不填取物品的默认位置 */
+    locationId: uuid.nullish(),
+  })
+  .refine(validBatchDateOrder, batchDateOrderError);
 export type CreateInventoryBatchBody = z.infer<typeof createInventoryBatchBody>;
 
-export const updateInventoryBatchBody = batchDatesInput.extend({
-  expectedVersion: z.number().int().min(1),
-});
+export const updateInventoryBatchBody = batchDatesBase
+  .extend({ expectedVersion: z.number().int().min(1) })
+  .refine(validBatchDateOrder, batchDateOrderError);
 export type UpdateInventoryBatchBody = z.infer<typeof updateInventoryBatchBody>;
 
 // ---- 购物入库预览 / 菜单扣库预览 ---------------------------------------------
@@ -315,12 +332,16 @@ export const menuInventoryPreviewSchema = z
   });
 export type MenuInventoryPreview = z.infer<typeof menuInventoryPreviewSchema>;
 
+export const shoppingInventoryPreviewQuery = z.object({ inventoryItemId: uuid.optional() });
+export type ShoppingInventoryPreviewQuery = z.infer<typeof shoppingInventoryPreviewQuery>;
+
 export const confirmShoppingReceiptBody = z.object({
-  inventoryItemId: uuid.optional(),
-  batch: batchDatesInput.optional(),
+  inventoryItemId: uuid.nullish(),
+  batch: batchDatesInput.nullish(),
   /** I1：放哪儿。分批时记在新批次上；不分批时记成物品的默认位置。不填不拦 */
   locationId: uuid.nullish(),
 });
+export type ConfirmShoppingReceiptBody = z.infer<typeof confirmShoppingReceiptBody>;
 
 export const inventory = {
   list: defineEndpoint({
@@ -393,7 +414,7 @@ export const inventory = {
     path: '/shopping-items/:id/inventory-preview',
     summary: '购物项入库预览：候选库存项与预计变化',
     params: idParams,
-    query: z.object({ inventoryItemId: uuid.optional() }),
+    query: shoppingInventoryPreviewQuery,
     response: shoppingInventoryPreviewSchema,
   }),
   confirmShoppingReceipt: defineEndpoint({

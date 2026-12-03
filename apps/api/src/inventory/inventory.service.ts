@@ -20,8 +20,11 @@ import { InventoryBatchesService } from './inventory-batches.service';
 import { InventoryBatchMovementsService } from './inventory-batch-movements.service';
 import { InventoryTransactionsService } from './inventory-transactions.service';
 import { PluginFacadeRegistry, toPluginTransaction } from '../system/plugin-facades.registry';
+import type {
+  CreateInventoryItemBody,
+  UpdateInventoryItemBody,
+} from '@family/contracts';
 import { isUniqueViolation } from '@family/shared';
-import { CreateInventoryItemDto, UpdateInventoryItemDto } from './inventory.dto';
 
 @Injectable()
 export class InventoryService {
@@ -51,7 +54,7 @@ export class InventoryService {
     }));
   }
 
-  async create(dto: CreateInventoryItemDto, user: JwtUser) {
+  async create(dto: CreateInventoryItemBody, user: JwtUser) {
     const name = dto.name.trim();
     const unit = dto.unit.trim();
     try {
@@ -118,7 +121,7 @@ export class InventoryService {
     }
   }
 
-  async update(id: string, dto: UpdateInventoryItemDto, user: JwtUser) {
+  async update(id: string, dto: UpdateInventoryItemBody, user: JwtUser) {
     try {
       await this.dataSource.transaction(async (manager) => {
         const items = manager.getRepository(InventoryItem);

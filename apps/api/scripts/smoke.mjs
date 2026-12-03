@@ -172,4 +172,55 @@ assert(
   '菜单区间/日期、空点菜数组、主厨必填键、非法状态与路径 UUID 均返回 400',
 );
 
+console.log('6. 库存与批次请求契约校验');
+const inv400 = await Promise.all([
+  rawStatus('/inventory-items', 'POST', {
+    name: '   ',
+    category: '其他',
+    quantity: 1,
+    unit: '份',
+    lowStockThreshold: 0,
+    restockQuantity: 1,
+  }),
+  rawStatus('/inventory-items', 'POST', {
+    name: '超限库存',
+    category: '其他',
+    quantity: 100_000_000,
+    unit: '份',
+    lowStockThreshold: 0,
+    restockQuantity: 1,
+  }),
+  rawStatus('/inventory-items/not-a-uuid', 'PATCH', { unit: '份' }),
+  rawStatus('/inventory-items/00000000-0000-4000-8000-000000000099', 'PATCH', {
+    idempotencyKey: 'only-key',
+  }),
+  rawStatus('/inventory-items/not-a-uuid', 'DELETE'),
+  rawStatus('/inventory-transactions?limit=0'),
+  rawStatus('/inventory-transactions?inventoryItemId=not-a-uuid'),
+  rawStatus('/inventory-batches?status=unknown'),
+  rawStatus('/inventory-batches?days=91'),
+  rawStatus('/inventory-batches', 'POST', {
+    inventoryItemId: '00000000-0000-4000-8000-000000000099',
+    quantity: 1,
+    idempotencyKey: '   ',
+  }),
+  rawStatus('/inventory-batches', 'POST', {
+    inventoryItemId: '00000000-0000-4000-8000-000000000099',
+    quantity: 1,
+    receivedOn: '2026-02-30',
+    idempotencyKey: 'bad-date-batch',
+  }),
+  rawStatus('/inventory-batches/not-a-uuid', 'PATCH', { expectedVersion: 1 }),
+  rawStatus('/inventory-batches/00000000-0000-4000-8000-000000000099/location', 'PATCH', {}),
+  rawStatus(`/shopping-items/${tomato.id}/inventory-preview?inventoryItemId=not-a-uuid`),
+  rawStatus('/shopping-items/not-a-uuid/confirm-stock', 'POST', {}),
+  rawStatus('/menus/not-a-uuid/inventory-preview'),
+  rawStatus('/menus/not-a-uuid/confirm-consumption', 'POST'),
+  rawStatus('/inventory-transactions/not-a-uuid/reverse', 'POST'),
+]);
+assert(
+  inv400.every((code) => code === 400),
+  '库存项、批次、流水、购物入库与菜单扣库契约非法参数均返回 400',
+);
+
 console.log('\n全部通过 ✅');
