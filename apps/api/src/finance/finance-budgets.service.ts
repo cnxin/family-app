@@ -1,7 +1,10 @@
 import { monthRange } from '@family/shared';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import type { CopyPreviousFinanceBudgetsBody } from '@family/contracts';
 import { DataSource, Repository } from 'typeorm';
+import { recordActivity } from '../activities/activity-log';
+import { assertCapability } from '../auth/capabilities';
 import { JwtUser } from '../auth/jwt.guard';
 import { FinanceBudget, FinanceCategory, FinanceTransaction, FinanceRecurring } from '../entities';
 import { PluginFacadeRegistry } from '../system/plugin-facades.registry';
@@ -41,7 +44,8 @@ export class FinanceBudgetsService {
          WHERE t."householdId" = $1 AND t.type = 'expense'
            AND t."occurredOn" >= $2 AND t."occurredOn" < $3 AND r.id IS NULL
            AND t."deletedAt" IS NULL AND t."supersededById" IS NULL
-         GROUP BY t."categoryId"`,
+         GROUP BY t."categoryId"
+         ORDER BY spent DESC`,
         [user.householdId, start, end],
       ) as Promise<{ categoryId: string; spent: string }[]>,
       this.transactions.query(
@@ -60,6 +64,11 @@ export class FinanceBudgetsService {
     const expense = money(totalsRows.find((row) => row.type === 'expense')?.amount);
     const spending = new Map(spendingRows.map((row) => [row.categoryId, money(row.spent)]));
     const categoryMap = new Map(categories.map((category) => [category.id, category]));
+    const activeExpenseIds = new Set(
+      categories.filter((category) => category.kind === 'expense' && category.isActive).map((category) => category.id),
+    );
+    const budgetedIds = new Set(budgets.map((budget) => budget.categoryId));
+    const copyableBudgets = await this.findCopyableBudgets(user.householdId, month, activeExpenseIds, budgetedIds);
     return {
       month,
       currency: 'CNY' as const,
@@ -81,11 +90,14 @@ export class FinanceBudgetsService {
           category: categoryMap.get(budget.categoryId) ?? budget.category,
         };
       }),
-      categorySpending: spendingRows.map((row) => ({
-        category: categoryMap.get(row.categoryId) ?? null,
-        amount: money(row.spent),
-      })),
+      categorySpending: spendingRows
+        .filter((row) => money(row.spent) > 0)
+        .map((row) => ({
+          category: categoryMap.get(row.categoryId) ?? null,
+          amount: money(row.spent),
+        })),
       fixedCosts,
+      copyableBudgets,
     };
   }
 
@@ -151,5 +163,98 @@ export class FinanceBudgetsService {
     }
     await this.budgets.remove(budget);
     return { deleted: true, id };
+  }
+
+  /** 沿用最近一个历史月份的分类预算到指定月份（只补当月还没设过的在用支出分类，已有预算不覆盖）。 */
+  async copyPreviousBudgets(dto: CopyPreviousFinanceBudgetsBody, user: JwtUser) {
+    assertCapability(user, 'manage_finance');
+    monthRange(dto.month);
+    const { sourceMonth, copied } = await this.dataSource.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        `${user.householdId}:finance-budgets:${dto.month}`,
+      ]);
+      const latest = (await manager.query(
+        `SELECT b.month
+           FROM "finance_budgets" b
+           JOIN "finance_categories" c ON c.id = b."categoryId"
+          WHERE b."householdId" = $1 AND b.month < $2
+            AND c.kind = 'expense' AND c."isActive" = true
+          ORDER BY b.month DESC
+          LIMIT 1`,
+        [user.householdId, dto.month],
+      )) as { month: string }[];
+      const fromMonth = latest[0]?.month;
+      if (!fromMonth) throw new BadRequestException('之前还没有设置过任何月度预算，没法沿用');
+
+      const priorRows = (await manager.query(
+        `SELECT b."categoryId", b.amount
+           FROM "finance_budgets" b
+           JOIN "finance_categories" c ON c.id = b."categoryId"
+          WHERE b."householdId" = $1 AND b.month = $2
+            AND c.kind = 'expense' AND c."isActive" = true`,
+        [user.householdId, fromMonth],
+      )) as { categoryId: string; amount: string }[];
+      const existing = await manager.getRepository(FinanceBudget).find({
+        where: { householdId: user.householdId, month: dto.month },
+        select: { categoryId: true },
+      });
+      const existingIds = new Set(existing.map((row) => row.categoryId));
+      const toCreate = priorRows.filter((row) => !existingIds.has(row.categoryId));
+
+      if (toCreate.length > 0) {
+        const repo = manager.getRepository(FinanceBudget);
+        await repo.save(
+          toCreate.map((row) =>
+            repo.create({
+              householdId: user.householdId,
+              categoryId: row.categoryId,
+              month: dto.month,
+              amount: money(row.amount).toFixed(2),
+              version: 1,
+              updatedById: user.memberId,
+            }),
+          ),
+        );
+        await recordActivity(manager, user, {
+          module: 'finance',
+          action: 'finance_budgets_copied',
+          summary: `${user.name}沿用了 ${fromMonth} 的 ${toCreate.length} 项月度预算到 ${dto.month}`,
+          targetPath: '/house/finance?view=budgets',
+          metadata: { month: dto.month, sourceMonth: fromMonth, copied: toCreate.length },
+        });
+      }
+      return { sourceMonth: fromMonth, copied: toCreate.length };
+    });
+    const budgets = await this.listBudgets(dto.month, user);
+    return { sourceMonth, copied, budgets };
+  }
+
+  private async findCopyableBudgets(
+    householdId: string,
+    month: string,
+    activeExpenseIds: Set<string>,
+    budgetedIds: Set<string>,
+  ): Promise<{ sourceMonth: string; count: number } | null> {
+    if (activeExpenseIds.size === 0) return null;
+    const latest = (await this.budgets.query(
+      `SELECT b.month
+         FROM "finance_budgets" b
+         JOIN "finance_categories" c ON c.id = b."categoryId"
+        WHERE b."householdId" = $1 AND b.month < $2
+          AND c.kind = 'expense' AND c."isActive" = true
+        ORDER BY b.month DESC
+        LIMIT 1`,
+      [householdId, month],
+    )) as { month: string }[];
+    const sourceMonth = latest[0]?.month;
+    if (!sourceMonth) return null;
+    const prior = await this.budgets.find({
+      where: { householdId, month: sourceMonth },
+      select: { categoryId: true },
+    });
+    const count = prior.filter(
+      (one) => activeExpenseIds.has(one.categoryId) && !budgetedIds.has(one.categoryId),
+    ).length;
+    return count > 0 ? { sourceMonth, count } : null;
   }
 }

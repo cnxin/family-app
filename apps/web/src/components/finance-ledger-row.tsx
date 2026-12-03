@@ -2,16 +2,20 @@ import type { FinanceTransaction, FinanceTransactionType } from '@family/contrac
 import { yuan } from '../lib/queries';
 import { Checkbox } from './ui';
 
-const TYPE_STYLE: Record<FinanceTransactionType, { emoji: string; className: string }> = {
-  expense: { emoji: '↗', className: 'text-danger' },
-  income: { emoji: '↙', className: 'text-accent' },
-  transfer: { emoji: '⇄', className: 'text-ink' },
-  reversal: { emoji: '↺', className: 'text-ink-soft' },
+const TYPE_STYLE: Record<FinanceTransactionType, { emoji: string; className: string; badge: string }> = {
+  expense: { emoji: '↗', className: 'text-danger', badge: 'bg-danger/10 text-danger' },
+  income: { emoji: '↙', className: 'text-accent', badge: 'tint-pine' },
+  transfer: { emoji: '⇄', className: 'text-ink', badge: 'tint-sky' },
+  reversal: { emoji: '↺', className: 'text-ink-soft', badge: 'bg-warm-soft text-warm' },
+  adjustment: { emoji: '≈', className: 'text-ink-soft', badge: 'bg-muted text-ink-soft' },
 };
 
-function signed(type: FinanceTransactionType, amount: number) {
+function signed(type: FinanceTransactionType, amount: number, delta?: number) {
   if (type === 'expense') return `-${yuan(amount)}`;
   if (type === 'income') return `+${yuan(amount)}`;
+  if (type === 'adjustment' && delta !== undefined) {
+    return `${delta >= 0 ? '+' : '-'}${yuan(Math.abs(delta))}`;
+  }
   return yuan(amount);
 }
 
@@ -46,6 +50,13 @@ export function LedgerRow({
   onEdit: () => void;
 }) {
   const style = TYPE_STYLE[entry.type];
+  const adjustmentDelta = entry.type === 'adjustment' ? entry.postings[0]?.delta : undefined;
+  const amountTone =
+    entry.type === 'adjustment' && adjustmentDelta !== undefined
+      ? adjustmentDelta >= 0
+        ? 'text-accent'
+        : 'text-danger'
+      : style.className;
   const hidden = Boolean(entry.deletedAt || entry.supersededById);
   const interactive = editable;
   const activate = () => {
@@ -64,9 +75,9 @@ export function LedgerRow({
         activate();
       }}
       className={
-        'flex items-center gap-2 px-3.5 py-3 outline-none transition-colors duration-150 ' +
-        (first ? '' : 'border-t border-border ') +
-        (interactive ? 'cursor-pointer hover:bg-muted/60 focus-visible:bg-muted ' : '') +
+        'flex items-center gap-3 px-4 py-3 outline-none transition-colors duration-150 ' +
+        (first ? '' : 'border-t border-border/70 ') +
+        (interactive ? 'cursor-pointer hover:bg-muted/45 focus-visible:bg-muted ' : '') +
         (selected ? 'bg-accent-soft/60 ' : '') +
         (entry.reversed || hidden ? 'opacity-60' : '')
       }
@@ -76,14 +87,16 @@ export function LedgerRow({
           <Checkbox label={`选中${entry.title}`} checked={selected} disabled={!editable} onChange={onToggle} />
         </span>
       ) : (
-        <span className={`grid size-8 shrink-0 place-items-center rounded-lg bg-muted ${style.className}`}>{style.emoji}</span>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-sm font-semibold ${style.badge}`}>
+          {style.emoji}
+        </span>
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-[14px] font-medium">{entry.title}</p>
         <p className="truncate text-[12px] text-ink-soft">
           {[
             entry.occurredOn,
-            entry.category?.name,
+            entry.type === 'adjustment' ? '不计收支' : entry.category?.name,
             accountPath(entry),
             entry.sourceType === 'import' ? `${entry.actorName}导入` : entry.actorName,
           ]
@@ -100,7 +113,9 @@ export function LedgerRow({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-1">
-        <span className={`text-[14px] font-semibold tabular-nums ${style.className}`}>{signed(entry.type, entry.amount)}</span>
+        <span className={`text-[14px] font-semibold tabular-nums ${amountTone}`}>
+          {signed(entry.type, entry.amount, adjustmentDelta)}
+        </span>
         {editable && !selecting ? (
           <button
             type="button"

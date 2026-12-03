@@ -31,6 +31,8 @@ export function LedgerPanel({
   accounts,
   categories,
   members,
+  initialType,
+  initialFilters,
 }: {
   month: string;
   canManage: boolean;
@@ -38,11 +40,13 @@ export function LedgerPanel({
   accounts: FinanceAccount[];
   categories: FinanceCategory[];
   members: { id: string; name: string }[];
+  initialType?: FinanceTransactionType | 'all';
+  initialFilters?: LedgerFilters;
 }) {
-  const [type, setType] = useState<FinanceTransactionType | 'all'>('all');
+  const [type, setType] = useState<FinanceTransactionType | 'all'>(initialType ?? 'all');
   const [search, setSearch] = useState('');
   const q = useDebounced(search, 300);
-  const [filters, setFilters] = useState<LedgerFilters>({});
+  const [filters, setFilters] = useState<LedgerFilters>(initialFilters ?? {});
   const [filterOpen, setFilterOpen] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -101,6 +105,7 @@ export function LedgerPanel({
             { value: 'expense' as const, label: '支出' },
             { value: 'income' as const, label: '收入' },
             { value: 'transfer' as const, label: '转账' },
+            { value: 'adjustment' as const, label: '平账' },
           ]}
         />
       }

@@ -449,6 +449,104 @@ try {
   });
   assert(restoredFood.status === 200, '把「餐饮」改回原名，不影响后续脚本');
 
+  console.log('6. 余额核对平账、沿用历史预算与 Beancount 账本导出');
+  const beforeReconcile = await request(`/finance/summary?month=${MONTH}`, owner.accessToken);
+  const cashBefore = beforeReconcile.data.accounts.find((one) => one.id === cash.data.id).balance;
+  const memberReconcile = await request(`/finance/accounts/${cash.data.id}/reconcile`, member.accessToken, 'POST', {
+    actualBalance: cashBefore + 50,
+    idempotencyKey: randomUUID(),
+  });
+  const crossReconcile = await request(`/finance/accounts/${other.accountId}/reconcile`, owner.accessToken, 'POST', {
+    actualBalance: 100,
+    idempotencyKey: randomUUID(),
+  });
+  const noOpReconcile = await request(`/finance/accounts/${cash.data.id}/reconcile`, owner.accessToken, 'POST', {
+    actualBalance: cashBefore,
+    idempotencyKey: randomUUID(),
+  });
+  const reconcileKey = randomUUID();
+  const reconciled = await request(`/finance/accounts/${cash.data.id}/reconcile`, owner.accessToken, 'POST', {
+    actualBalance: cashBefore + 66.5,
+    note: '核对抽屉现金',
+    occurredOn: DATE,
+    idempotencyKey: reconcileKey,
+  });
+  const reconcileReplay = await request(`/finance/accounts/${cash.data.id}/reconcile`, owner.accessToken, 'POST', {
+    actualBalance: cashBefore + 66.5,
+    note: '核对抽屉现金',
+    occurredOn: DATE,
+    idempotencyKey: reconcileKey,
+  });
+  const reconcileConflict = await request(`/finance/accounts/${cash.data.id}/reconcile`, owner.accessToken, 'POST', {
+    actualBalance: cashBefore + 80,
+    note: '核对抽屉现金',
+    occurredOn: DATE,
+    idempotencyKey: reconcileKey,
+  });
+  const afterReconcile = await request(`/finance/summary?month=${MONTH}`, owner.accessToken);
+  const adjustmentRows = await request(`/finance/transactions?month=${MONTH}&type=adjustment`, owner.accessToken);
+  assert(
+    memberReconcile.status === 403 && crossReconcile.status === 404 && noOpReconcile.status === 400 &&
+      reconciled.status === 201 && reconciled.data.transaction.type === 'adjustment' &&
+      closeEnough(reconciled.data.account.balance, cashBefore + 66.5) &&
+      reconcileReplay.status === 201 && reconcileReplay.data.transaction.id === reconciled.data.transaction.id &&
+      reconcileConflict.status === 409 &&
+      closeEnough(afterReconcile.data.income, beforeReconcile.data.income) &&
+      closeEnough(afterReconcile.data.expense, beforeReconcile.data.expense) &&
+      closeEnough(afterReconcile.data.net, beforeReconcile.data.net) &&
+      closeEnough(afterReconcile.data.totalBalance, beforeReconcile.data.totalBalance + 66.5) &&
+      adjustmentRows.status === 200 && adjustmentRows.data.some((row) => row.id === reconciled.data.transaction.id),
+    '管理员核对余额落 adjustment 流水：幂等重放与冲突正常，账户与总余额更新，但不计入当月日常收支与预算',
+  );
+  const memberDeleteAdj = await request(`/finance/transactions/${reconciled.data.transaction.id}`, member.accessToken, 'DELETE');
+  const ownerDeleteAdj = await request(`/finance/transactions/${reconciled.data.transaction.id}`, owner.accessToken, 'DELETE');
+  const afterDeleteAdj = await request(`/finance/summary?month=${MONTH}`, owner.accessToken);
+  assert(
+    memberDeleteAdj.status === 403 && ownerDeleteAdj.status === 200 &&
+      closeEnough(afterDeleteAdj.data.totalBalance, beforeReconcile.data.totalBalance),
+    '平账流水仅管理员可删，删除后余额恢复原值',
+  );
+
+  // 2199-11 已有一条 food 预算（300 元），切到 2199-12 应提示可沿用
+  const NEXT_MONTH = '2199-12';
+  const nextSummaryBefore = await request(`/finance/summary?month=${NEXT_MONTH}`, owner.accessToken);
+  const memberCopyBudgets = await request('/finance/budgets/copy-previous', member.accessToken, 'POST', { month: NEXT_MONTH });
+  const copiedBudgets = await request('/finance/budgets/copy-previous', owner.accessToken, 'POST', { month: NEXT_MONTH });
+  const nextSummaryAfter = await request(`/finance/summary?month=${NEXT_MONTH}`, owner.accessToken);
+  assert(
+    nextSummaryBefore.data.copyableBudgets?.sourceMonth === MONTH &&
+      nextSummaryBefore.data.copyableBudgets?.count >= 1 &&
+      memberCopyBudgets.status === 403 &&
+      copiedBudgets.status === 201 && copiedBudgets.data.sourceMonth === MONTH && copiedBudgets.data.copied >= 1 &&
+      copiedBudgets.data.budgets.some((one) => one.categoryId === food.id && closeEnough(one.amount, 300)) &&
+      nextSummaryAfter.data.copyableBudgets === null,
+    '新月份可一键沿用最近历史月份的预算（成员 403），沿用后 copyableBudgets 归空',
+  );
+  for (const item of copiedBudgets.data.budgets) {
+    await request(`/finance/budgets/${item.id}?expectedVersion=${item.version}`, owner.accessToken, 'DELETE');
+  }
+
+  // Beancount 账本导出（全量与按月）
+  const anonExport = await fetch(`${BASE}/finance/export/beancount`);
+  const fullExport = await fetch(`${BASE}/finance/export/beancount`, {
+    headers: { Authorization: `Bearer ${owner.accessToken}` },
+  });
+  const fullText = await fullExport.text();
+  const monthExport = await fetch(`${BASE}/finance/export/beancount?month=${MONTH}`, {
+    headers: { Authorization: `Bearer ${member.accessToken}` },
+  });
+  const monthText = await monthExport.text();
+  assert(
+    anonExport.status === 401 &&
+      fullExport.status === 200 && fullExport.headers.get('content-type')?.includes('text/plain') &&
+      fullText.includes('option "operating_currency" "CNY"') &&
+      fullText.includes('open Equity:Opening-Balances CNY') &&
+      fullText.includes('balance ') &&
+      !fullText.includes('其他家庭账户') &&
+      monthExport.status === 200 && monthText.includes(`${MONTH} 月初结转`),
+    'Beancount 导出：未登录 401，本家庭全量与按月账本格式完整且严格隔离跨家庭账户',
+  );
+
   console.log('\n家庭财务与 Hermes 记账回归测试全部通过');
 } finally {
   await db.query('DELETE FROM finance_categories WHERE id = $1', [other.categoryId]);

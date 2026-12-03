@@ -530,3 +530,17 @@ King 用真实微信账单导入后提出：流水只能撤销不能改、分类
 4. `packages/shared` 里把 `isPercentEntity` 改成导出（原来是内部函数），供 web 的详情面板复用，没有再抄一份。
 5. lint：0 error，40 条 warning 全是 API 里 35 个早就超过 400 行的文件的 `max-lines`（本批没新增；`finance.module.ts` 仍在线内；web 0 warning）。指令写的「0 警告」要拆这 35 个文件，不在本批范围。
 
+
+---
+
+## 9. Phase L 日常体验增强与 Beancount 导出（2026-12-02）
+
+对照 Beancount、Actual Budget、Maybe Finance 与钱迹，保持 `finance` 编译期插件隔离不变（零内核改动、零新增第三方 npm 依赖），补齐 5 项高频体验与互操作能力：
+
+| 项 | 实现要点 |
+| --- | --- |
+| **L1 概览页本月花销构成** | 后端 `GET /finance/summary` 的 `categorySpending` 按支出金额降序输出；前端抽离 `finance-overview.tsx`，展示横向分段比例条与各分类占比，点击任意分类直接切到「流水」并预筛该分类支出 |
+| **L2 微信 `.xlsx` 账单直传** | 新增 `apps/api/src/finance/import/xlsx.ts`（基于 Node 原生 `node:zlib`，支持 `sharedStrings`、`inlineStr`、注音剔除、稀疏列、浮点规整与 Excel 1900 序列日期，内置单条目与总解压大小上限防压缩炸弹）；微信与通用表格导入无需手工另存为 CSV |
+| **L3 账户核对余额与一键平账** | 迁移 `AddFinanceBalanceAdjustments1785234800000` 为 `finance_transactions.type` 新增 `'adjustment'`（`categoryId IS NULL`）；`POST /finance/accounts/:id/reconcile`（`manage_finance`，行锁 + 幂等）按真实余额（信用卡按真实欠款）自动落平账分录，修正账户与总余额但不计入当月日常收支和分类预算；仅管理员可在流水中编辑备注或删除恢复 |
+| **L4 月度预算一键沿用历史月份** | `GET /finance/summary` 新增 `copyableBudgets { sourceMonth, count }`；`POST /finance/budgets/copy-previous`（`manage_finance`）从最近一个设过预算的历史月份补齐当月尚未设置的在用支出分类，不覆盖当月已有预算 |
+| **L5 导出 `.beancount` 纯文本账本** | 新增纯函数 `finance-beancount.ts` 与 `GET /finance/export/beancount`（支持全量导出及 `?month=YYYY-MM` 按月结转导出）：自动映射 `Assets:* / Liabilities:CreditCard:* / Expenses:* / Income:* / Equity:*` 合规科目名、期初余额、四类分录双向配平及次日 `balance` 余额核对断言，可直接交由 Beancount / Fava 分析归档 |

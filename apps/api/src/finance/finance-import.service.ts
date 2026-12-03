@@ -31,6 +31,7 @@ import {
   type ParsedStatement,
 } from './import/import-parser';
 import { normalizeMerchant } from './import/merchant-rules';
+import { isZipBuffer } from './import/xlsx';
 
 const PREVIEW_MINUTES = 30;
 const SOURCE_LABELS = { alipay: '支付宝', wechat: '微信', csv: '通用 CSV' } as const;
@@ -63,6 +64,10 @@ export class FinanceImportService {
     assertCapability(user, 'record_finance');
     if (!file) throw new BadRequestException('没有收到文件');
     if (file.size > IMPORT_MAX_BYTES) throw new PayloadTooLargeException(IMPORT_TOO_LARGE);
+    const fileName = decodeFileName(file.originalname);
+    if (fileName.toLowerCase().endsWith('.xlsx') && !isZipBuffer(file.buffer)) {
+      throw new BadRequestException('这不是有效的 xlsx 表格文件（可能已损坏）');
+    }
     const account = await this.requireAccount(this.dataSource.manager, body.accountId, user.householdId);
     const now = this.clock.now();
     // 顺手清掉本家庭过期没人管的预览（只清解析结果，批次记录留着，算放弃）
@@ -94,7 +99,7 @@ export class FinanceImportService {
       this.imports.create({
         householdId: user.householdId,
         source: body.source,
-        fileName: decodeFileName(file.originalname),
+        fileName,
         accountId: account.id,
         status: 'previewing',
         totalRows: preview.stage === 'ready' ? preview.rows.length : 0,

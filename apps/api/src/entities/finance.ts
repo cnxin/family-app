@@ -27,7 +27,8 @@ export type FinanceTransactionType =
   | 'expense'
   | 'income'
   | 'transfer'
-  | 'reversal';
+  | 'reversal'
+  | 'adjustment';
 
 export type FinanceTransactionSourceType =
   | 'manual'
@@ -209,7 +210,7 @@ export class FinanceCategory {
 @Entity('finance_transactions')
 @Check(
   'CHK_finance_transactions_type',
-  `"type" IN ('expense', 'income', 'transfer', 'reversal')`,
+  `"type" IN ('expense', 'income', 'transfer', 'reversal', 'adjustment')`,
 )
 @Check(
   'CHK_finance_transactions_source_type',
@@ -219,7 +220,7 @@ export class FinanceCategory {
 @Check('CHK_finance_transactions_currency', `"currency" = 'CNY'`)
 @Check(
   'CHK_finance_transactions_category',
-  `("type" IN ('expense', 'income') AND "categoryId" IS NOT NULL) OR ("type" IN ('transfer', 'reversal'))`,
+  `("type" IN ('expense', 'income') AND "categoryId" IS NOT NULL) OR ("type" IN ('transfer', 'reversal')) OR ("type" = 'adjustment' AND "categoryId" IS NULL)`,
 )
 @Check(
   'CHK_finance_transactions_reversal',

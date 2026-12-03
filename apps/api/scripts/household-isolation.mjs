@@ -903,6 +903,23 @@ try {
     request(`/finance/transactions?memberId=${ownEntry.body.data.actorId}`, foreignToken),
   ]);
   const stillThere = await request(`/finance/transactions/${ownEntry.body.data.id}`, defaultToken, 'PATCH', { note: '还是我的' });
+  const crossReconcile = await request(
+    `/finance/accounts/${editAccount.body.data.id}/reconcile`,
+    defaultToken,
+    'POST',
+    { actualBalance: 999, idempotencyKey: randomUUID() },
+  );
+  // foreignOwner 在下方建立后再测跨家庭 reconcile 404；这里先用 foreignToken 验 403，再用 defaultToken 验别人家账户 404
+  const foreignMemberReconcile = await request(
+    `/finance/accounts/${editAccount.body.data.id}/reconcile`,
+    foreignToken,
+    'POST',
+    { actualBalance: 999, idempotencyKey: randomUUID() },
+  );
+  const foreignExport = await fetch(`${BASE}/finance/export/beancount`, {
+    headers: { Authorization: `Bearer ${foreignToken}` },
+  });
+  const foreignBeanText = await foreignExport.text();
   await request(`/finance/transactions/${ownEntry.body.data.id}`, defaultToken, 'DELETE');
   await request(`/finance/accounts/${editAccount.body.data.id}`, defaultToken, 'PATCH', {
     isActive: false,
@@ -912,8 +929,10 @@ try {
     ownEntry.status === 201 && crossEdit[0].status === 404 && crossEdit[1].status === 404 &&
       crossEdit[2].status === 201 && crossEdit[2].body.data.done === 0 && crossEdit[2].body.data.skipped[0]?.reason === '财务流水不存在' &&
       crossEdit[3].status === 404 && crossEdit[4].status === 200 && crossEdit[4].body.data.length === 0 &&
-      stillThere.status === 200 && stillThere.body.data.title === '默认家庭的一笔',
-    '流水编辑只在本家庭：别人家的流水改、删 404；批量删只会跳过（「不存在」）；改到别人家的账户 404；按成员筛不出别人家的',
+      stillThere.status === 200 && stillThere.body.data.title === '默认家庭的一笔' &&
+      crossReconcile.status === 201 && foreignMemberReconcile.status === 403 &&
+      foreignExport.status === 200 && !foreignBeanText.includes('默认家庭的一笔') && !foreignBeanText.includes(editAccount.body.data.name),
+    '流水编辑与账本导出只在本家庭：别人家的流水改、删 404；别人家导出 Beancount 不含本家庭账户与流水',
   );
 
   // J2 助理原话：两边各记一条，互相列不出、删不掉

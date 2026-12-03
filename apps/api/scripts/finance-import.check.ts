@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { deflateRawSync } from 'node:zlib';
+import { formatBeancountLedger, sanitizeBeancountSegment } from '../src/finance/finance-beancount';
 import { decodeText, decodeUnknown, parseCsv } from '../src/finance/import/csv';
 import { IMPORT_MAX_ROWS, STATEMENT_FORMATS } from '../src/finance/import/import-formats';
 import {
@@ -201,6 +203,198 @@ check('解析时就清洗：微信「/」商品说明清成空，商户不变；
   assert.deepEqual(suggest('某某', '珍珠奶茶'), { systemKey: 'expense_food' });
   assert.deepEqual(suggest('小区充电桩'), { systemKey: 'expense_transport' });
   assert.deepEqual(suggest('柯桥东升路停车场-停车缴费-浙AGS6398'), { systemKey: 'expense_transport' });
+});
+
+/** 组装最小标准 ZIP / XLSX 二进制（用于测试解析器，零外部依赖）。 */
+function buildZip(files: { name: string; content: string; encrypted?: boolean }[]): Buffer {
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const file of files) {
+    const nameBuf = Buffer.from(file.name, 'utf8');
+    const raw = Buffer.from(file.content, 'utf8');
+    const comp = deflateRawSync(raw);
+    const flags = file.encrypted ? 0x01 : 0x00;
+    const local = Buffer.alloc(30 + nameBuf.length + comp.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(flags, 6);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(comp.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    nameBuf.copy(local, 30);
+    comp.copy(local, 30 + nameBuf.length);
+    locals.push(local);
+
+    const central = Buffer.alloc(46 + nameBuf.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(flags, 8);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(comp.length, 20);
+    central.writeUInt32LE(raw.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    nameBuf.copy(central, 46);
+    centrals.push(central);
+    offset += local.length;
+  }
+  const cdSize = centrals.reduce((sum, one) => sum + one.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(files.length, 8);
+  eocd.writeUInt16LE(files.length, 10);
+  eocd.writeUInt32LE(cdSize, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, ...centrals, eocd]);
+}
+
+console.log('XLSX 零依赖解析器');
+check('sharedStrings、注音剔除、稀疏列、浮点规整：微信 xlsx 直接读出', () => {
+  const xlsx = buildZip([
+    {
+      name: 'xl/workbook.xml',
+      content: '<workbook><sheets><sheet name="账单" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    },
+    {
+      name: 'xl/_rels/workbook.xml.rels',
+      content: '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    },
+    {
+      name: 'xl/sharedStrings.xml',
+      content:
+        '<sst>' +
+        ['微信支付账单明细', '交易时间', '交易类型', '交易对方', '商品', '收/支', '金额(元)', '支付方式', '当前状态', '交易单号']
+          .map((s) => `<si><t>${s}</t></si>`)
+          .join('') +
+        '<si><t>2026-09-15 12:30:00</t></si>' +
+        '<si><r><t>商户</t></r><r><t>消费</t></r><rPh><t>SHXF</t></rPh></si>' +
+        '<si><t>美团-望京店</t></si>' +
+        '<si><t>午餐外卖</t></si>' +
+        '<si><t>支出</t></si>' +
+        '<si><t>零钱</t></si>' +
+        '<si><t>支付成功</t></si>' +
+        '<si><t>4200009999202609150001</t></si>' +
+        '</sst>',
+    },
+    {
+      name: 'xl/worksheets/sheet1.xml',
+      content:
+        '<worksheet><sheetData>' +
+        '<row r="1"><c r="A1" t="s"><v>0</v></c></row>' +
+        '<row r="2">' +
+        ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']
+          .map((col, idx) => `<c r="${col}2" t="s"><v>${idx + 1}</v></c>`)
+          .join('') +
+        '</row>' +
+        '<row r="3">' +
+        '<c r="A3" t="s"><v>10</v></c>' +
+        '<c r="B3" t="s"><v>11</v></c>' +
+        '<c r="C3" t="s"><v>12</v></c>' +
+        '<c r="D3" t="s"><v>13</v></c>' +
+        '<c r="E3" t="s"><v>14</v></c>' +
+        '<c r="F3"><v>36.800000000000004</v></c>' +
+        '<c r="G3" t="s"><v>15</v></c>' +
+        '<c r="H3" t="s"><v>16</v></c>' +
+        '<c r="I3" t="s"><v>17</v></c>' +
+        '</row>' +
+        '</sheetData></worksheet>',
+    },
+  ]);
+  const parsed = parseStatement(xlsx, 'wechat');
+  assert.equal(parsed.rows.length, 1);
+  assert.deepEqual(
+    [parsed.rows[0].occurredOn, parsed.rows[0].platformCategory, parsed.rows[0].merchant, parsed.rows[0].amount, parsed.rows[0].externalId],
+    ['2026-09-15', '商户消费', '美团-望京店', 36.8, '4200009999202609150001'],
+  );
+});
+check('inlineStr 与 Excel 1900 序列日期识别；非工作表 zip 与加密 zip 报错清晰', () => {
+  const genericXlsx = buildZip([
+    {
+      name: 'xl/styles.xml',
+      content: '<styleSheet><cellXfs><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>',
+    },
+    {
+      name: 'xl/worksheets/sheet1.xml',
+      content:
+        '<worksheet><sheetData>' +
+        '<row r="1"><c r="A1" t="inlineStr"><is><t>日期</t></is></c><c r="B1" t="inlineStr"><is><t>金额</t></is></c><c r="C1" t="inlineStr"><is><t>对方</t></is></c></row>' +
+        '<row r="2"><c r="A2" s="1"><v>46295</v></c><c r="B2"><v>-25.5</v></c><c r="C2" t="inlineStr"><is><t>星巴克</t></is></c></row>' +
+        '</sheetData></worksheet>',
+    },
+  ]);
+  const table = readGenericTable(genericXlsx);
+  const parsed = parseGenericRows(table, { occurredOn: 0, amount: 1, direction: null, merchant: 2, note: null, externalId: null });
+  assert.equal(parsed.rows.length, 1);
+  assert.equal(parsed.rows[0].occurredOn, '2026-09-30');
+  assert.equal(parsed.rows[0].amount, 25.5);
+  assert.equal(parsed.rows[0].direction, 'expense');
+
+  const notXlsxZip = buildZip([{ name: 'statement.csv', content: '日期,金额\n2026-09-01,1\n' }]);
+  assert.throws(() => parseStatement(notXlsxZip, 'wechat'), /先解压/);
+
+  const encryptedZip = buildZip([{ name: 'xl/worksheets/sheet1.xml', content: '<worksheet/>', encrypted: true }]);
+  assert.throws(() => parseStatement(encryptedZip, 'wechat'), /密码/);
+});
+
+console.log('Beancount 纯函数导出');
+check('科目命名规整、重名去重、四类流水双腿严格配平为 0、期末余额断言与按月结转', () => {
+  assert.equal(sanitizeBeancountSegment('7-Eleven 便利店'), 'A7-Eleven-便利店');
+  assert.equal(sanitizeBeancountSegment('icloud'), 'Icloud');
+  assert.equal(sanitizeBeancountSegment('日常银行卡（招行）'), '日常银行卡-招行');
+
+  const bean = formatBeancountLedger({
+    householdName: '测试小家',
+    exportedOn: '2026-10-20',
+    accounts: [
+      { id: 'a1', name: '日常现金', type: 'cash', openingBalance: 500, isActive: true },
+      { id: 'a2', name: '招行信用卡', type: 'credit', openingBalance: -200, isActive: true },
+      { id: 'a3', name: '日常现金', type: 'cash', openingBalance: 0, isActive: false },
+    ],
+    categories: [
+      { id: 'c1', name: '餐饮', kind: 'expense' },
+      { id: 'c2', name: '工资', kind: 'income' },
+    ],
+    transactions: [
+      {
+        id: 't1', type: 'expense', amount: 88.5, title: '晚饭', merchant: '美团', note: '外卖',
+        occurredOn: '2026-10-05', actorName: '妈妈', externalId: 'WX001', categoryId: 'c1',
+        postings: [{ accountId: 'a1', delta: -88.5 }],
+      },
+      {
+        id: 't2', type: 'income', amount: 3000, title: '发工资', merchant: null, note: null,
+        occurredOn: '2026-10-10', actorName: '爸爸', externalId: null, categoryId: 'c2',
+        postings: [{ accountId: 'a1', delta: 3000 }],
+      },
+      {
+        id: 't3', type: 'transfer', amount: 200, title: '还信用卡', merchant: null, note: null,
+        occurredOn: '2026-10-12', actorName: '爸爸', externalId: null, categoryId: null,
+        postings: [{ accountId: 'a1', delta: -200 }, { accountId: 'a2', delta: 200 }],
+      },
+      {
+        id: 't4', type: 'adjustment', amount: 11.5, title: '余额平账', merchant: null, note: '核对零钱',
+        occurredOn: '2026-10-15', actorName: '爸爸', externalId: null, categoryId: null,
+        postings: [{ accountId: 'a1', delta: -11.5 }],
+      },
+    ],
+  });
+
+  assert.match(bean, /open Assets:Cash:日常现金 CNY/);
+  assert.match(bean, /open Assets:Cash:日常现金-2 CNY ; 已停用/);
+  assert.match(bean, /2026-10-21 balance Assets:Cash:日常现金 {2}3200\.00 CNY/);
+  assert.match(bean, /2026-10-21 balance Liabilities:CreditCard:招行信用卡 {2}0\.00 CNY/);
+
+  // 每一个交易块的 CNY 分录加起来必须严格等于 0
+  const blocks = bean.split(/\n\n+/).filter((block) => /^\d{4}-\d{2}-\d{2} \*/.test(block));
+  assert.equal(blocks.length, 6);
+  for (const block of blocks) {
+    const legs = [...block.matchAll(/^\s+[A-Z][\w:-]*[^\s]*\s+(-?\d+\.\d{2}) CNY$/gm)].map((m) => Number(m[1]));
+    assert.ok(legs.length >= 2, `分录不少于两条: ${block}`);
+    const sum = Math.round(legs.reduce((acc, v) => acc + v, 0) * 100) / 100;
+    assert.equal(sum, 0, `交易块未配平: ${block}`);
+  }
 });
 
 console.log(`账单导入解析单测全部通过（${passed} 条）`);

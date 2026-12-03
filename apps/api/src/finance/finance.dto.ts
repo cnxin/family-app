@@ -25,7 +25,7 @@ const ACCOUNT_TYPES: FinanceAccountType[] = [
   'credit',
 ];
 
-const TRANSACTION_TYPES: Exclude<FinanceTransactionType, 'reversal'>[] = [
+const TRANSACTION_TYPES: ('expense' | 'income' | 'transfer')[] = [
   'expense',
   'income',
   'transfer',
@@ -39,7 +39,7 @@ export class FinanceMonthQueryDto {
 
 export class FinanceTransactionQueryDto extends FinanceMonthQueryDto {
   @IsOptional()
-  @IsIn(['expense', 'income', 'transfer', 'reversal'])
+  @IsIn(['expense', 'income', 'transfer', 'reversal', 'adjustment'])
   type?: FinanceTransactionType;
 
   @IsOptional()
@@ -195,7 +195,7 @@ export class UpdateFinanceCategoryDto {
 
 export class CreateFinanceTransactionDto {
   @IsIn(TRANSACTION_TYPES)
-  type: Exclude<FinanceTransactionType, 'reversal'>;
+  type: 'expense' | 'income' | 'transfer';
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)

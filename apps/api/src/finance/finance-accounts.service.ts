@@ -5,17 +5,27 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import type { ReconcileFinanceAccountBody } from '@family/contracts';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { recordActivity } from '../activities/activity-log';
+import { assertCapability } from '../auth/capabilities';
 import { JwtUser } from '../auth/jwt.guard';
-import { FinanceAccount, FinanceCategory, FinanceCategoryKind } from '../entities';
+import { fingerprint } from '../common/fingerprint';
+import {
+  FinanceAccount,
+  FinanceCategory,
+  FinanceCategoryKind,
+  FinancePosting,
+  FinanceTransaction,
+} from '../entities';
 import type {
   CreateFinanceAccountDto,
   CreateFinanceCategoryDto,
   UpdateFinanceAccountDto,
   UpdateFinanceCategoryDto,
 } from './finance.dto';
-import { money, normalized } from './finance.helpers';
+import { assertDate, money, normalized } from './finance.helpers';
+import { FinanceService } from './finance.service';
 
 const DEFAULT_CATEGORIES: {
   systemKey: string;
@@ -90,6 +100,14 @@ function isUniqueViolation(error: unknown) {
     (error as { code?: string }).code === '23505';
 }
 
+function formatReconcileAmount(type: FinanceAccount['type'], value: number) {
+  if (type === 'credit') {
+    if (value < 0) return `欠 ¥${(-value).toFixed(2)}`;
+    return value === 0 ? '已还清' : `多还 ¥${value.toFixed(2)}`;
+  }
+  return `${value < 0 ? '-' : ''}¥${Math.abs(value).toFixed(2)}`;
+}
+
 /** 账户与分类：增改查、默认分类、余额与信用卡字段（J7.2 从 FinanceService 拆出）。 */
 @Injectable()
 export class FinanceAccountsService {
@@ -99,6 +117,7 @@ export class FinanceAccountsService {
     @InjectRepository(FinanceCategory)
     private readonly categories: Repository<FinanceCategory>,
     private readonly dataSource: DataSource,
+    private readonly financeService: FinanceService,
   ) {}
 
   async listAccounts(user: JwtUser, includeInactive = false) {
@@ -164,6 +183,95 @@ export class FinanceAccountsService {
     }
     const balances = await this.accountBalances(user.householdId);
     return presentAccount(account, balances.get(account.id) ?? money(account.openingBalance));
+  }
+
+  /**
+   * 核对账户余额：按真实余额与当前账面余额的差值落一笔 adjustment 平账流水（幂等，不计入当月日常收支与预算）。
+   */
+  async reconcileAccount(id: string, body: ReconcileFinanceAccountBody, user: JwtUser) {
+    assertCapability(user, 'manage_finance');
+    const occurredOn = body.occurredOn ?? (await this.financeService.today(user.householdId));
+    assertDate(occurredOn);
+    const actual = money(body.actualBalance);
+    const note = normalized(body.note);
+    const requestFingerprint = fingerprint({
+      action: 'reconcile_account',
+      accountId: id,
+      actualBalance: actual.toFixed(2),
+      note,
+      occurredOn,
+    });
+    return this.dataSource.transaction(async (manager) => {
+      await this.financeService.lockIdempotency(manager, user.householdId, body.idempotencyKey);
+      const locked = await manager
+        .getRepository(FinanceAccount)
+        .createQueryBuilder('account')
+        .where('account.id = :id AND account.householdId = :householdId', { id, householdId: user.householdId })
+        .setLock('pessimistic_write')
+        .getOne();
+      if (!locked) throw new NotFoundException('财务账户不存在');
+      if (!locked.isActive) throw new BadRequestException('停用的账户不能核对余额，请先启用');
+
+      const txRepo = manager.getRepository(FinanceTransaction);
+      const existing = await txRepo.findOneBy({
+        householdId: user.householdId,
+        idempotencyKey: body.idempotencyKey,
+      });
+      if (existing) {
+        if (existing.requestFingerprint !== requestFingerprint) {
+          throw new ConflictException('幂等键已用于另一笔不同的财务流水');
+        }
+        const balance = await this.singleAccountBalance(manager, locked);
+        const loaded = await manager.getRepository(FinanceAccount).findOneByOrFail({ id, householdId: user.householdId });
+        const transaction = await this.financeService.findTransaction(existing.id, user.householdId, manager);
+        return { account: presentAccount(loaded, balance), transaction };
+      }
+
+      const current = await this.singleAccountBalance(manager, locked);
+      const delta = money(actual - current);
+      if (delta === 0) throw new BadRequestException('当前账面余额已经与实际一致，无需平账');
+
+      const autoNote = `核对前 ${formatReconcileAmount(locked.type, current)} → 实际 ${formatReconcileAmount(locked.type, actual)}`;
+      const savedTx = await txRepo.save(
+        txRepo.create({
+          householdId: user.householdId,
+          type: 'adjustment',
+          amount: Math.abs(delta).toFixed(2),
+          currency: 'CNY',
+          title: locked.type === 'credit' ? '核对信用卡欠款' : '余额平账',
+          note: note ? `${autoNote} · ${note}`.slice(0, 1000) : autoNote,
+          occurredOn,
+          categoryId: null,
+          actorId: user.memberId,
+          actorName: user.name,
+          sourceType: 'manual',
+          sourceId: locked.id,
+          idempotencyKey: body.idempotencyKey,
+          requestFingerprint,
+          reversalOfId: null,
+        }),
+      );
+      const postings = manager.getRepository(FinancePosting);
+      await postings.save(
+        postings.create({
+          householdId: user.householdId,
+          transactionId: savedTx.id,
+          accountId: locked.id,
+          delta: delta.toFixed(2),
+        }),
+      );
+      await recordActivity(manager, user, {
+        module: 'finance',
+        action: 'finance_account_reconciled',
+        summary: `${user.name}核对了账户「${locked.name}」的余额`,
+        detail: autoNote,
+        targetPath: '/house/finance',
+        metadata: { accountId: locked.id, transactionId: savedTx.id, delta },
+      });
+      const loaded = await manager.getRepository(FinanceAccount).findOneByOrFail({ id, householdId: user.householdId });
+      const transaction = await this.financeService.findTransaction(savedTx.id, user.householdId, manager);
+      return { account: presentAccount(loaded, actual), transaction };
+    });
   }
 
   async listCategories(user: JwtUser, includeInactive = false) {
@@ -239,6 +347,14 @@ export class FinanceAccountsService {
           .execute();
       }
     });
+  }
+
+  private async singleAccountBalance(manager: EntityManager, account: FinanceAccount) {
+    const rows = (await manager.query(
+      `SELECT COALESCE(SUM(delta), 0) AS sum FROM "finance_postings" WHERE "accountId" = $1`,
+      [account.id],
+    )) as { sum: string }[];
+    return money(money(account.openingBalance) + money(rows[0]?.sum));
   }
 
   private async accountBalances(householdId: string) {

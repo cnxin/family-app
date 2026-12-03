@@ -30,12 +30,12 @@ import { ZodBody, ZodParam } from '../common/zod';
 import { FinanceImportService } from './finance-import.service';
 import { IMPORT_MAX_BYTES, IMPORT_TOO_LARGE } from './import/import-formats';
 
-/** 只收 csv：支付宝的邮件附件是 zip，要先解压；微信新版导出 xlsx 的话另存为 csv。 */
-function csvOnly(_request: unknown, file: Express.Multer.File, callback: (error: Error | null, accept: boolean) => void) {
+/** 收 csv 与 xlsx：支付宝 / 微信邮件里的压缩包是 zip，要先解压；旧版二进制 .xls 提示另存为 xlsx 或 csv。 */
+function statementFileFilter(_request: unknown, file: Express.Multer.File, callback: (error: Error | null, accept: boolean) => void) {
   const name = file.originalname.toLowerCase();
-  if (name.endsWith('.zip')) return callback(new BadRequestException('这是 zip 压缩包：先解压，上传里面的 csv'), false);
-  if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
-    return callback(new BadRequestException('这是 Excel 文件：用 Excel / WPS 另存为 csv 再上传'), false);
+  if (name.endsWith('.zip')) return callback(new BadRequestException('这是 zip 压缩包：先解压，上传里面的 xlsx 或 csv'), false);
+  if (name.endsWith('.xls')) {
+    return callback(new BadRequestException('这是旧版 .xls 文件：用 Excel / WPS 另存为 xlsx 或 csv 再上传'), false);
   }
   return callback(null, true);
 }
@@ -68,7 +68,7 @@ export class FinanceImportController {
   @Post()
   @UseInterceptors(
     ImportTooLargeMessage,
-    FileInterceptor('file', { storage: memoryStorage(), fileFilter: csvOnly, limits: multipartLimits({ fileSize: IMPORT_MAX_BYTES }) }),
+    FileInterceptor('file', { storage: memoryStorage(), fileFilter: statementFileFilter, limits: multipartLimits({ fileSize: IMPORT_MAX_BYTES }) }),
   )
   upload(
     @ZodBody(createFinanceImportBody) body: CreateFinanceImportBody,

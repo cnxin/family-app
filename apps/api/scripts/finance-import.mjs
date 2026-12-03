@@ -3,6 +3,7 @@
 // 5 MB / 5000 行上限、预览过期 410、导入记录。
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { deflateRawSync } from 'node:zlib';
 import pg from 'pg';
 
 const { Client } = pg;
@@ -23,6 +24,65 @@ function assert(condition, message) {
 
 const round = (value) => Math.round(value * 100) / 100;
 const fixture = (name) => readFileSync(new URL(name, FIXTURES));
+
+function buildMiniXlsx(rows) {
+  const entries = [
+    {
+      name: 'xl/worksheets/sheet1.xml',
+      content:
+        '<worksheet><sheetData>' +
+        rows
+          .map(
+            (row, rIdx) =>
+              `<row r="${rIdx + 1}">` +
+              row
+                .map((cell, cIdx) => `<c r="${String.fromCharCode(65 + cIdx)}${rIdx + 1}" t="inlineStr"><is><t>${cell}</t></is></c>`)
+                .join('') +
+              '</row>',
+          )
+          .join('') +
+        '</sheetData></worksheet>',
+    },
+  ];
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const nameBuf = Buffer.from(entry.name, 'utf8');
+    const raw = Buffer.from(entry.content, 'utf8');
+    const comp = deflateRawSync(raw);
+    const local = Buffer.alloc(30 + nameBuf.length + comp.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(comp.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(nameBuf.length, 26);
+    nameBuf.copy(local, 30);
+    comp.copy(local, 30 + nameBuf.length);
+    locals.push(local);
+    const central = Buffer.alloc(46 + nameBuf.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(comp.length, 20);
+    central.writeUInt32LE(raw.length, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    central.writeUInt32LE(offset, 42);
+    nameBuf.copy(central, 46);
+    centrals.push(central);
+    offset += local.length;
+  }
+  const cdSize = centrals.reduce((sum, one) => sum + one.length, 0);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cdSize, 12);
+  eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, ...centrals, eocd]);
+}
 
 async function request(path, token, method = 'GET', body) {
   const response = await fetch(`${BASE}${path}`, {
@@ -294,17 +354,36 @@ try {
     noFile: await upload(member.accessToken, { source: 'wechat', accountId: wallet.id }),
     badSource: await upload(member.accessToken, { source: 'bank', accountId: wallet.id }, wechatFile),
     zip: await upload(member.accessToken, { source: 'alipay', accountId: wallet.id }, Buffer.from('PK\x03\x04'), '支付宝账单.zip'),
-    excel: await upload(member.accessToken, { source: 'wechat', accountId: wallet.id }, Buffer.from('x'), '微信账单.xlsx'),
+    oldXls: await upload(member.accessToken, { source: 'wechat', accountId: wallet.id }, Buffer.from('x'), '微信账单.xls'),
+    badXlsx: await upload(member.accessToken, { source: 'wechat', accountId: wallet.id }, Buffer.from('x'), '微信账单.xlsx'),
     wrongSource: await upload(member.accessToken, { source: 'wechat', accountId: wallet.id }, fixture('alipay-sample.csv')),
     anonymous: await upload(null, { source: 'wechat', accountId: wallet.id }, wechatFile),
   };
   assert(
     invalid.missingAccount.status === 404 && invalid.inactiveAccount.status === 404 && invalid.noFile.status === 400 &&
       invalid.badSource.status === 400 && invalid.zip.status === 400 && invalid.zip.error.message.includes('先解压') &&
-      invalid.excel.status === 400 && invalid.excel.error.message.includes('另存为 csv') &&
+      invalid.oldXls.status === 400 && invalid.oldXls.error.message.includes('另存为 xlsx 或 csv') &&
+      invalid.badXlsx.status === 400 && invalid.badXlsx.error.message.includes('不是有效的 xlsx') &&
       invalid.wrongSource.status === 400 && invalid.wrongSource.error.message.includes('不像是微信导出的账单') &&
       invalid.anonymous.status === 401,
-    '不存在 / 停用的账户 404；没带文件、来源不对 400；zip 提示先解压、Excel 提示另存为 csv；支付宝文件选成微信说清楚；未登录 401',
+    '不存在 / 停用的账户 404；没带文件、来源不对 400；zip 提示先解压、旧 xls 提示另存为 xlsx 或 csv、损坏 xlsx 400；支付宝文件选成微信说清楚；未登录 401',
+  );
+
+  console.log('6b. 微信新版 .xlsx 账单直接上传与确认');
+  const xlsxWallet = await newAccount('微信XLSX零钱', 'wechat');
+  const xlsxBuffer = buildMiniXlsx([
+    ['微信支付账单明细'],
+    ['交易时间', '交易类型', '交易对方', '商品', '收/支', '金额(元)', '支付方式', '当前状态', '交易单号'],
+    ['2026-09-18 09:15:00', '商户消费', '瑞幸咖啡', '生椰拿铁', '支出', '¥13.50', '零钱', '支付成功', `XLSX_${suffix}_1`],
+    ['2026-09-19 18:20:00', '微信红包', '家人红包', '/', '收入', '¥66.00', '零钱', '已存入零钱', `XLSX_${suffix}_2`],
+  ]);
+  const xlsxPreview = await upload(member.accessToken, { source: 'wechat', accountId: xlsxWallet.id }, xlsxBuffer, '微信支付账单.xlsx');
+  const xlsxCommit = xlsxPreview.data ? await commit(xlsxPreview.data.id) : null;
+  assert(
+    xlsxPreview.status === 201 && xlsxPreview.data.stage === 'ready' && xlsxPreview.data.stats.total === 2 &&
+      xlsxPreview.data.stats.suggested === 2 && xlsxCommit?.status === 201 && xlsxCommit.data.imported === 2 &&
+      (await balanceOf(xlsxWallet.id)) === 52.5,
+    '微信 .xlsx 无需另存为 csv 直接解析预览并确认入库，余额 +52.50',
   );
 
   console.log('7. 上限：5 MB、5000 行');

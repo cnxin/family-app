@@ -21,6 +21,7 @@ import {
 import { FinanceScreenshotModule } from './finance-screenshot.controller';
 import { FinanceService } from './finance.service';
 import { FinanceAccountsService } from './finance-accounts.service';
+import { FinanceBeancountService } from './finance-beancount.service';
 import { FinanceBudgetsService } from './finance-budgets.service';
 import { financeFacade } from './finance.facade';
 import { PluginFacadeRegistry } from '../system/plugin-facades.registry';
@@ -68,6 +69,7 @@ export class FinanceFacadeProvider implements OnModuleInit {
   providers: [
     FinanceService,
     FinanceAccountsService,
+    FinanceBeancountService,
     FinanceBudgetsService,
     FinanceEditService,
     FinanceImportService,
