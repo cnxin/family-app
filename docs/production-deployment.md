@@ -98,6 +98,40 @@ docker compose -f docker-compose.dev.yml -f docker-compose.local-agent.yml up -d
 
 ## 3. 校验并启动
 
+### 方式 A（推荐 NAS 使用）：直接拉取 CI 发布的 GHCR 成品镜像
+
+`main` 分支每次通过全套静态检查、API 黑盒测试、Playwright 回归与镜像冒烟校验后，GitHub Actions 会自动将 `family-app-api`、`family-app-web`、`family-app-backup-worker` 推送至 `ghcr.io/cnxin/`（同时打上 `:latest` 与 `:sha-<短哈希>` 标签，并在镜像内写入 `org.opencontainers.image.revision`）。
+
+1. **首次在 NAS 上登录 GHCR**（私有仓库生成的包默认也是私有的；用只勾选 `read:packages` 权限的 GitHub Classic PAT 登录一次即可永久保存凭据）：
+
+   ```bash
+   echo "<只读 packages 的 GitHub PAT>" | docker login ghcr.io -u cnxin --password-stdin
+   ```
+
+2. **在 `deploy/.env.production` 中开启镜像前缀**（若直连 `ghcr.io` 慢，也可填加速前缀如 `ghcr.nju.edu.cn/cnxin/`）：
+
+   ```dotenv
+   IMAGE_PREFIX=ghcr.io/cnxin/
+   APP_VERSION=latest
+   ```
+
+3. **首次拉取并启动**（无需在 NAS 上执行耗内存的 `build`）：
+
+   ```bash
+   docker compose --env-file deploy/.env.production -f docker-compose.prod.yml config --quiet
+   docker compose --env-file deploy/.env.production -f docker-compose.prod.yml pull
+   docker compose --env-file deploy/.env.production -f docker-compose.prod.yml up -d --no-build
+   ```
+
+4. **后续每次改完代码合入 `main`、等 CI 绿灯后，同步升级到 NAS**：
+   `scripts/upgrade-prod.sh` 检测到 `IMAGE_PREFIX` 非空时会自动切换为拉取模式（或显式加 `--pull-images`），仍完整执行「打旧版回滚标签 → 备份数据库与附件 → 拉取编排与成品镜像 → 平滑切换与自动迁移 → 健康检查 → 修剪旧回滚标签」：
+
+   ```bash
+   ./scripts/upgrade-prod.sh
+   ```
+
+### 方式 B：在主机本地构建源码镜像（`IMAGE_PREFIX` 留空）
+
 ```bash
 docker compose --env-file deploy/.env.production \
   -f docker-compose.prod.yml config --quiet

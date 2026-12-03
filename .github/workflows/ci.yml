@@ -194,3 +194,81 @@ jobs:
         run: docker run --rm -e SITE_ADDRESS=:80 family-app-web:ci caddy validate --config /etc/caddy/Caddyfile
       - name: 静态产物在、旧客户端不在
         run: docker run --rm family-app-web:ci sh -c "test -f /srv/index.html && test ! -e /srv-legacy && echo 'web ok, no legacy'"
+
+  # 生产镜像发布：仅在 main 分支推送且静态检查、API 黑盒、Web 回归与镜像校验全部通过后，推送至 GHCR 供 NAS 直接拉取
+  publish-images:
+    name: 发布生产镜像（GHCR）
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, api-tests, web-tests, docker-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: 计算小写仓库所有者与标签
+        id: meta
+        run: |
+          owner=$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          short_sha=$(printf '%.7s' "${{ github.sha }}")
+          echo "owner=$owner" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$short_sha" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: 登录 GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 构建并推送 API 生产镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.prod
+          platforms: linux/amd64
+          push: true
+          build-args: GIT_COMMIT=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          tags: |
+            ghcr.io/${{ steps.meta.outputs.owner }}/family-app-api:latest
+            ghcr.io/${{ steps.meta.outputs.owner }}/family-app-api:sha-${{ steps.meta.outputs.short_sha }}
+            ghcr.io/${{ steps.meta.outputs.owner }}/family-app-api:${{ github.sha }}
+          cache-from: type=gha,scope=prod-api
+          cache-to: type=gha,mode=max,scope=prod-api
+      - name: 构建并推送 Web 生产镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.web
+          platforms: linux/amd64
+          push: true
+          build-args: GIT_COMMIT=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          tags: |
+            ghcr.io/${{ steps.meta.outputs.owner }}/family-app-web:latest
+            ghcr.io/${{ steps.meta.outputs.owner }}/family-app-web:sha-${{ steps.meta.outputs.short_sha }}
+            ghcr.io/${{ steps.meta.outputs.owner }}/family-app-web:${{ github.sha }}
+          cache-from: type=gha,scope=prod-web
+          cache-to: type=gha,mode=max,scope=prod-web
+      - name: 构建并推送 Backup Worker 镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.backup-worker
+          platforms: linux/amd64
+          push: true
+          build-args: GIT_COMMIT=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          tags: |
+            ghcr.io/${{ steps.meta.outputs.owner }}/family-app-backup-worker:latest
+            ghcr.io/${{ steps.meta.outputs.owner }}/family-app-backup-worker:sha-${{ steps.meta.outputs.short_sha }}
+            ghcr.io/${{ steps.meta.outputs.owner }}/family-app-backup-worker:${{ github.sha }}
+          cache-from: type=gha,scope=prod-backup-worker
+          cache-to: type=gha,mode=max,scope=prod-backup-worker

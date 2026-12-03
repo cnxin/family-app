@@ -54,6 +54,9 @@ COPY --chown=node:node --from=build /app/apps/api/dist ./dist
 
 RUN mkdir -p uploads && chown node:node uploads
 
+ARG GIT_COMMIT=unknown
+LABEL org.opencontainers.image.revision=$GIT_COMMIT
+
 USER node
 
 EXPOSE 3100

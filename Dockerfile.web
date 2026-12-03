@@ -25,4 +25,7 @@ FROM caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build-web /app/apps/web/dist /srv
 
+ARG GIT_COMMIT=unknown
+LABEL org.opencontainers.image.revision=$GIT_COMMIT
+
 EXPOSE 80 443 443/udp
