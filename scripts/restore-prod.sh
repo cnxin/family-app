@@ -15,6 +15,8 @@ if [ -n "${DOCKER_BIN:-}" ]; then
   :
 elif command -v docker >/dev/null 2>&1; then
   DOCKER_BIN=docker
+elif [ -x /usr/local/bin/docker ]; then
+  DOCKER_BIN=/usr/local/bin/docker
 elif [ -x /Applications/Docker.app/Contents/Resources/bin/docker ]; then
   DOCKER_BIN=/Applications/Docker.app/Contents/Resources/bin/docker
 else

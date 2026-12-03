@@ -11,7 +11,7 @@
     "plugins:check": "node scripts/check-plugins.mjs",
     "backup:dev": "sh scripts/backup-dev.sh",
     "backup:prod": "sh scripts/backup-prod.sh",
-    "backup:worker:check": "sh -n scripts/backup-worker.sh && sh -n scripts/backup-worker-entrypoint.sh && sh -n scripts/restore-prod.sh && sh -n scripts/upgrade-prod.sh",
+    "backup:worker:check": "sh -n scripts/backup-worker.sh && sh -n scripts/backup-worker-entrypoint.sh && sh -n scripts/backup-prod.sh && sh -n scripts/restore-prod.sh && sh -n scripts/upgrade-prod.sh && sh -n scripts/fix-linux-secret-perms.sh",
     "build:packages": "node scripts/build-packages.mjs",
     "demo": "corepack pnpm --filter api demo",
     "lint": "corepack pnpm --filter api lint && corepack pnpm --filter web lint && node scripts/check-secure-context.mjs",

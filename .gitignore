@@ -5,7 +5,8 @@ uploads/
 backups/
 backups-production/
 backups-managed/
-backups-production-managed/
+backups-production-managed/*
+!backups-production-managed/.gitkeep
 restore-preview/
 restore-preview-managed/
 deploy/.env.production
