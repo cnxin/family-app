@@ -102,7 +102,6 @@ test('320x568 对话框的关闭按钮够大（≥ 44×44），手指点得中',
   await page.goto('/schedule/polls?create=1');
   const close = page.getByRole('dialog').getByRole('button', { name: '关闭' });
   await expect(close).toBeVisible();
-  const box = await close.boundingBox();
-  expect(box!.width, '关闭按钮宽度').toBeGreaterThanOrEqual(44);
-  expect(box!.height, '关闭按钮高度').toBeGreaterThanOrEqual(44);
+  await expect.poll(async () => (await close.boundingBox())?.width ?? 0, '关闭按钮宽度').toBeGreaterThanOrEqual(44);
+  await expect.poll(async () => (await close.boundingBox())?.height ?? 0, '关闭按钮高度').toBeGreaterThanOrEqual(44);
 });
