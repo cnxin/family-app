@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import type { VariantIngredientInput } from '@family/contracts';
 import { EntityManager } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
 import {
@@ -9,7 +10,6 @@ import {
   Member,
   MemberDishSkill,
 } from '../entities';
-import { VariantIngredientDto } from './recipes.dto';
 
 export function isHouseholdAdmin(user: JwtUser) {
   return user.role === 'owner' || user.role === 'admin';
@@ -54,7 +54,7 @@ export async function assertMember(
 }
 
 export async function resolveIngredient(
-  dto: VariantIngredientDto,
+  dto: VariantIngredientInput,
   householdId: string,
   manager: EntityManager,
 ) {

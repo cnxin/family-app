@@ -95,43 +95,69 @@ export const recipeDishSchema = dishSchema.extend({
 });
 export type RecipeDish = z.infer<typeof recipeDishSchema>;
 
-export const variantIngredientInput = z.object({
-  ingredientId: uuid.optional(),
-  name: z.string().max(120).optional(),
-  category: z.string().optional(),
-  quantity: z.number().min(0.01),
-  unit: z.string().max(32),
+const nonBlankRecipeName = z
+  .string()
+  .max(120)
+  .refine((value) => value.trim().length > 0, {
+    message: '做法名称不能为空',
+  });
+
+export const variantIngredientInput = z
+  .object({
+    ingredientId: uuid.nullish(),
+    name: z.string().max(120).nullish(),
+    category: z.string().max(64).nullish(),
+    quantity: z.number().min(0.01),
+    unit: z
+      .string()
+      .max(32)
+      .refine((value) => value.trim().length > 0, {
+        message: '食材单位不能为空',
+      }),
+  })
+  .refine((item) => Boolean(item.ingredientId || item.name?.trim()), {
+    message: '食材名称不能为空',
+  });
+export type VariantIngredientInput = z.infer<typeof variantIngredientInput>;
+
+export const variantStepInput = z.object({
+  text: z.string().max(2000),
+  imageUrl: z.string().max(500).nullish(),
 });
+export type VariantStepInput = z.infer<typeof variantStepInput>;
+
+export const variantLinkInput = z.object({
+  title: z.string().max(120).nullish(),
+  url: z.string().max(1000),
+});
+export type VariantLinkInput = z.infer<typeof variantLinkInput>;
 
 export const upsertRecipeVariantBody = z.object({
-  name: z.string().max(120).optional(),
+  name: nonBlankRecipeName.optional(),
   authorMemberId: uuid.nullish(),
   isDefault: z.boolean().optional(),
   note: z.string().max(1000).nullish(),
   estMinutes: z.number().int().min(1).nullish(),
   ingredients: z.array(variantIngredientInput).optional(),
-  steps: z
-    .array(
-      z.object({
-        text: z.string().max(2000),
-        imageUrl: z.string().max(500).nullish(),
-      }),
-    )
-    .optional(),
-  referenceLinks: z
-    .array(
-      z.object({
-        title: z.string().max(120).nullish(),
-        url: z.string().max(1000),
-      }),
-    )
-    .optional(),
+  steps: z.array(variantStepInput).optional(),
+  referenceLinks: z.array(variantLinkInput).optional(),
 });
 export type UpsertRecipeVariantBody = z.infer<typeof upsertRecipeVariantBody>;
 
+export const createRecipeVariantBody = upsertRecipeVariantBody.extend({
+  name: nonBlankRecipeName,
+});
+export type CreateRecipeVariantBody = z.infer<typeof createRecipeVariantBody>;
+
+export const updateRecipeVariantBody = upsertRecipeVariantBody.refine(
+  (body) => Object.values(body).some((value) => value !== undefined),
+  { message: '至少提供一个需要更新的字段' },
+);
+export type UpdateRecipeVariantBody = z.infer<typeof updateRecipeVariantBody>;
+
 export const upsertDishSkillBody = z.object({
   dishId: uuid,
-  memberId: uuid.optional(),
+  memberId: uuid.nullish(),
   preferredRecipeId: uuid.nullish(),
   level: dishSkillLevel.optional(),
   note: z.string().max(500).nullish(),
@@ -157,7 +183,7 @@ export const recipes = {
     path: '/dishes/:dishId/recipe-variants',
     summary: '为菜品新增一种做法（name 必填）',
     params: z.object({ dishId: uuid }),
-    body: upsertRecipeVariantBody,
+    body: createRecipeVariantBody,
     response: dishRecipeVariantSchema,
   }),
   updateVariant: defineEndpoint({
@@ -165,7 +191,7 @@ export const recipes = {
     path: '/recipe-variants/:id',
     summary: '修改做法（默认做法仅管理员，个人做法作者或管理员）',
     params: idParams,
-    body: upsertRecipeVariantBody,
+    body: updateRecipeVariantBody,
     response: dishRecipeVariantSchema,
   }),
   archiveVariant: defineEndpoint({

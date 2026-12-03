@@ -18,7 +18,12 @@ import {
   Member,
   MemberDishSkill,
 } from '../entities';
-import { UpsertRecipeVariantDto, UpsertDishSkillDto } from './recipes.dto';
+import type {
+  CreateRecipeVariantBody,
+  UpdateRecipeVariantBody,
+  UpsertDishSkillBody,
+  UpsertRecipeVariantBody,
+} from '@family/contracts';
 import {
   isHouseholdAdmin,
   presentVariant,
@@ -86,10 +91,10 @@ export class RecipesService {
 
   async createVariant(
     dishId: string,
-    dto: UpsertRecipeVariantDto,
+    dto: CreateRecipeVariantBody,
     user: JwtUser,
   ) {
-    if (!dto.name?.trim()) throw new BadRequestException('做法名称不能为空');
+    if (!dto.name.trim()) throw new BadRequestException('做法名称不能为空');
     return this.dataSource.transaction(async (manager) => {
       const dishes = manager.getRepository(Dish);
       const variants = manager.getRepository(DishRecipeVariant);
@@ -118,7 +123,7 @@ export class RecipesService {
           householdId: user.householdId,
           dishId,
           authorMemberId,
-          name: dto.name!.trim(),
+          name: dto.name.trim(),
           isDefault: dto.isDefault ?? false,
           note: dto.note?.trim() || null,
           estMinutes: dto.estMinutes ?? null,
@@ -136,7 +141,7 @@ export class RecipesService {
 
   async updateVariant(
     id: string,
-    dto: UpsertRecipeVariantDto,
+    dto: UpdateRecipeVariantBody,
     user: JwtUser,
   ) {
     return this.dataSource.transaction(async (manager) => {
@@ -207,7 +212,7 @@ export class RecipesService {
     return { id, archived: true as const };
   }
 
-  async upsertSkill(dto: UpsertDishSkillDto, user: JwtUser) {
+  async upsertSkill(dto: UpsertDishSkillBody, user: JwtUser) {
     const memberId = dto.memberId ?? user.memberId;
     if (memberId !== user.memberId && !isHouseholdAdmin(user)) {
       throw new ForbiddenException('只能维护自己会做的菜');
@@ -269,7 +274,7 @@ export class RecipesService {
 
   private async replaceContent(
     variant: DishRecipeVariant,
-    dto: UpsertRecipeVariantDto,
+    dto: UpsertRecipeVariantBody,
     householdId: string,
     manager: EntityManager,
   ) {
