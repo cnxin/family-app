@@ -33,9 +33,26 @@ export const KNOWLEDGE_REVISION_CHANGE_TYPES = [
 export const knowledgeRevisionChangeType = z.enum(KNOWLEDGE_REVISION_CHANGE_TYPES);
 export type KnowledgeRevisionChangeType = z.infer<typeof knowledgeRevisionChangeType>;
 
-const idempotencyKey = z.string().min(1).max(180);
+const idempotencyKey = z
+  .string()
+  .min(1)
+  .max(180)
+  .refine((value) => value.trim().length > 0, '幂等键不能为空');
 const expectedVersion = z.number().int().min(1);
 const tags = z.array(z.string().max(24)).max(8);
+const articleTitle = z
+  .string()
+  .min(1)
+  .max(120)
+  .refine((value) => value.trim().length > 0, '标题不能为空');
+const articleContent = z
+  .string()
+  .min(1)
+  .max(20_000)
+  .refine((value) => value.trim().length > 0, '正文不能为空');
+// 对齐原 CreateKnowledgeArticleDto / UpdateKnowledgeArticleDto 的
+// `@IsUrl({ protocols: ['http', 'https'], require_protocol: true })`，拒绝 ftp/javascript 等协议。
+const httpReferenceUrl = z.url({ protocol: /^https?$/ }).max(2000);
 
 // ---- 响应 -------------------------------------------------------------------
 
@@ -86,25 +103,46 @@ export const knowledgeListQuery = z.object({
   tag: z.string().max(24).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
 });
+export type KnowledgeListQuery = z.infer<typeof knowledgeListQuery>;
 
 export const createKnowledgeArticleBody = z.object({
-  title: z.string().min(1).max(120),
+  title: articleTitle,
   category: knowledgeArticleCategory,
   summary: z.string().max(500).nullish(),
-  content: z.string().min(1).max(20_000),
-  referenceUrl: z.string().url().max(2000).nullish(),
+  content: articleContent,
+  referenceUrl: httpReferenceUrl.nullish(),
   tags: tags.optional(),
   isPinned: z.boolean().optional(),
   idempotencyKey,
 });
+export type CreateKnowledgeArticleBody = z.infer<typeof createKnowledgeArticleBody>;
+
+const UPDATABLE_KNOWLEDGE_KEYS = [
+  'title',
+  'category',
+  'summary',
+  'content',
+  'referenceUrl',
+  'tags',
+  'isPinned',
+] as const;
+
 export const updateKnowledgeArticleBody = createKnowledgeArticleBody
   .omit({ idempotencyKey: true })
   .partial()
-  .extend({ expectedVersion, idempotencyKey });
+  .extend({ expectedVersion, idempotencyKey })
+  .refine(
+    (value) => UPDATABLE_KNOWLEDGE_KEYS.some((key) => value[key] !== undefined),
+    '至少提供一个需要更新的字段',
+  );
+export type UpdateKnowledgeArticleBody = z.infer<typeof updateKnowledgeArticleBody>;
 
 export const knowledgeVersionOperationBody = z.object({ expectedVersion, idempotencyKey });
+export type KnowledgeVersionOperationBody = z.infer<typeof knowledgeVersionOperationBody>;
+
+export const knowledgeRevisionVersionParam = z.coerce.number().int().min(1);
 export const knowledgeRevisionParams = idParams.extend({
-  version: z.coerce.number().int().min(1),
+  version: knowledgeRevisionVersionParam,
 });
 
 // ---- 端点 -------------------------------------------------------------------
