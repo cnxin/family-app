@@ -109,13 +109,17 @@ jobs:
           DB_PASSWORD: family123
         run: corepack pnpm --filter api test:api
 
-  # Web 回归：Playwright 双视口（使用 runner 自带的 Google Chrome），独立隔离库。
-  # runner 负责迁移、种子 / demo、隔离 API；Playwright 自己启动 Vite :5181。
+  # Web 回归：Playwright 双视口（使用 runner 自带的 Google Chrome），3 分片并行，每片独立隔离库。
+  # runner 负责迁移、种子 / demo、隔离 API；Playwright 自己启动 Vite。
   web-tests:
-    name: Web 回归（Playwright）
+    name: Web 回归（Playwright ${{ matrix.shard }}/3）
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 25
     needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     services:
       postgres:
         image: postgres:16-alpine
@@ -148,19 +152,19 @@ jobs:
       # 干净 runner 上没有这个二进制，不装的话 browserContext.newPage() 直接抛错。
       - name: 安装 Playwright ffmpeg（录像用）
         run: corepack pnpm --filter web exec playwright install ffmpeg
-      - name: 运行 Playwright 回归
+      - name: 运行 Playwright 回归（分片 ${{ matrix.shard }}/3）
         env:
           CI: '1'
           DB_HOST: 127.0.0.1
           DB_PORT: '5433'
           DB_USER: family
           DB_PASSWORD: family123
-        run: corepack pnpm test:web
+        run: corepack pnpm test:web -- --shard=${{ matrix.shard }}/3
       - name: 上传失败截图与 trace
         if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: playwright-artifacts
+          name: playwright-artifacts-shard-${{ matrix.shard }}
           path: |
             apps/web/test-results
             apps/web/playwright-report
