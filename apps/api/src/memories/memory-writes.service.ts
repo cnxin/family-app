@@ -11,7 +11,11 @@ import { JwtUser } from '../auth/jwt.guard';
 import { FamilyMemory, FamilyMemoryOperation, FamilyMemoryOperationType } from '../entities';
 import { rawFingerprint as fingerprint } from '../common/fingerprint';
 import { isUniqueViolation, normalizedRequiredText, normalizedText } from '@family/shared';
-import { CreateMemoryDto, UpdateMemoryDto, MemoryVersionOperationDto } from './memories.dto';
+import type {
+  CreateMemoryBody,
+  MemoryVersionOperationBody,
+  UpdateMemoryBody,
+} from '@family/contracts';
 import {
   normalizedTags,
   validDate,
@@ -32,7 +36,7 @@ export class MemoryWritesService {
     private readonly memoriesService: MemoriesService,
   ) {}
 
-  async create(dto: CreateMemoryDto, user: JwtUser) {
+  async create(dto: CreateMemoryBody, user: JwtUser) {
     const sourceModule = dto.sourceModule ?? null;
     const sourceId = dto.sourceId ?? null;
     assertSourcePair(sourceModule, sourceId);
@@ -115,7 +119,7 @@ export class MemoryWritesService {
     }
   }
 
-  async update(id: string, dto: UpdateMemoryDto, user: JwtUser) {
+  async update(id: string, dto: UpdateMemoryBody, user: JwtUser) {
     const fields = {
       ...(dto.title !== undefined
         ? { title: normalizedRequiredText(dto.title, '标题') }
@@ -157,7 +161,7 @@ export class MemoryWritesService {
     );
   }
 
-  archive(id: string, dto: MemoryVersionOperationDto, user: JwtUser) {
+  archive(id: string, dto: MemoryVersionOperationBody, user: JwtUser) {
     return this.mutate(
       id,
       dto,
@@ -172,7 +176,7 @@ export class MemoryWritesService {
     );
   }
 
-  restore(id: string, dto: MemoryVersionOperationDto, user: JwtUser) {
+  restore(id: string, dto: MemoryVersionOperationBody, user: JwtUser) {
     return this.mutate(
       id,
       dto,
@@ -189,7 +193,7 @@ export class MemoryWritesService {
 
   private async mutate(
     id: string,
-    dto: MemoryVersionOperationDto,
+    dto: MemoryVersionOperationBody,
     operation: FamilyMemoryOperationType,
     fingerprintPayload: Record<string, unknown>,
     user: JwtUser,

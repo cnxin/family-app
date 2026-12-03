@@ -44,8 +44,17 @@ export const FAMILY_MEMORY_PHOTO_MIME_TYPES = [
   'image/webp',
 ] as const;
 
-const idempotencyKey = z.string().min(1).max(180);
+const idempotencyKey = z
+  .string()
+  .min(1)
+  .max(180)
+  .refine((value) => value.trim().length > 0, '幂等键不能为空');
 const expectedVersion = z.number().int().min(1);
+const memoryTitle = z
+  .string()
+  .min(1)
+  .max(120)
+  .refine((value) => value.trim().length > 0, '标题不能为空');
 
 // ---- 响应 -------------------------------------------------------------------
 
@@ -96,28 +105,59 @@ export const memoryListQuery = z.object({
   year: z.coerce.number().int().min(1900).max(2200).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
 });
+export type MemoryListQuery = z.infer<typeof memoryListQuery>;
 
-export const createMemoryBody = z.object({
-  title: z.string().min(1).max(120),
+const memoryMutableFields = z.object({
+  title: memoryTitle,
   happenedOn: dateOnly,
   category: familyMemoryCategory,
   story: z.string().max(5000).nullish(),
   tags: z.array(z.string().max(24)).max(8).optional(),
   sourceModule: familyMemorySourceModule.nullish(),
   sourceId: uuid.nullish(),
-  idempotencyKey,
 });
-export const updateMemoryBody = createMemoryBody
-  .omit({ idempotencyKey: true })
+
+export const createMemoryBody = memoryMutableFields
+  .extend({ idempotencyKey })
+  .superRefine((value, ctx) => {
+    if (Boolean(value.sourceModule) !== Boolean(value.sourceId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [value.sourceModule ? 'sourceId' : 'sourceModule'],
+        message: '来源类型和来源 ID 必须同时提供或同时留空',
+      });
+    }
+  });
+export type CreateMemoryBody = z.infer<typeof createMemoryBody>;
+
+const UPDATABLE_MEMORY_KEYS = [
+  'title',
+  'happenedOn',
+  'category',
+  'story',
+  'tags',
+  'sourceModule',
+  'sourceId',
+] as const;
+
+export const updateMemoryBody = memoryMutableFields
   .partial()
-  .extend({ expectedVersion, idempotencyKey });
+  .extend({ expectedVersion, idempotencyKey })
+  .refine(
+    (value) => UPDATABLE_MEMORY_KEYS.some((key) => value[key] !== undefined),
+    '至少提供一个需要更新的字段',
+  );
+export type UpdateMemoryBody = z.infer<typeof updateMemoryBody>;
+
 export const memoryVersionOperationBody = z.object({ expectedVersion, idempotencyKey });
+export type MemoryVersionOperationBody = z.infer<typeof memoryVersionOperationBody>;
 
 /** multipart/form-data：文件字段 `file`（控制器是 FileInterceptor('file')；≤ 10MB，gif/jpeg/png/webp），其余字段如下。 */
 export const uploadMemoryPhotoBody = z.object({
   caption: z.string().max(240).nullish(),
   idempotencyKey,
 });
+export type UploadMemoryPhotoBody = z.infer<typeof uploadMemoryPhotoBody>;
 
 export const memoryPhotoParams = z.object({ memoryId: uuid, photoId: uuid });
 export const memoryPhotoContentQuery = z.object({
