@@ -1,18 +1,29 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
-import { CurrentUser, JwtUser } from '../auth/jwt.guard';
+import { Controller, Get, Patch, Post } from '@nestjs/common';
 import {
-  TravelListQueryDto,
-  TravelTemplateListQueryDto,
-  CreateTravelPlanDto,
-  UpdateTravelPlanDto,
-  TravelVersionOperationDto,
-  CreateTravelItemDto,
-  UpdateTravelItemDto,
-  TravelItemVersionOperationDto,
-  CreateTravelTemplateDto,
-  UpdateTravelTemplateDto,
-  ApplyTravelTemplateDto,
-} from './travel.dto';
+  applyTravelTemplateBody,
+  createTravelItemBody,
+  createTravelPlanBody,
+  createTravelTemplateBody,
+  travelPlanListQuery,
+  travelTemplateListQuery,
+  travelVersionOperationBody,
+  updateTravelItemBody,
+  updateTravelPlanBody,
+  updateTravelTemplateBody,
+  uuid,
+  type ApplyTravelTemplateBody,
+  type CreateTravelItemBody,
+  type CreateTravelPlanBody,
+  type CreateTravelTemplateBody,
+  type TravelPlanListQuery,
+  type TravelTemplateListQuery,
+  type TravelVersionOperationBody,
+  type UpdateTravelItemBody,
+  type UpdateTravelPlanBody,
+  type UpdateTravelTemplateBody,
+} from '@family/contracts';
+import { CurrentUser, JwtUser } from '../auth/jwt.guard';
+import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
 import { TravelService } from './travel.service';
 import { TravelItemsService } from './travel-items.service';
 import { TravelTemplatesService } from './travel-templates.service';
@@ -26,24 +37,30 @@ export class TravelController {
   ) {}
 
   @Get('travel-plans')
-  listPlans(@Query() query: TravelListQueryDto, @CurrentUser() user: JwtUser) {
+  listPlans(
+    @ZodQuery(travelPlanListQuery) query: TravelPlanListQuery,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.listPlans(query, user);
   }
 
   @Get('travel-plans/:id')
-  detail(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  detail(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.detail(id, user);
   }
 
   @Post('travel-plans')
-  createPlan(@Body() dto: CreateTravelPlanDto, @CurrentUser() user: JwtUser) {
+  createPlan(
+    @ZodBody(createTravelPlanBody) dto: CreateTravelPlanBody,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.createPlan(dto, user);
   }
 
   @Patch('travel-plans/:id')
   updatePlan(
-    @Param('id') id: string,
-    @Body() dto: UpdateTravelPlanDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateTravelPlanBody) dto: UpdateTravelPlanBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.updatePlan(id, dto, user);
@@ -51,8 +68,8 @@ export class TravelController {
 
   @Post('travel-plans/:id/complete')
   completePlan(
-    @Param('id') id: string,
-    @Body() dto: TravelVersionOperationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(travelVersionOperationBody) dto: TravelVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.completePlan(id, dto, user);
@@ -60,8 +77,8 @@ export class TravelController {
 
   @Post('travel-plans/:id/reopen')
   reopenPlan(
-    @Param('id') id: string,
-    @Body() dto: TravelVersionOperationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(travelVersionOperationBody) dto: TravelVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.reopenPlan(id, dto, user);
@@ -69,8 +86,8 @@ export class TravelController {
 
   @Post('travel-plans/:id/cancel')
   cancelPlan(
-    @Param('id') id: string,
-    @Body() dto: TravelVersionOperationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(travelVersionOperationBody) dto: TravelVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.cancelPlan(id, dto, user);
@@ -78,8 +95,8 @@ export class TravelController {
 
   @Post('travel-plans/:id/archive')
   archivePlan(
-    @Param('id') id: string,
-    @Body() dto: TravelVersionOperationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(travelVersionOperationBody) dto: TravelVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.archivePlan(id, dto, user);
@@ -87,8 +104,8 @@ export class TravelController {
 
   @Post('travel-plans/:id/restore')
   restorePlan(
-    @Param('id') id: string,
-    @Body() dto: TravelVersionOperationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(travelVersionOperationBody) dto: TravelVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.restorePlan(id, dto, user);
@@ -96,8 +113,8 @@ export class TravelController {
 
   @Post('travel-plans/:planId/items')
   createItem(
-    @Param('planId') planId: string,
-    @Body() dto: CreateTravelItemDto,
+    @ZodParam('planId', uuid) planId: string,
+    @ZodBody(createTravelItemBody) dto: CreateTravelItemBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.items.createItem(planId, dto, user);
@@ -105,9 +122,9 @@ export class TravelController {
 
   @Patch('travel-plans/:planId/items/:itemId')
   updateItem(
-    @Param('planId') planId: string,
-    @Param('itemId') itemId: string,
-    @Body() dto: UpdateTravelItemDto,
+    @ZodParam('planId', uuid) planId: string,
+    @ZodParam('itemId', uuid) itemId: string,
+    @ZodBody(updateTravelItemBody) dto: UpdateTravelItemBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.items.updateItem(planId, itemId, dto, user);
@@ -115,9 +132,9 @@ export class TravelController {
 
   @Post('travel-plans/:planId/items/:itemId/complete')
   completeItem(
-    @Param('planId') planId: string,
-    @Param('itemId') itemId: string,
-    @Body() dto: TravelItemVersionOperationDto,
+    @ZodParam('planId', uuid) planId: string,
+    @ZodParam('itemId', uuid) itemId: string,
+    @ZodBody(travelVersionOperationBody) dto: TravelVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.items.completeItem(planId, itemId, dto, user);
@@ -125,9 +142,9 @@ export class TravelController {
 
   @Post('travel-plans/:planId/items/:itemId/restore')
   restoreItem(
-    @Param('planId') planId: string,
-    @Param('itemId') itemId: string,
-    @Body() dto: TravelItemVersionOperationDto,
+    @ZodParam('planId', uuid) planId: string,
+    @ZodParam('itemId', uuid) itemId: string,
+    @ZodBody(travelVersionOperationBody) dto: TravelVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.items.restoreItem(planId, itemId, dto, user);
@@ -135,9 +152,9 @@ export class TravelController {
 
   @Post('travel-plans/:planId/items/:itemId/skip')
   skipItem(
-    @Param('planId') planId: string,
-    @Param('itemId') itemId: string,
-    @Body() dto: TravelItemVersionOperationDto,
+    @ZodParam('planId', uuid) planId: string,
+    @ZodParam('itemId', uuid) itemId: string,
+    @ZodBody(travelVersionOperationBody) dto: TravelVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.items.skipItem(planId, itemId, dto, user);
@@ -145,9 +162,9 @@ export class TravelController {
 
   @Post('travel-plans/:planId/items/:itemId/archive')
   archiveItem(
-    @Param('planId') planId: string,
-    @Param('itemId') itemId: string,
-    @Body() dto: TravelItemVersionOperationDto,
+    @ZodParam('planId', uuid) planId: string,
+    @ZodParam('itemId', uuid) itemId: string,
+    @ZodBody(travelVersionOperationBody) dto: TravelVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.items.archiveItem(planId, itemId, dto, user);
@@ -155,7 +172,7 @@ export class TravelController {
 
   @Get('travel-templates')
   listTemplates(
-    @Query() query: TravelTemplateListQueryDto,
+    @ZodQuery(travelTemplateListQuery) query: TravelTemplateListQuery,
     @CurrentUser() user: JwtUser,
   ) {
     return this.templatesService.listTemplates(query, user);
@@ -163,7 +180,7 @@ export class TravelController {
 
   @Post('travel-templates')
   createTemplate(
-    @Body() dto: CreateTravelTemplateDto,
+    @ZodBody(createTravelTemplateBody) dto: CreateTravelTemplateBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.templatesService.createTemplate(dto, user);
@@ -171,8 +188,8 @@ export class TravelController {
 
   @Patch('travel-templates/:id')
   updateTemplate(
-    @Param('id') id: string,
-    @Body() dto: UpdateTravelTemplateDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateTravelTemplateBody) dto: UpdateTravelTemplateBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.templatesService.updateTemplate(id, dto, user);
@@ -180,8 +197,8 @@ export class TravelController {
 
   @Post('travel-templates/:id/archive')
   archiveTemplate(
-    @Param('id') id: string,
-    @Body() dto: TravelVersionOperationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(travelVersionOperationBody) dto: TravelVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.templatesService.archiveTemplate(id, dto, user);
@@ -189,8 +206,8 @@ export class TravelController {
 
   @Post('travel-templates/:id/restore')
   restoreTemplate(
-    @Param('id') id: string,
-    @Body() dto: TravelVersionOperationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(travelVersionOperationBody) dto: TravelVersionOperationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.templatesService.restoreTemplate(id, dto, user);
@@ -198,9 +215,9 @@ export class TravelController {
 
   @Post('travel-plans/:planId/templates/:templateId/apply')
   applyTemplate(
-    @Param('planId') planId: string,
-    @Param('templateId') templateId: string,
-    @Body() dto: ApplyTravelTemplateDto,
+    @ZodParam('planId', uuid) planId: string,
+    @ZodParam('templateId', uuid) templateId: string,
+    @ZodBody(applyTravelTemplateBody) dto: ApplyTravelTemplateBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.templatesService.applyTemplate(planId, templateId, dto, user);

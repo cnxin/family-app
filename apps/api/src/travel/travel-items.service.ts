@@ -9,11 +9,11 @@ import { JwtUser } from '../auth/jwt.guard';
 import { TravelChecklistItem, TravelPlan } from '../entities';
 import { rawFingerprint as fingerprint } from '../common/fingerprint';
 import { normalizedRequiredText, normalizedText } from '@family/shared';
-import {
-  CreateTravelItemDto,
-  UpdateTravelItemDto,
-  TravelItemVersionOperationDto,
-} from './travel.dto';
+import type {
+  CreateTravelItemBody,
+  TravelVersionOperationBody,
+  UpdateTravelItemBody,
+} from '@family/contracts';
 import {
   lockPlan,
   assertCanManagePlan,
@@ -31,7 +31,7 @@ export class TravelItemsService {
     private readonly travelService: TravelService,
   ) {}
 
-  async createItem(planId: string, dto: CreateTravelItemDto, user: JwtUser) {
+  async createItem(planId: string, dto: CreateTravelItemBody, user: JwtUser) {
     const payload = {
       title: normalizedRequiredText(dto.title, '清单项'),
       category: dto.category,
@@ -93,7 +93,7 @@ export class TravelItemsService {
   async updateItem(
     planId: string,
     itemId: string,
-    dto: UpdateTravelItemDto,
+    dto: UpdateTravelItemBody,
     user: JwtUser,
   ) {
     const fields = {
@@ -134,7 +134,7 @@ export class TravelItemsService {
   completeItem(
     planId: string,
     itemId: string,
-    dto: TravelItemVersionOperationDto,
+    dto: TravelVersionOperationBody,
     user: JwtUser,
   ) {
     return this.mutateItem(
@@ -156,7 +156,7 @@ export class TravelItemsService {
   restoreItem(
     planId: string,
     itemId: string,
-    dto: TravelItemVersionOperationDto,
+    dto: TravelVersionOperationBody,
     user: JwtUser,
   ) {
     return this.mutateItem(
@@ -178,7 +178,7 @@ export class TravelItemsService {
   skipItem(
     planId: string,
     itemId: string,
-    dto: TravelItemVersionOperationDto,
+    dto: TravelVersionOperationBody,
     user: JwtUser,
   ) {
     return this.mutateItem(
@@ -200,7 +200,7 @@ export class TravelItemsService {
   archiveItem(
     planId: string,
     itemId: string,
-    dto: TravelItemVersionOperationDto,
+    dto: TravelVersionOperationBody,
     user: JwtUser,
   ) {
     return this.mutateItem(
@@ -221,7 +221,7 @@ export class TravelItemsService {
   private async mutateItem(
     planId: string,
     itemId: string,
-    dto: TravelItemVersionOperationDto,
+    dto: TravelVersionOperationBody,
     operation: string,
     fingerprintPayload: Record<string, unknown>,
     user: JwtUser,

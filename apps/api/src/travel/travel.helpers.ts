@@ -8,7 +8,7 @@ import { EntityManager } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
 import { Member, Reminder, TravelOperation, TravelPackingTemplate, TravelPlan } from '../entities';
 import { isHouseholdManager, normalizedRequiredText } from '@family/shared';
-import { TravelTemplateItemDto } from './travel.dto';
+import type { TravelTemplateItemInput } from '@family/contracts';
 
 function parseDateOnly(value: string, label: string) {
   const timestamp = Date.parse(`${value}T00:00:00.000Z`);
@@ -30,7 +30,7 @@ export function assertDateRange(startDate: string, endDate: string) {
   if (days > 730) throw new BadRequestException('单个出行计划最长为 731 天');
 }
 
-export function normalizedTemplateItems(items: TravelTemplateItemDto[]) {
+export function normalizedTemplateItems(items: TravelTemplateItemInput[]) {
   return items.map((item, index) => ({
     title: normalizedRequiredText(item.title, `第 ${index + 1} 项`),
     category: item.category,

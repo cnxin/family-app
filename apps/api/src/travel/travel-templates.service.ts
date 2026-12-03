@@ -18,13 +18,13 @@ import {
 } from '../entities';
 import { rawFingerprint as fingerprint } from '../common/fingerprint';
 import { normalizedRequiredText, normalizedText } from '@family/shared';
-import {
-  TravelTemplateListQueryDto,
-  TravelVersionOperationDto,
-  CreateTravelTemplateDto,
-  UpdateTravelTemplateDto,
-  ApplyTravelTemplateDto,
-} from './travel.dto';
+import type {
+  ApplyTravelTemplateBody,
+  CreateTravelTemplateBody,
+  TravelTemplateListQuery,
+  TravelVersionOperationBody,
+  UpdateTravelTemplateBody,
+} from '@family/contracts';
 import {
   normalizedTemplateItems,
   lockPlan,
@@ -46,7 +46,7 @@ export class TravelTemplatesService {
     private readonly travelService: TravelService,
   ) {}
 
-  async listTemplates(query: TravelTemplateListQueryDto, user: JwtUser) {
+  async listTemplates(query: TravelTemplateListQuery, user: JwtUser) {
     const status = query.status ?? 'active';
     const builder = this.templates
       .createQueryBuilder('template')
@@ -65,7 +65,7 @@ export class TravelTemplatesService {
     return templates.map((template) => templateResponse(template, user));
   }
 
-  async createTemplate(dto: CreateTravelTemplateDto, user: JwtUser) {
+  async createTemplate(dto: CreateTravelTemplateBody, user: JwtUser) {
     const payload = {
       title: normalizedRequiredText(dto.title, '模板名称'),
       description: normalizedText(dto.description),
@@ -125,7 +125,7 @@ export class TravelTemplatesService {
 
   async updateTemplate(
     id: string,
-    dto: UpdateTravelTemplateDto,
+    dto: UpdateTravelTemplateBody,
     user: JwtUser,
   ) {
     const fields = {
@@ -169,7 +169,7 @@ export class TravelTemplatesService {
     );
   }
 
-  archiveTemplate(id: string, dto: TravelVersionOperationDto, user: JwtUser) {
+  archiveTemplate(id: string, dto: TravelVersionOperationBody, user: JwtUser) {
     return this.mutateTemplate(
       id,
       dto,
@@ -183,7 +183,7 @@ export class TravelTemplatesService {
     );
   }
 
-  restoreTemplate(id: string, dto: TravelVersionOperationDto, user: JwtUser) {
+  restoreTemplate(id: string, dto: TravelVersionOperationBody, user: JwtUser) {
     return this.mutateTemplate(
       id,
       dto,
@@ -200,7 +200,7 @@ export class TravelTemplatesService {
   async applyTemplate(
     planId: string,
     templateId: string,
-    dto: ApplyTravelTemplateDto,
+    dto: ApplyTravelTemplateBody,
     user: JwtUser,
   ) {
     const key = normalizedRequiredText(dto.idempotencyKey, '幂等键');
@@ -331,7 +331,7 @@ export class TravelTemplatesService {
 
   private async mutateTemplate(
     id: string,
-    dto: TravelVersionOperationDto,
+    dto: TravelVersionOperationBody,
     operation: string,
     fingerprintPayload: Record<string, unknown>,
     user: JwtUser,

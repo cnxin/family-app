@@ -17,12 +17,12 @@ import {
 } from '../entities';
 import { rawFingerprint as fingerprint } from '../common/fingerprint';
 import { normalizedRequiredText, normalizedText } from '@family/shared';
-import {
-  TravelListQueryDto,
-  CreateTravelPlanDto,
-  UpdateTravelPlanDto,
-  TravelVersionOperationDto,
-} from './travel.dto';
+import type {
+  CreateTravelPlanBody,
+  TravelPlanListQuery,
+  TravelVersionOperationBody,
+  UpdateTravelPlanBody,
+} from '@family/contracts';
 import {
   assertDateRange,
   lockPlan,
@@ -46,7 +46,7 @@ export class TravelService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async listPlans(query: TravelListQueryDto, user: JwtUser) {
+  async listPlans(query: TravelPlanListQuery, user: JwtUser) {
     const status = query.status ?? 'active';
     const builder = this.plans
       .createQueryBuilder('plan')
@@ -89,7 +89,7 @@ export class TravelService {
     );
   }
 
-  async createPlan(dto: CreateTravelPlanDto, user: JwtUser) {
+  async createPlan(dto: CreateTravelPlanBody, user: JwtUser) {
     const payload = {
       title: normalizedRequiredText(dto.title, '行程名称'),
       destination: normalizedText(dto.destination),
@@ -145,7 +145,7 @@ export class TravelService {
     }
   }
 
-  updatePlan(id: string, dto: UpdateTravelPlanDto, user: JwtUser) {
+  updatePlan(id: string, dto: UpdateTravelPlanBody, user: JwtUser) {
     const fields = {
       ...(dto.title !== undefined
         ? { title: normalizedRequiredText(dto.title, '行程名称') }
@@ -177,7 +177,7 @@ export class TravelService {
     );
   }
 
-  completePlan(id: string, dto: TravelVersionOperationDto, user: JwtUser) {
+  completePlan(id: string, dto: TravelVersionOperationBody, user: JwtUser) {
     return this.mutatePlan(
       id,
       dto,
@@ -206,7 +206,7 @@ export class TravelService {
     );
   }
 
-  reopenPlan(id: string, dto: TravelVersionOperationDto, user: JwtUser) {
+  reopenPlan(id: string, dto: TravelVersionOperationBody, user: JwtUser) {
     return this.mutatePlan(
       id,
       dto,
@@ -224,7 +224,7 @@ export class TravelService {
     );
   }
 
-  cancelPlan(id: string, dto: TravelVersionOperationDto, user: JwtUser) {
+  cancelPlan(id: string, dto: TravelVersionOperationBody, user: JwtUser) {
     return this.mutatePlan(
       id,
       dto,
@@ -240,7 +240,7 @@ export class TravelService {
     );
   }
 
-  archivePlan(id: string, dto: TravelVersionOperationDto, user: JwtUser) {
+  archivePlan(id: string, dto: TravelVersionOperationBody, user: JwtUser) {
     return this.mutatePlan(
       id,
       dto,
@@ -256,7 +256,7 @@ export class TravelService {
     );
   }
 
-  restorePlan(id: string, dto: TravelVersionOperationDto, user: JwtUser) {
+  restorePlan(id: string, dto: TravelVersionOperationBody, user: JwtUser) {
     return this.mutatePlan(
       id,
       dto,
@@ -273,7 +273,7 @@ export class TravelService {
 
   private async mutatePlan(
     id: string,
-    dto: TravelVersionOperationDto,
+    dto: TravelVersionOperationBody,
     operation: string,
     fingerprintPayload: Record<string, unknown>,
     user: JwtUser,
