@@ -3,6 +3,7 @@ import type { FinanceBudget, FinanceCategory } from '@family/contracts';
 import {
   isMoneyInput,
   monthLabel,
+  useCopyPreviousFinanceBudgets,
   useRemoveFinanceBudget,
   useUpsertFinanceBudget,
   yuan,
@@ -90,14 +91,17 @@ export function BudgetsPanel({
   month,
   categories,
   budgets,
+  copyable,
   canManage,
 }: {
   month: string;
   categories: FinanceCategory[];
   budgets: FinanceBudget[];
+  copyable?: { sourceMonth: string; count: number } | null;
   canManage: boolean;
 }) {
   const remove = useRemoveFinanceBudget();
+  const copyPrevious = useCopyPreviousFinanceBudgets();
   const [editing, setEditing] = useState<{
     category: { id: string; name: string };
     budget: FinanceBudget | null;
@@ -114,7 +118,38 @@ export function BudgetsPanel({
     .map((one) => ({ category: one.category, budget: one }));
 
   return (
-    <Panel title={`${monthLabel(month)}的分类预算`}>
+    <Panel
+      title={`${monthLabel(month)}的分类预算`}
+      right={
+        canManage && copyable ? (
+          <Button
+            variant="ghost"
+            className="h-7 px-2 text-[12px]"
+            disabled={copyPrevious.isPending}
+            onClick={() => {
+              navigator.vibrate?.(10);
+              copyPrevious.mutate(
+                { month },
+                {
+                  onSuccess: (result) =>
+                    pushToast(
+                      `已沿用 ${monthLabel(result.sourceMonth)} 的 ${result.copied} 项预算`,
+                      undefined,
+                      'success',
+                    ),
+                  onError: (error) =>
+                    pushToast(error instanceof Error ? error.message : '没能沿用上月预算', undefined, 'error'),
+                },
+              );
+            }}
+          >
+            {copyPrevious.isPending
+              ? '沿用中…'
+              : `沿用 ${monthLabel(copyable.sourceMonth)}（${copyable.count} 项）`}
+          </Button>
+        ) : null
+      }
+    >
       {[...rows, ...orphans].map((row, index) => {
         const budget = row.budget;
         return (

@@ -1,8 +1,20 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import {
+  copyPreviousFinanceBudgetsBody,
+  exportBeancountQuery,
+  reconcileFinanceAccountBody,
+  uuid,
+  type CopyPreviousFinanceBudgetsBody,
+  type ExportBeancountQuery,
+  type ReconcileFinanceAccountBody,
+} from '@family/contracts';
 import { RequireCapabilities } from '../auth/capabilities';
 import { CurrentUser, JwtUser } from '../auth/jwt.guard';
+import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
 import { FinanceService } from './finance.service';
 import { FinanceAccountsService } from './finance-accounts.service';
+import { FinanceBeancountService } from './finance-beancount.service';
 import { FinanceBudgetsService } from './finance-budgets.service';
 import {
   FinanceMonthQueryDto,
@@ -24,6 +36,7 @@ export class FinanceController {
     private readonly service: FinanceService,
     private readonly accountsService: FinanceAccountsService,
     private readonly budgetsService: FinanceBudgetsService,
+    private readonly beancountService: FinanceBeancountService,
   ) {}
 
   @Get('summary')
@@ -53,6 +66,16 @@ export class FinanceController {
     @CurrentUser() user: JwtUser,
   ) {
     return this.accountsService.updateAccount(id, dto, user);
+  }
+
+  @Post('accounts/:id/reconcile')
+  @RequireCapabilities('manage_finance')
+  reconcileAccount(
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(reconcileFinanceAccountBody) body: ReconcileFinanceAccountBody,
+    @CurrentUser() user: JwtUser,
+  ) {
+    return this.accountsService.reconcileAccount(id, body, user);
   }
 
   @Get('categories')
@@ -119,5 +142,31 @@ export class FinanceController {
     @CurrentUser() user: JwtUser,
   ) {
     return this.budgetsService.deleteBudget(id, query, user);
+  }
+
+  @Post('budgets/copy-previous')
+  @RequireCapabilities('manage_finance')
+  copyPreviousBudgets(
+    @ZodBody(copyPreviousFinanceBudgetsBody) body: CopyPreviousFinanceBudgetsBody,
+    @CurrentUser() user: JwtUser,
+  ) {
+    return this.budgetsService.copyPreviousBudgets(body, user);
+  }
+
+  @Get('export/beancount')
+  async exportBeancount(
+    @ZodQuery(exportBeancountQuery) query: ExportBeancountQuery,
+    @CurrentUser() user: JwtUser,
+    @Res() response: Response,
+  ) {
+    const today = await this.service.today(user.householdId);
+    const { content, fileName } = await this.beancountService.exportLedger(query.month, today, user);
+    const body = Buffer.from(content, 'utf8');
+    response.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    response.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    response.setHeader('Content-Length', String(body.length));
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.status(200).end(body);
   }
 }

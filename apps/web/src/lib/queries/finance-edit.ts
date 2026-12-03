@@ -17,6 +17,7 @@ export const AUTO_POSTED_ACTOR = '自动记账';
 /** 这个人能不能改这一笔：撤销笔、已删、已改过、已撤销的都不能改；成员只能改自己记的、不能改自动记账的。 */
 export function canEditTransaction(entry: FinanceTransaction, memberId: string | undefined, canManage: boolean) {
   if (entry.type === 'reversal' || entry.deletedAt || entry.supersededById || entry.reversed) return false;
+  if (entry.type === 'adjustment') return canManage;
   if (canManage) return true;
   if (entry.sourceType === 'recurring' && entry.actorName === AUTO_POSTED_ACTOR) return false;
   return entry.actorId === memberId;

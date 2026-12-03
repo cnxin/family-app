@@ -30,7 +30,7 @@ export const FINANCE_CATEGORY_KINDS = ['expense', 'income'] as const;
 export const financeCategoryKind = z.enum(FINANCE_CATEGORY_KINDS);
 export type FinanceCategoryKind = z.infer<typeof financeCategoryKind>;
 
-export const FINANCE_TRANSACTION_TYPES = ['expense', 'income', 'transfer', 'reversal'] as const;
+export const FINANCE_TRANSACTION_TYPES = ['expense', 'income', 'transfer', 'reversal', 'adjustment'] as const;
 export const financeTransactionType = z.enum(FINANCE_TRANSACTION_TYPES);
 export type FinanceTransactionType = z.infer<typeof financeTransactionType>;
 
@@ -247,11 +247,11 @@ export const FINANCE_IMPORT_SOURCE_INFO: Readonly<Record<FinanceImportSource, { 
   },
   wechat: {
     label: '微信',
-    hint: '微信 → 我 → 服务 → 钱包 → 账单 → 常见问题 → 下载账单 → 用于个人对账，导出 csv 后上传。',
+    hint: '微信 → 我 → 服务 → 钱包 → 账单 → 常见问题 → 下载账单 → 用于个人对账。解压后直接上传里面的 xlsx 或 csv。',
   },
   csv: {
     label: '通用 CSV',
-    hint: '银行或别的记账软件导出的 csv（第一行是表头）。上传后自己选哪列是日期、金额、对方。',
+    hint: '银行或别的记账软件导出的 csv / xlsx（第一行是表头）。上传后自己选哪列是日期、金额、对方。',
   },
 };
 /** 预览里一行的标记：已导入过（或同一文件里单号重复）、疑似重复、不计收支、交易关闭、退款 */
@@ -357,6 +357,13 @@ export const financeSummarySchema = z
       assets: z.number(),
       total: z.number(),
     }),
+    /** 当月有在用支出分类还没设预算时，最近一个设过预算的历史月份与可补条数；无可沿用时为 null。 */
+    copyableBudgets: z
+      .object({
+        sourceMonth: monthString,
+        count: z.number().int().min(1),
+      })
+      .nullable(),
   });
 export type FinanceSummary = z.infer<typeof financeSummarySchema>;
 
@@ -463,6 +470,32 @@ export const upsertFinanceBudgetBody = z.object({
 export const deleteFinanceBudgetQuery = z.object({
   expectedVersion: z.coerce.number().int().min(1),
 });
+export const reconcileFinanceAccountBody = z.object({
+  actualBalance: z.number().min(-MAX_AMOUNT).max(MAX_AMOUNT),
+  note: z.string().max(1000).nullish(),
+  occurredOn: dateOnly.optional(),
+  idempotencyKey: z.string().min(1).max(180),
+});
+export type ReconcileFinanceAccountBody = z.infer<typeof reconcileFinanceAccountBody>;
+export const reconcileFinanceAccountResultSchema = z.object({
+  account: financeAccountSchema,
+  transaction: financeTransactionSchema,
+});
+export type ReconcileFinanceAccountResult = z.infer<typeof reconcileFinanceAccountResultSchema>;
+export const copyPreviousFinanceBudgetsBody = z.object({
+  month: monthString,
+});
+export type CopyPreviousFinanceBudgetsBody = z.infer<typeof copyPreviousFinanceBudgetsBody>;
+export const copyPreviousFinanceBudgetsResultSchema = z.object({
+  sourceMonth: monthString,
+  copied: z.number().int().min(0),
+  budgets: z.array(financeBudgetSchema),
+});
+export type CopyPreviousFinanceBudgetsResult = z.infer<typeof copyPreviousFinanceBudgetsResultSchema>;
+export const exportBeancountQuery = z.object({
+  month: monthString.optional(),
+});
+export type ExportBeancountQuery = z.infer<typeof exportBeancountQuery>;
 export const createFinanceRecurringBody = z.object({
   title: z.string().trim().min(1).max(120),
   type: financeCategoryKind,
@@ -581,6 +614,14 @@ export const finance = {
     body: updateFinanceAccountBody,
     response: financeAccountSchema,
   }),
+  reconcileAccount: defineEndpoint({
+    method: 'POST',
+    path: '/finance/accounts/:id/reconcile',
+    summary: '核对账户余额：按真实余额与当前账面差额落一笔平账流水（管理员，不计入当月收支与预算，幂等）',
+    params: idParams,
+    body: reconcileFinanceAccountBody,
+    response: reconcileFinanceAccountResultSchema,
+  }),
   categories: defineEndpoint({
     method: 'GET',
     path: '/finance/categories',
@@ -682,6 +723,20 @@ export const finance = {
     params: idParams,
     query: deleteFinanceBudgetQuery,
     response: z.object({ deleted: z.literal(true), id: uuid }),
+  }),
+  copyPreviousBudgets: defineEndpoint({
+    method: 'POST',
+    path: '/finance/budgets/copy-previous',
+    summary: '沿用最近一个历史月份的分类预算到指定月份（管理员，只补当月未设的在用分类）',
+    body: copyPreviousFinanceBudgetsBody,
+    response: copyPreviousFinanceBudgetsResultSchema,
+  }),
+  exportBeancount: defineEndpoint({
+    method: 'GET',
+    path: '/finance/export/beancount',
+    summary: '导出家庭账本为标准 Beancount 纯文本文件（可选按月；@Res() 直接输出文本流，契约为 undefined）',
+    query: exportBeancountQuery,
+    response: z.undefined(),
   }),
   recurring: defineEndpoint({
     method: 'GET',

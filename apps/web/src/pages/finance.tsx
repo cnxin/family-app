@@ -1,10 +1,10 @@
 import { useHouseholdToday } from '../lib/use-household-today';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import type { FinanceAccount, FinanceTransactionType } from '@family/contracts';
+import { apiBlob } from '../lib/api';
 import { useCreateIntent } from '../lib/create-intent';
 import {
-  accountBalanceText,
-  creditDetail,
   monthLabel,
   shiftMonth,
   useFinanceAccounts,
@@ -12,32 +12,26 @@ import {
   useFinanceRecurring,
   useFinanceSummary,
   useMembers,
-  yuan,
 } from '../lib/queries';
 import { useAuth } from '../lib/auth';
+import { pushToast } from '../lib/toast';
 import { AccountsPanel } from '../components/finance-accounts';
-import { BudgetBar, BudgetsPanel } from '../components/finance-budgets';
+import { BudgetsPanel } from '../components/finance-budgets';
 import { CategoriesPanel } from '../components/finance-categories';
 import { ImportDialog } from '../components/finance-import';
 import { ImportHistory } from '../components/finance-import-history';
 import { LedgerPanel } from '../components/finance-ledger';
+import type { LedgerFilters } from '../components/finance-ledger-filters';
+import { OverviewContent } from '../components/finance-overview';
+import { ReconcileAccountDialog } from '../components/finance-reconcile';
 import { RecurringPanel } from '../components/finance-recurring';
 import { TransactionForm } from '../components/finance-transaction-form';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
-import { Button, EmptyState, Page, Panel, Segmented } from '../components/ui';
+import { Button, Page, Panel, Segmented } from '../components/ui';
 
 type View = 'overview' | 'ledger' | 'recurring' | 'budgets' | 'accounts';
 const VIEWS: readonly View[] = ['overview', 'ledger', 'recurring', 'budgets', 'accounts'];
-
-function Tile({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <div className="rounded-card border border-border px-3.5 py-3">
-      <p className="text-[12px] text-ink-soft">{label}</p>
-      <p className={'mt-1 text-xl font-semibold tabular-nums ' + (tone ?? '')}>{value}</p>
-    </div>
-  );
-}
 
 export function FinancePage() {
   const { session } = useAuth();
@@ -53,8 +47,15 @@ export function FinancePage() {
     if (!wanted || !VIEWS.includes(wanted)) return 'overview';
     return !canManage && (wanted === 'budgets' || wanted === 'accounts') ? 'overview' : wanted;
   });
+  const [ledgerPreset, setLedgerPreset] = useState<{
+    key: number;
+    type: FinanceTransactionType | 'all';
+    filters: LedgerFilters;
+  } | null>(null);
   const [recording, setRecording] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [reconciling, setReconciling] = useState<FinanceAccount | null>(null);
   const [initialMode, setInitialMode] = useState<'expense' | 'income' | 'transfer'>('expense');
   // 留意里信用卡「去还款」带 kind=transfer：还款就是转账
   useCreateIntent((kind) => {
@@ -67,11 +68,43 @@ export function FinancePage() {
   const categories = useFinanceCategories();
   const recurring = useFinanceRecurring();
   const members = useMembers();
-  const fixed = summary.data?.fixedCosts;
 
   const rows = accounts.data ?? [];
   const usable = rows.filter((one) => one.isActive);
-  const net = summary.data?.net ?? 0;
+
+  function switchView(next: View) {
+    setLedgerPreset(null);
+    setView(next);
+  }
+
+  function openCategoryLedger(categoryId: string) {
+    setLedgerPreset((current) => ({
+      key: (current?.key ?? 0) + 1,
+      type: 'expense',
+      filters: { categoryId },
+    }));
+    setView('ledger');
+  }
+
+  async function downloadBeancount() {
+    setExporting(true);
+    try {
+      const blob = await apiBlob('/finance/export/beancount');
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `family-ledger-${today}.beancount`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      pushToast('已导出 Beancount 账本文件', undefined, 'success');
+    } catch (error) {
+      pushToast(error instanceof Error ? error.message : '导出失败', undefined, 'error');
+    } finally {
+      setExporting(false);
+    }
+  }
 
   return (
     <Page
@@ -89,6 +122,15 @@ export function FinancePage() {
             >
               导入账单
             </Button>
+          ) : view === 'overview' || view === 'accounts' ? (
+            <Button
+              variant="outline"
+              className="h-9 px-3 text-[13px]"
+              disabled={rows.length === 0 || exporting}
+              onClick={() => void downloadBeancount()}
+            >
+              {exporting ? '导出中…' : '导出账本'}
+            </Button>
           ) : null}
           <Button
             className="h-9 px-3 text-[13px]"
@@ -101,21 +143,21 @@ export function FinancePage() {
       }
       toolbar={
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-lg border border-border px-1 py-0.5">
+          <div className="flex items-center gap-0.5 rounded-[10px] border border-border/80 bg-surface p-0.5">
             <Button
               variant="ghost"
-              className="h-8 px-2 text-[13px]"
+              className="h-8 w-8 rounded-[7px] p-0 text-[14px]"
               aria-label="上个月"
               onClick={() => setMonth(shiftMonth(month, -1))}
             >
               ‹
             </Button>
-            <span className="min-w-[92px] text-center text-[13px] font-medium">
+            <span className="min-w-[92px] px-1 text-center text-[13px] font-semibold tabular-nums">
               {monthLabel(month)}
             </span>
             <Button
               variant="ghost"
-              className="h-8 px-2 text-[13px]"
+              className="h-8 w-8 rounded-[7px] p-0 text-[14px]"
               aria-label="下个月"
               disabled={month >= currentMonth}
               onClick={() => setMonth(shiftMonth(month, 1))}
@@ -125,7 +167,7 @@ export function FinancePage() {
           </div>
           <Segmented
             value={view}
-            onChange={setView}
+            onChange={switchView}
             options={[
               { value: 'overview' as const, label: '概览' },
               { value: 'ledger' as const, label: '流水' },
@@ -146,12 +188,15 @@ export function FinancePage() {
       {view === 'ledger' ? (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
           <LedgerPanel
+            key={ledgerPreset?.key ?? 0}
             month={month}
             canManage={canManage}
             memberId={session?.member.id}
             accounts={rows}
             categories={categories.data ?? []}
             members={members.data ?? []}
+            initialType={ledgerPreset?.type}
+            initialFilters={ledgerPreset?.filters}
           />
           <ImportHistory />
         </div>
@@ -170,6 +215,7 @@ export function FinancePage() {
             month={month}
             categories={categories.data ?? []}
             budgets={summary.data?.budgets ?? []}
+            copyable={summary.data?.copyableBudgets ?? null}
             canManage={canManage}
           />
         </QueryFrame>
@@ -183,134 +229,24 @@ export function FinancePage() {
           </>
         </QueryFrame>
       ) : (
-        <Panel className="p-3">
+        <Panel className="bg-muted/20 p-3.5 sm:p-4">
           <QueryFrame queries={[summary, accounts]} skeleton={<ListSkeleton rows={4} />}>
-            {rows.length === 0 ? (
-            <EmptyState
-              emoji="💳"
-              title="还没有财务账户"
-              hint={
-                canManage
-                  ? '先去「账户」建一个现金或银行卡账户，再开始记收支'
-                  : '让家庭管理员先建一个账户'
-              }
+            <OverviewContent
+              summary={summary.data}
+              accounts={rows}
+              canManage={canManage}
+              onOpenRecurring={() => switchView('recurring')}
+              onSelectCategory={openCategoryLedger}
+              onReconcile={setReconciling}
+              onOpenBudgets={() => switchView('budgets')}
             />
-          ) : (
-            <div className="flex flex-col gap-4">
-              <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-                <Tile label="家里总余额" value={yuan(summary.data?.totalBalance ?? 0)} />
-                <Tile
-                  label="本月收入"
-                  value={yuan(summary.data?.income ?? 0)}
-                  tone="text-accent"
-                />
-                <Tile label="本月支出" value={yuan(summary.data?.expense ?? 0)} tone="text-danger" />
-                <Tile
-                  label="本月结余"
-                  value={yuan(net, true)}
-                  tone={net < 0 ? 'text-danger' : 'text-accent'}
-                />
-              </div>
-
-              <div>
-                <h2 className="mb-2 px-1 text-[13px] font-semibold text-ink-soft">
-                  账户余额 · {usable.length} 个在用，总余额按全部账户算
-                </h2>
-                {/* 停用的账户也列出来：总余额是按全部账户算的，只显示在用的会对不上账 */}
-                <div className="overflow-hidden rounded-card border border-border">
-                  {usable.length === 0 ? (
-                    <p className="px-3.5 py-6 text-center text-[13px] text-ink-soft">
-                      账户都停用了。去「账户」里启用一个，才能继续记账。
-                    </p>
-                  ) : null}
-                  {rows.map((one, index) => (
-                    <div
-                      key={one.id}
-                      className={
-                        'flex items-center gap-2 px-3.5 py-2.5 ' +
-                        (index || usable.length === 0 ? 'border-t border-border' : '')
-                      }
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14px]">{one.name}</p>
-                        {creditDetail(one) ? (
-                          <p className="truncate text-[12px] text-ink-soft">{creditDetail(one)}</p>
-                        ) : null}
-                      </div>
-                      {one.isActive ? null : (
-                        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-ink-soft">
-                          已停用
-                        </span>
-                      )}
-                      <span
-                        className={
-                          'shrink-0 text-[14px] font-semibold tabular-nums ' +
-                          (one.balance < 0 ? 'text-danger' : one.isActive ? '' : 'text-ink-soft')
-                        }
-                      >
-                        {accountBalanceText(one)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {fixed && fixed.total > 0 ? (
-                <div>
-                  <h2 className="mb-2 px-1 text-[13px] font-semibold text-ink-soft">固定支出</h2>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-border px-3.5 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[14px]">
-                        每月约 <span className="font-semibold tabular-nums">{yuan(fixed.total)}</span>
-                      </p>
-                      <p className="mt-0.5 text-[12px] text-ink-soft">
-                        周期账单 {yuan(fixed.recurring)} · 资产续费 {yuan(fixed.assets)}（订阅类资产按续费周期折算）
-                      </p>
-                    </div>
-                    <Button variant="ghost" className="h-8 px-2 text-[13px]" onClick={() => setView('recurring')}>
-                      看固定支出
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-
-              {summary.data?.budgets.length ? (
-                <div>
-                  <h2 className="mb-2 px-1 text-[13px] font-semibold text-ink-soft">本月预算</h2>
-                  <div className="overflow-hidden rounded-card border border-border">
-                    {summary.data.budgets.map((budget, index) => (
-                      <div
-                        key={budget.id}
-                        className={'px-3.5 py-2.5 ' + (index ? 'border-t border-border' : '')}
-                      >
-                        <div className="flex items-center gap-2">
-                          <span
-                            className="size-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: budget.category.color }}
-                          />
-                          <span className="min-w-0 flex-1 truncate text-[13px]">
-                            {budget.category.name}
-                          </span>
-                          <span
-                            className={
-                              'shrink-0 text-[12px] tabular-nums ' +
-                              (budget.ratio > 100 ? 'text-danger' : 'text-ink-soft')
-                            }
-                          >
-                            {yuan(budget.spent)} / {yuan(budget.amount)}
-                          </span>
-                        </div>
-                        <BudgetBar ratio={budget.ratio} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          )}
           </QueryFrame>
         </Panel>
       )}
+
+      {reconciling ? (
+        <ReconcileAccountDialog account={reconciling} onClose={() => setReconciling(null)} />
+      ) : null}
 
       {importing ? (
         <ImportDialog

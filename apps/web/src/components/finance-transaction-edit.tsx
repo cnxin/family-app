@@ -93,8 +93,9 @@ export function TransactionEditor({
 }) {
   const update = useUpdateFinanceTransaction();
   const remove = useDeleteFinanceTransaction();
+  const isAdjustment = entry.type === 'adjustment';
   const original = transactionAccounts(entry);
-  const [type, setType] = useState<Mode>(entry.type === 'reversal' ? 'expense' : entry.type);
+  const [type, setType] = useState<Mode>(entry.type === 'reversal' || entry.type === 'adjustment' ? 'expense' : entry.type);
   const [amount, setAmount] = useState(String(entry.amount));
   const [accountId, setAccountId] = useState(original.accountId);
   const [toAccountId, setToAccountId] = useState(original.toAccountId);
@@ -106,9 +107,10 @@ export function TransactionEditor({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const usable = accounts.filter((one) => one.isActive || one.id === original.accountId || one.id === original.toAccountId);
-  const amountChanged = isMoneyInput(amount) && Math.round(Number(amount) * 100) !== Math.round(entry.amount * 100);
+  const amountChanged = !isAdjustment && isMoneyInput(amount) && Math.round(Number(amount) * 100) !== Math.round(entry.amount * 100);
   const moneyChanged =
-    type !== entry.type || amountChanged || accountId !== original.accountId || (type === 'transfer' && toAccountId !== original.toAccountId);
+    !isAdjustment &&
+    (type !== entry.type || amountChanged || accountId !== original.accountId || (type === 'transfer' && toAccountId !== original.toAccountId));
 
   function changeType(next: Mode) {
     setType(next);
@@ -118,20 +120,24 @@ export function TransactionEditor({
   }
 
   function save() {
-    if (!isMoneyInput(amount) || Number(amount) <= 0) return setMessage('金额要大于 0，最多两位小数');
     if (!title.trim()) return setMessage('名称不能空着');
-    if (type === 'transfer' && (!toAccountId || toAccountId === accountId)) return setMessage('转入账户要选一个别的账户');
-    if (type !== 'transfer' && !categoryId) return setMessage('选一个分类');
+    if (!isAdjustment) {
+      if (!isMoneyInput(amount) || Number(amount) <= 0) return setMessage('金额要大于 0，最多两位小数');
+      if (type === 'transfer' && (!toAccountId || toAccountId === accountId)) return setMessage('转入账户要选一个别的账户');
+      if (type !== 'transfer' && !categoryId) return setMessage('选一个分类');
+    }
     const body: UpdateFinanceTransactionBody = {};
     if (title.trim() !== entry.title) body.title = title.trim();
     if (note.trim() !== (entry.note ?? '')) body.note = note.trim() || null;
     if (merchant.trim() !== (entry.merchant ?? '')) body.merchant = merchant.trim() || null;
     if (occurredOn !== entry.occurredOn) body.occurredOn = occurredOn;
-    if (type !== entry.type) body.type = type;
-    if (type !== 'transfer' && (categoryId !== entry.categoryId || type !== entry.type)) body.categoryId = categoryId;
-    if (amountChanged) body.amount = Number(amount);
-    if (accountId !== original.accountId) body.accountId = accountId;
-    if (type === 'transfer' && toAccountId !== original.toAccountId) body.toAccountId = toAccountId;
+    if (!isAdjustment) {
+      if (type !== entry.type) body.type = type;
+      if (type !== 'transfer' && (categoryId !== entry.categoryId || type !== entry.type)) body.categoryId = categoryId;
+      if (amountChanged) body.amount = Number(amount);
+      if (accountId !== original.accountId) body.accountId = accountId;
+      if (type === 'transfer' && toAccountId !== original.toAccountId) body.toAccountId = toAccountId;
+    }
     if (!Object.keys(body).length) return onClose();
     setMessage(null);
     navigator.vibrate?.(10);
@@ -198,66 +204,80 @@ export function TransactionEditor({
           ].join(' · ')}
         </p>
         {entry.attachmentPath ? <ScreenshotThumb transactionId={entry.id} /> : null}
-        <Segmented
-          label="收支方向"
-          value={type}
-          onChange={changeType}
-          options={[
-            { value: 'expense' as const, label: '支出' },
-            { value: 'income' as const, label: '收入' },
-            { value: 'transfer' as const, label: '转账' },
-          ]}
-        />
-        <label className="block">
-          <span className={label}>金额</span>
-          <div className="flex items-center gap-2">
-            <span className="text-xl text-ink-soft">¥</span>
-            <Input
-              inputMode="decimal"
-              value={amount}
-              maxLength={15}
-              aria-label="金额"
-              className="h-12 text-xl font-semibold tabular-nums"
-              onChange={(event) => setAmount(event.target.value)}
+        {isAdjustment ? (
+          <div className="rounded-lg border border-border bg-muted/50 px-3 py-2.5 text-[13px]">
+            <p className="font-semibold tabular-nums">
+              余额平账 {yuan(entry.postings[0]?.delta ?? entry.amount, true)}
+              {entry.postings[0]?.account?.name ? ` · ${entry.postings[0].account.name}` : ''}
+            </p>
+            <p className="mt-0.5 text-[12px] text-ink-soft">
+              只校准账户余额，不计入当月收支与预算。若核对有误，可点左下角删除并重新核对。
+            </p>
+          </div>
+        ) : (
+          <>
+            <Segmented
+              label="收支方向"
+              value={type}
+              onChange={changeType}
+              options={[
+                { value: 'expense' as const, label: '支出' },
+                { value: 'income' as const, label: '收入' },
+                { value: 'transfer' as const, label: '转账' },
+              ]}
             />
-          </div>
-          {amountChanged ? <span className="mt-1 block text-[12px] text-ink-soft">原来是 {yuan(entry.amount)}</span> : null}
-        </label>
-        <div>
-          <span className={label}>{type === 'transfer' ? '从哪个账户转出' : '哪个账户'}</span>
-          <div className="flex flex-wrap gap-1.5">
-            {usable.map((one) => (
-              <button key={one.id} type="button" aria-pressed={accountId === one.id} className={chip(accountId === one.id)} onClick={() => setAccountId(one.id)}>
-                {one.name}
-              </button>
-            ))}
-          </div>
-        </div>
-        {type === 'transfer' ? (
-          <div>
-            <span className={label}>转到哪个账户</span>
-            <div className="flex flex-wrap gap-1.5">
-              {usable
-                .filter((one) => one.id !== accountId)
-                .map((one) => (
-                  <button key={one.id} type="button" aria-pressed={toAccountId === one.id} className={chip(toAccountId === one.id)} onClick={() => setToAccountId(one.id)}>
+            <label className="block">
+              <span className={label}>金额</span>
+              <div className="flex items-center gap-2">
+                <span className="text-xl text-ink-soft">¥</span>
+                <Input
+                  inputMode="decimal"
+                  value={amount}
+                  maxLength={15}
+                  aria-label="金额"
+                  className="h-12 text-xl font-semibold tabular-nums"
+                  onChange={(event) => setAmount(event.target.value)}
+                />
+              </div>
+              {amountChanged ? <span className="mt-1 block text-[12px] text-ink-soft">原来是 {yuan(entry.amount)}</span> : null}
+            </label>
+            <div>
+              <span className={label}>{type === 'transfer' ? '从哪个账户转出' : '哪个账户'}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {usable.map((one) => (
+                  <button key={one.id} type="button" aria-pressed={accountId === one.id} className={chip(accountId === one.id)} onClick={() => setAccountId(one.id)}>
                     {one.name}
                   </button>
                 ))}
+              </div>
             </div>
-          </div>
-        ) : (
-          <div>
-            <span className={label}>{type === 'expense' ? '支出分类' : '收入分类'}</span>
-            <CategoryGrid
-              categories={categories}
-              kind={type}
-              value={categoryId}
-              recent={recent}
-              label={type === 'expense' ? '支出分类' : '收入分类'}
-              onChange={(category) => setCategoryId(category.id)}
-            />
-          </div>
+            {type === 'transfer' ? (
+              <div>
+                <span className={label}>转到哪个账户</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {usable
+                    .filter((one) => one.id !== accountId)
+                    .map((one) => (
+                      <button key={one.id} type="button" aria-pressed={toAccountId === one.id} className={chip(toAccountId === one.id)} onClick={() => setToAccountId(one.id)}>
+                        {one.name}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            ) : (
+              <div>
+                <span className={label}>{type === 'expense' ? '支出分类' : '收入分类'}</span>
+                <CategoryGrid
+                  categories={categories}
+                  kind={type}
+                  value={categoryId}
+                  recent={recent}
+                  label={type === 'expense' ? '支出分类' : '收入分类'}
+                  onChange={(category) => setCategoryId(category.id)}
+                />
+              </div>
+            )}
+          </>
         )}
         <label className="block">
           <span className={label}>名称</span>

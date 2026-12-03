@@ -31,11 +31,11 @@ function errorText(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
-/** 文件本身的问题在传之前就说：zip、Excel、超过 5 MB。 */
+/** 文件本身的问题在传之前就说：zip、旧版 .xls、超过 5 MB。 */
 function fileProblem(file: File) {
   const name = file.name.toLowerCase();
-  if (name.endsWith('.zip')) return '这是 zip 压缩包：先解压，上传里面的 csv';
-  if (name.endsWith('.xlsx') || name.endsWith('.xls')) return '这是 Excel 文件：用 Excel / WPS 另存为 csv 再上传';
+  if (name.endsWith('.zip')) return '这是 zip 压缩包：先解压，上传里面的 csv 或 xlsx';
+  if (name.endsWith('.xls')) return '这是旧版 .xls 表格：用 Excel / WPS 另存为 xlsx 或 csv 再上传';
   if (file.size > IMPORT_MAX_BYTES) return '文件超过 5 MB，分几次导出再导入';
   return null;
 }
@@ -114,7 +114,7 @@ export function ImportDialog({
 
   function submitFile() {
     if (!accountId) return setMessage('先选导进哪个账户');
-    if (!file) return setMessage('选一个导出的 csv 文件');
+    if (!file) return setMessage('选一个导出的 csv 或 xlsx 文件');
     const problem = fileProblem(file);
     if (problem) return setMessage(problem);
     setMessage(null);
@@ -250,10 +250,10 @@ export function ImportDialog({
             <p className="mt-2 text-[12px] leading-relaxed text-ink-soft">{FINANCE_IMPORT_SOURCE_INFO[source].hint}</p>
           </div>
           <label className="block">
-            <span className={label}>账单文件（csv，5 MB 以内）</span>
+            <span className={label}>账单文件（csv 或 xlsx，5 MB 以内）</span>
             <input
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               aria-label="账单文件"
               className="block w-full text-[13px] text-ink-soft file:mr-3 file:h-9 file:rounded-lg file:border-0 file:bg-muted file:px-3 file:text-[13px] file:text-ink hover:file:brightness-95"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}

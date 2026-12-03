@@ -9,6 +9,7 @@ import {
   useUpsertFinanceAccount,
 } from '../lib/queries';
 import { pushToast } from '../lib/toast';
+import { ReconcileAccountDialog } from './finance-reconcile';
 import { Button, Dialog, EmptyState, Input, Panel } from './ui';
 
 const label = 'mb-1 block text-[12px] text-ink-soft';
@@ -180,6 +181,7 @@ export function AccountsPanel({
 }) {
   const setActive = useSetFinanceAccountActive();
   const [editing, setEditing] = useState<FinanceAccount | null>(null);
+  const [reconciling, setReconciling] = useState<FinanceAccount | null>(null);
   const [creating, setCreating] = useState(false);
 
   return (
@@ -228,6 +230,16 @@ export function AccountsPanel({
             </span>
             {canManage ? (
               <div className="flex items-center gap-1">
+                {one.isActive ? (
+                  <Button
+                    variant="ghost"
+                    className="h-8 px-2 text-[13px]"
+                    aria-label={`核对${one.name}余额`}
+                    onClick={() => setReconciling(one)}
+                  >
+                    核对余额
+                  </Button>
+                ) : null}
                 <Button
                   variant="ghost"
                   className="h-8 px-2 text-[13px]"
@@ -261,6 +273,9 @@ export function AccountsPanel({
 
       {creating ? <AccountForm editing={null} onClose={() => setCreating(false)} /> : null}
       {editing ? <AccountForm editing={editing} onClose={() => setEditing(null)} /> : null}
+      {reconciling ? (
+        <ReconcileAccountDialog account={reconciling} onClose={() => setReconciling(null)} />
+      ) : null}
     </Panel>
   );
 }

@@ -4,7 +4,7 @@
 > 用途：重构迁移时逐条对照；`--check` 模式在 CI 里保证清单与代码一致。
 > 权限列只反映装饰器（`@Public` / `@RequireCapabilities`）；标"登录"的端点仍可能在 Service 内部用 `assertCapability` 或角色判断做二次校验。
 
-共 348 个端点（POST 136 / GET 116 / PATCH 50 / DELETE 34 / PUT 12），公开端点 28 个，已定义契约 348 个。
+共 351 个端点（POST 138 / GET 117 / PATCH 50 / DELETE 34 / PUT 12），公开端点 28 个，已定义契约 351 个。
 
 | 模块 | 端点数 | 已有契约 |
 | --- | ---: | ---: |
@@ -17,7 +17,7 @@
 | dishes | 5 | 5 |
 | events | 1 | 1 |
 | external-access | 8 | 8 |
-| finance | 30 | 30 |
+| finance | 33 | 33 |
 | guests | 21 | 21 |
 | households | 1 | 1 |
 | inventory | 14 | 14 |
@@ -184,19 +184,22 @@
 | DELETE | `/external-access/settings` | `ExternalAccessController.resetSettings` | `manage_integrations` | ✓ | `apps/api/src/external-access/external-access.module.ts` |
 | POST | `/external-access/settings/test` | `ExternalAccessController.testSettings` | `manage_integrations` | ✓ | `apps/api/src/external-access/external-access.module.ts` |
 
-## finance（30）
+## finance（33）
 
 | 方法 | 路径 | 处理函数 | 权限 | 契约 | 文件 |
 | --- | --- | --- | --- | :-: | --- |
 | GET | `/finance/accounts` | `FinanceController.accounts` | `view_finance` | ✓ | `apps/api/src/finance/finance.controller.ts` |
 | POST | `/finance/accounts` | `FinanceController.createAccount` | `view_finance` `manage_finance` | ✓ | `apps/api/src/finance/finance.controller.ts` |
 | PATCH | `/finance/accounts/:id` | `FinanceController.updateAccount` | `view_finance` `manage_finance` | ✓ | `apps/api/src/finance/finance.controller.ts` |
+| POST | `/finance/accounts/:id/reconcile` | `FinanceController.reconcileAccount` | `view_finance` `manage_finance` | ✓ | `apps/api/src/finance/finance.controller.ts` |
 | GET | `/finance/budgets` | `FinanceController.budgets` | `view_finance` | ✓ | `apps/api/src/finance/finance.controller.ts` |
 | PUT | `/finance/budgets` | `FinanceController.upsertBudget` | `view_finance` `manage_finance` | ✓ | `apps/api/src/finance/finance.controller.ts` |
 | DELETE | `/finance/budgets/:id` | `FinanceController.deleteBudget` | `view_finance` `manage_finance` | ✓ | `apps/api/src/finance/finance.controller.ts` |
+| POST | `/finance/budgets/copy-previous` | `FinanceController.copyPreviousBudgets` | `view_finance` `manage_finance` | ✓ | `apps/api/src/finance/finance.controller.ts` |
 | GET | `/finance/categories` | `FinanceController.categories` | `view_finance` | ✓ | `apps/api/src/finance/finance.controller.ts` |
 | POST | `/finance/categories` | `FinanceController.createCategory` | `view_finance` `manage_finance` | ✓ | `apps/api/src/finance/finance.controller.ts` |
 | PATCH | `/finance/categories/:id` | `FinanceController.updateCategory` | `view_finance` `manage_finance` | ✓ | `apps/api/src/finance/finance.controller.ts` |
+| GET | `/finance/export/beancount` | `FinanceController.exportBeancount` | `view_finance` | ✓ | `apps/api/src/finance/finance.controller.ts` |
 | GET | `/finance/imports` | `FinanceImportController.list` | `view_finance` `record_finance` | ✓ | `apps/api/src/finance/finance-import.controller.ts` |
 | POST | `/finance/imports` | `FinanceImportController.upload` | `view_finance` `record_finance` | ✓ | `apps/api/src/finance/finance-import.controller.ts` |
 | GET | `/finance/imports/:id` | `FinanceImportController.preview` | `view_finance` `record_finance` | ✓ | `apps/api/src/finance/finance-import.controller.ts` |

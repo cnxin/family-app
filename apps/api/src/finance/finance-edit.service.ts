@@ -110,10 +110,15 @@ export class FinanceEditService {
         await this.dataSource.transaction(async (manager) => {
           const row = await this.lock(manager, id, user.householdId);
           if (body.action === 'delete') return this.deleteRow(manager, row, user);
-          if (body.action === 'account') return this.apply(manager, row, { accountId: body.accountId }, user);
+          if (body.action === 'account') {
+            if (row.type === 'adjustment') throw new BadRequestException('平账流水不能改账户');
+            return this.apply(manager, row, { accountId: body.accountId }, user);
+          }
           await this.assertEditable(manager, row, user);
           if (row.type !== category!.kind) {
-            throw new BadRequestException(row.type === 'transfer' ? '转账没有分类' : '收支和分类对不上');
+            throw new BadRequestException(
+              row.type === 'transfer' ? '转账没有分类' : row.type === 'adjustment' ? '平账流水没有分类' : '收支和分类对不上',
+            );
           }
           if (row.categoryId !== category!.id) await this.updateInPlace(manager, row, { categoryId: category!.id }, user);
         });
@@ -140,6 +145,19 @@ export class FinanceEditService {
   /** 改一笔，返回改完后的那笔 id（动钱时是新笔）。 */
   private async apply(manager: EntityManager, row: FinanceTransaction, changes: UpdateFinanceTransactionBody, user: JwtUser) {
     await this.assertEditable(manager, row, user);
+    if (row.type === 'adjustment') {
+      if (
+        changes.type !== undefined ||
+        changes.amount !== undefined ||
+        changes.accountId !== undefined ||
+        changes.toAccountId != null ||
+        changes.categoryId != null
+      ) {
+        throw new BadRequestException('平账流水不能改金额、账户或分类；有误请删除后重新核对');
+      }
+      await this.updateInPlace(manager, row, changes, user);
+      return row.id;
+    }
     const current = this.moneyFields(row);
     const type = changes.type ?? current.type;
     const next: MoneyFields = {
@@ -170,8 +188,8 @@ export class FinanceEditService {
       patch.occurredOn = changes.occurredOn;
     }
     if (changes.categoryId !== undefined) {
-      if (row.type === 'transfer') {
-        if (changes.categoryId) throw new BadRequestException('账户间转账不使用收支分类');
+      if (row.type === 'transfer' || row.type === 'adjustment') {
+        if (changes.categoryId) throw new BadRequestException('转账和平账流水不使用收支分类');
       } else {
         if (!changes.categoryId) throw new BadRequestException('收入和支出必须选择分类');
         patch.categoryId = (await this.category(manager, changes.categoryId, row.type as 'expense' | 'income', user.householdId)).id;
@@ -238,7 +256,7 @@ export class FinanceEditService {
    * 改了分类的那笔有商户：记成规则（和导入预览同一张表），再找同商户、同收支、分类不一样、没删没改、这个人能改的别的笔。
    */
   private async learn(manager: EntityManager, row: FinanceTransaction, user: JwtUser) {
-    if (row.type === 'transfer' || row.type === 'reversal' || !row.merchant || !row.categoryId) return [];
+    if (row.type === 'transfer' || row.type === 'reversal' || row.type === 'adjustment' || !row.merchant || !row.categoryId) return [];
     const pattern = normalizeMerchant(row.merchant).slice(0, 120);
     if (!pattern) return [];
     await learnMerchantRule(manager, { householdId: user.householdId, pattern, kind: row.type, categoryId: row.categoryId });
@@ -274,6 +292,7 @@ export class FinanceEditService {
   private async assertEditable(manager: EntityManager, row: FinanceTransaction, user: JwtUser) {
     const manage = hasCapability(user, 'manage_finance');
     if (!manage) {
+      if (row.type === 'adjustment') throw new ForbiddenException('余额平账流水只有管理员能改');
       if (autoPosted(row)) throw new ForbiddenException('周期账单自动记的只有管理员能改');
       if (row.actorId !== user.memberId) throw new ForbiddenException('只能改自己记的流水');
     }

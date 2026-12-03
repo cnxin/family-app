@@ -12,6 +12,7 @@ import {
   type StatementFormat,
 } from './import-formats';
 import { cleanNote, cleanTitle } from './text-cleaning';
+import { isZipBuffer, parseXlsx } from './xlsx';
 
 export { cleanNote, cleanTitle } from './text-cleaning';
 
@@ -108,10 +109,10 @@ function range(rows: readonly StatementRow[]) {
   return { rangeFrom: dates[0] ?? null, rangeTo: dates.at(-1) ?? null };
 }
 
-/** 支付宝 / 微信导出的账单：按格式表找表头、对列、逐行转换。 */
+/** 支付宝 / 微信导出的账单（支持 csv 与新版微信直接导出的 xlsx）：按格式表找表头、对列、逐行转换。 */
 export function parseStatement(buffer: Buffer, source: ImportSource): ParsedStatement {
   const format = STATEMENT_FORMATS[source];
-  const table = parseCsv(decodeText(buffer, format.encoding));
+  const table = isZipBuffer(buffer) ? parseXlsx(buffer) : parseCsv(decodeText(buffer, format.encoding));
   const headerIndex = table.findIndex((row) => row.some((cell) => cell.includes(format.headerAnchor)));
   if (headerIndex < 0) {
     throw new StatementFormatError(
@@ -167,9 +168,9 @@ export function parseStatement(buffer: Buffer, source: ImportSource): ParsedStat
   return { rows, skipped, ...range(rows) };
 }
 
-/** 通用 CSV 第一步：读出表头和数据行，让用户选列。编码自动判（UTF-8 不行就 GBK）。 */
+/** 通用 CSV / XLSX 第一步：读出表头和数据行，让用户选列。CSV 编码自动判（UTF-8 不行就 GBK）。 */
 export function readGenericTable(buffer: Buffer): { headers: string[]; rows: string[][]; firstLine: number } {
-  const table = parseCsv(decodeUnknown(buffer).text);
+  const table = isZipBuffer(buffer) ? parseXlsx(buffer) : parseCsv(decodeUnknown(buffer).text);
   const headerIndex = table.findIndex((row) => !isBlankRow(row));
   if (headerIndex < 0) throw new StatementFormatError('文件是空的');
   const headers = table[headerIndex].map((cell) => cell.trim());

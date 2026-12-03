@@ -1,6 +1,7 @@
 import { invalidateModules } from './modules';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  CopyPreviousFinanceBudgetsResult,
   FinanceAccount,
   FinanceAccountType,
   FinanceBudget,
@@ -11,6 +12,8 @@ import type {
   FinanceSummary,
   FinanceTransaction,
   FinanceTransactionType,
+  ReconcileFinanceAccountBody,
+  ReconcileFinanceAccountResult,
 } from '@family/contracts';
 import { api } from '../api';
 
@@ -46,6 +49,7 @@ export const TRANSACTION_TYPE_LABELS: Record<FinanceTransactionType, string> = {
   income: '收入',
   transfer: '转账',
   reversal: '撤销',
+  adjustment: '余额平账',
 };
 
 /**
@@ -272,6 +276,27 @@ export function useRemoveFinanceBudget() {
       api<{ id: string }>(`/finance/budgets/${id}?expectedVersion=${expectedVersion}`, {
         method: 'DELETE',
       }),
+  );
+}
+
+export function useReconcileFinanceAccount() {
+  return useFinanceMutation<
+    { id: string; body: ReconcileFinanceAccountBody },
+    ReconcileFinanceAccountResult
+  >(({ id, body }) =>
+    api<ReconcileFinanceAccountResult>(`/finance/accounts/${id}/reconcile`, {
+      method: 'POST',
+      body,
+    }),
+  );
+}
+
+export function useCopyPreviousFinanceBudgets() {
+  return useFinanceMutation<{ month: string }, CopyPreviousFinanceBudgetsResult>(({ month }) =>
+    api<CopyPreviousFinanceBudgetsResult>('/finance/budgets/copy-previous', {
+      method: 'POST',
+      body: { month },
+    }),
   );
 }
 
