@@ -75,16 +75,32 @@ export const dishSchema = z
   });
 export type Dish = z.infer<typeof dishSchema>;
 
+const nonBlankDishName = z
+  .string()
+  .max(120)
+  .refine((value) => value.trim().length > 0, { message: '菜品名称不能为空' });
+
 export const upsertDishBody = z.object({
-  name: z.string().optional(),
+  name: nonBlankDishName.optional(),
   category: dishCategory.optional(),
   difficulty: z.number().int().min(1).max(3).optional(),
-  estMinutes: z.number().int().optional(),
-  note: z.string().optional(),
-  photoUrl: z.string().optional(),
+  estMinutes: z.number().int().min(1).nullish(),
+  note: z.string().max(1000).nullish(),
+  photoUrl: z.string().max(2000).nullish(),
   isActive: z.boolean().optional(),
 });
 export type UpsertDishBody = z.infer<typeof upsertDishBody>;
+
+export const createDishBody = upsertDishBody.extend({
+  name: nonBlankDishName,
+});
+export type CreateDishBody = z.infer<typeof createDishBody>;
+
+export const updateDishBody = upsertDishBody.refine(
+  (body) => Object.values(body).some((value) => value !== undefined),
+  { message: '至少提供一个需要更新的字段' },
+);
+export type UpdateDishBody = z.infer<typeof updateDishBody>;
 
 export const dishes = {
   list: defineEndpoint({
@@ -103,7 +119,7 @@ export const dishes = {
     method: 'POST',
     path: '/dishes',
     summary: '新建菜品（name 必填），同步生成家庭默认做法',
-    body: upsertDishBody,
+    body: createDishBody,
     response: dishSchema,
   }),
   update: defineEndpoint({
@@ -111,7 +127,7 @@ export const dishes = {
     path: '/dishes/:id',
     summary: '修改菜品；改默认做法相关字段需要管理员',
     params: idParams,
-    body: upsertDishBody,
+    body: updateDishBody,
     response: dishSchema,
   }),
   remove: defineEndpoint({

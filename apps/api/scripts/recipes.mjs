@@ -263,4 +263,24 @@ const nullSkillLevel = await request('/member-dish-skills', momToken, 'POST', {
 });
 assert(nullSkillLevel.status === 400, '厨艺熟练度传 null 返回 400');
 
+const dishBadRequests = await Promise.all([
+  request('/dishes', dadLogin.token, 'POST', {}),
+  request('/dishes', dadLogin.token, 'POST', { name: '   ' }),
+  request('/dishes', dadLogin.token, 'POST', { name: '非法分类菜', category: '夜宵' }),
+  request('/dishes', dadLogin.token, 'POST', { name: '非法难度菜', difficulty: 4 }),
+  request('/dishes', dadLogin.token, 'POST', { name: '非法耗时菜', estMinutes: 0 }),
+  request(`/dishes/${dish.id}`, dadLogin.token, 'PATCH', {}),
+  request(`/dishes/${dish.id}`, dadLogin.token, 'PATCH', { name: null }),
+  request(`/dishes/${dish.id}`, dadLogin.token, 'PATCH', { name: '   ' }),
+  request('/dishes/not-a-uuid', dadLogin.token, 'PATCH', { difficulty: 2 }),
+  request('/dishes/not-a-uuid', dadLogin.token, 'DELETE'),
+]);
+const memberDefaultNoteEdit = await request(`/dishes/${dish.id}`, momToken, 'PATCH', {
+  note: '普通成员不应修改默认做法备注',
+});
+assert(
+  dishBadRequests.every((one) => one.status === 400) && memberDefaultNoteEdit.status === 403,
+  `菜品接口 10 项非法请求参数全部返回 400，且普通成员修改默认做法字段返回 403`,
+);
+
 console.log('\n菜谱与做法联动测试全部通过');
