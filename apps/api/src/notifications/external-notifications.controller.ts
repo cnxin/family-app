@@ -1,116 +1,27 @@
 import {
-  ArrayMinSize,
-  ArrayUnique,
-  IsArray,
-  IsBoolean,
-  IsIn,
-  IsOptional,
-  IsString,
-  Length,
-} from 'class-validator';
-import {
-  Body,
   Controller,
   Delete,
   Get,
-  Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Put,
-  Query,
 } from '@nestjs/common';
+import {
+  createNotificationChannelBody,
+  notificationDeliveryQuery,
+  updateNotificationChannelBody,
+  updateNotificationPreferenceBody,
+  uuid,
+  type CreateNotificationChannelBody,
+  type NotificationDeliveryQuery,
+  type UpdateNotificationChannelBody,
+  type UpdateNotificationPreferenceBody,
+} from '@family/contracts';
 import { RequireCapabilities } from '../auth/capabilities';
 import { CurrentUser, JwtUser } from '../auth/jwt.guard';
-import {
-  NotificationChannelKind,
-  NotificationDeliveryStatus,
-  NotificationModule,
-} from '../entities';
+import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
 import { ExternalNotificationsService } from './external-notifications.service';
-import { UpdateNotificationChannelInput } from './external-notifications.helpers';
 import { ExternalNotificationDeliveriesService } from './external-notification-deliveries.service';
-
-const MODULES: NotificationModule[] = [
-  'menu',
-  'task',
-  'poll',
-  'calendar',
-  'reminder',
-  'media',
-  'guest',
-  'points',
-  'agent',
-  'system',
-];
-
-class CreateNotificationChannelDto {
-  @IsString()
-  @Length(1, 120)
-  name: string;
-
-  @IsIn(['webhook', 'ntfy'])
-  kind: NotificationChannelKind;
-
-  @IsString()
-  @Length(8, 2000)
-  endpoint: string;
-
-  @IsOptional()
-  @IsString()
-  @Length(4, 2000)
-  credential?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  isEnabled?: boolean;
-}
-
-class UpdateNotificationChannelDto implements UpdateNotificationChannelInput {
-  @IsOptional()
-  @IsString()
-  @Length(1, 120)
-  name?: string;
-
-  @IsOptional()
-  @IsIn(['webhook', 'ntfy'])
-  kind?: NotificationChannelKind;
-
-  @IsOptional()
-  @IsString()
-  @Length(8, 2000)
-  endpoint?: string;
-
-  @IsOptional()
-  @IsString()
-  @Length(4, 2000)
-  credential?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  clearCredential?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  isEnabled?: boolean;
-}
-
-class UpdateNotificationPreferenceDto {
-  @IsBoolean()
-  isEnabled: boolean;
-
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayUnique()
-  @IsIn(MODULES, { each: true })
-  modules: NotificationModule[];
-}
-
-class NotificationDeliveryQueryDto {
-  @IsOptional()
-  @IsIn(['pending', 'processing', 'retry_scheduled', 'sent', 'failed', 'all'])
-  status?: NotificationDeliveryStatus | 'all';
-}
 
 @Controller()
 export class ExternalNotificationsController {
@@ -127,7 +38,7 @@ export class ExternalNotificationsController {
   @RequireCapabilities('manage_integrations')
   @Post('notification-channels')
   createChannel(
-    @Body() dto: CreateNotificationChannelDto,
+    @ZodBody(createNotificationChannelBody) dto: CreateNotificationChannelBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.createChannel(dto, user);
@@ -136,8 +47,8 @@ export class ExternalNotificationsController {
   @RequireCapabilities('manage_integrations')
   @Patch('notification-channels/:id')
   updateChannel(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateNotificationChannelDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateNotificationChannelBody) dto: UpdateNotificationChannelBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.updateChannel(id, dto, user);
@@ -146,7 +57,7 @@ export class ExternalNotificationsController {
   @RequireCapabilities('manage_integrations')
   @Delete('notification-channels/:id')
   deleteChannel(
-    @Param('id', ParseUUIDPipe) id: string,
+    @ZodParam('id', uuid) id: string,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.deleteChannel(id, user);
@@ -155,7 +66,7 @@ export class ExternalNotificationsController {
   @RequireCapabilities('manage_integrations')
   @Post('notification-channels/:id/test')
   testChannel(
-    @Param('id', ParseUUIDPipe) id: string,
+    @ZodParam('id', uuid) id: string,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.testChannel(id, user);
@@ -163,8 +74,9 @@ export class ExternalNotificationsController {
 
   @Put('notification-channels/:id/preference')
   updatePreference(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateNotificationPreferenceDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateNotificationPreferenceBody)
+    dto: UpdateNotificationPreferenceBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.updatePreference(id, dto, user);
@@ -172,7 +84,7 @@ export class ExternalNotificationsController {
 
   @Get('notification-deliveries')
   listDeliveries(
-    @Query() query: NotificationDeliveryQueryDto,
+    @ZodQuery(notificationDeliveryQuery) query: NotificationDeliveryQuery,
     @CurrentUser() user: JwtUser,
   ) {
     return this.deliveriesService.listDeliveries(query.status, user);
@@ -180,7 +92,7 @@ export class ExternalNotificationsController {
 
   @Post('notification-deliveries/:id/retry')
   retryDelivery(
-    @Param('id', ParseUUIDPipe) id: string,
+    @ZodParam('id', uuid) id: string,
     @CurrentUser() user: JwtUser,
   ) {
     return this.deliveriesService.retryDelivery(id, user);

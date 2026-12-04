@@ -4,14 +4,17 @@ import {
   Injectable,
   Module,
   NotFoundException,
-  Param,
   Patch,
-  Query,
 } from '@nestjs/common';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
-import { IsIn, IsOptional } from 'class-validator';
+import {
+  notificationListQuery,
+  uuid,
+  type NotificationListQuery,
+} from '@family/contracts';
 import { DataSource, In, IsNull, Repository } from 'typeorm';
 import { CurrentUser, JwtUser } from '../auth/jwt.guard';
+import { ZodParam, ZodQuery } from '../common/zod';
 import {
   MenuEvent,
   MemberNotificationPreference,
@@ -19,33 +22,11 @@ import {
   NotificationChannel,
   NotificationDelivery,
   NotificationDeliveryAttempt,
-  NotificationModule as SourceModule,
 } from '../entities';
 import { ExternalNotificationsController } from './external-notifications.controller';
 import { ExternalNotificationsService } from './external-notifications.service';
 import { ExternalNotificationsDispatcher } from './external-notifications.dispatcher';
 import { ExternalNotificationDeliveriesService } from './external-notification-deliveries.service';
-
-class NotificationQueryDto {
-  @IsOptional()
-  @IsIn(['true', 'false'])
-  includeRead?: 'true' | 'false';
-
-  @IsOptional()
-  @IsIn([
-    'menu',
-    'task',
-    'poll',
-    'calendar',
-    'reminder',
-    'media',
-    'guest',
-    'points',
-    'agent',
-    'system',
-  ])
-  module?: SourceModule;
-}
 
 @Injectable()
 export class NotificationsService {
@@ -55,7 +36,7 @@ export class NotificationsService {
     private readonly dataSource: DataSource,
   ) {}
 
-  list(query: NotificationQueryDto, user: JwtUser) {
+  list(query: NotificationListQuery, user: JwtUser) {
     return this.notifications.find({
       where: {
         householdId: user.householdId,
@@ -141,7 +122,10 @@ export class NotificationsController {
   constructor(private readonly service: NotificationsService) {}
 
   @Get('notifications')
-  list(@Query() query: NotificationQueryDto, @CurrentUser() user: JwtUser) {
+  list(
+    @ZodQuery(notificationListQuery) query: NotificationListQuery,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.list(query, user);
   }
 
@@ -151,7 +135,7 @@ export class NotificationsController {
   }
 
   @Patch('notifications/:id/read')
-  markRead(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  markRead(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.markRead(id, user);
   }
 }

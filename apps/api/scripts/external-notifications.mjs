@@ -356,6 +356,60 @@ try {
     '渠道管理、测试和人工重试进入家庭活动审计',
   );
 
+  console.log('4. 站内通知与外部渠道契约校验');
+  const invalidCases = await Promise.all([
+    request('/notifications?includeRead=maybe', momToken),
+    request('/notifications?module=unknown', momToken),
+    request('/notifications/not-a-uuid/read', momToken, 'PATCH'),
+    request('/notification-channels', dadToken, 'POST', {
+      name: '   ',
+      kind: 'webhook',
+      endpoint: `${receiverBase}/bad`,
+    }),
+    request('/notification-channels', dadToken, 'POST', {
+      name: '非法协议渠道',
+      kind: 'webhook',
+      endpoint: 'ftp://example.com/hook',
+    }),
+    request('/notification-channels', dadToken, 'POST', {
+      name: '含账号地址渠道',
+      kind: 'webhook',
+      endpoint: 'https://user:pass@example.com/hook',
+    }),
+    request('/notification-channels', dadToken, 'POST', {
+      name: '短凭据渠道',
+      kind: 'webhook',
+      endpoint: `${receiverBase}/bad`,
+      credential: '  a ',
+    }),
+    request(`/notification-channels/${flakyChannel.data.id}`, dadToken, 'PATCH', {}),
+    request(`/notification-channels/${flakyChannel.data.id}`, dadToken, 'PATCH', {
+      credential: 'abcd1234',
+      clearCredential: true,
+    }),
+    request('/notification-channels/not-a-uuid', dadToken, 'PATCH', { isEnabled: false }),
+    request('/notification-channels/not-a-uuid', dadToken, 'DELETE'),
+    request('/notification-channels/not-a-uuid/test', dadToken, 'POST'),
+    request(`/notification-channels/${flakyChannel.data.id}/preference`, momToken, 'PUT', {
+      isEnabled: true,
+      modules: [],
+    }),
+    request(`/notification-channels/${flakyChannel.data.id}/preference`, momToken, 'PUT', {
+      isEnabled: true,
+      modules: ['system', 'system'],
+    }),
+    request('/notification-channels/not-a-uuid/preference', momToken, 'PUT', {
+      isEnabled: true,
+      modules: ['system'],
+    }),
+    request('/notification-deliveries?status=invalid', dadToken),
+    request('/notification-deliveries/not-a-uuid/retry', momToken, 'POST'),
+  ]);
+  assert(
+    invalidCases.every((res) => res.status === 400),
+    '站内通知查询/已读、外部渠道增删改测、偏好去重与投递重试非法参数均返回 400',
+  );
+
   console.log('\n外部通知渠道与投递回归测试全部通过');
 } finally {
   for (const channelId of createdChannelIds) {
