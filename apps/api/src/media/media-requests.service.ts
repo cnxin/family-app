@@ -13,8 +13,8 @@ import { JwtUser } from '../auth/jwt.guard';
 import { HouseholdMedia, MediaRequest, MediaTitle } from '../entities';
 import { MediaConnectorsService } from './media-connectors.service';
 import { MediaConnectorError } from './connectors';
+import type { CreateMediaRequestBody, MediaRequestQuery } from '@family/contracts';
 import { isUniqueViolation } from '@family/shared';
-import { MediaRequestQueryDto, CreateMediaRequestDto } from './media.dto';
 import {
   connectorErrorMessage,
   lockRequest,
@@ -31,7 +31,7 @@ export class MediaRequestsService {
     private readonly connectors: MediaConnectorsService,
   ) {}
 
-  async list(query: MediaRequestQueryDto, user: JwtUser) {
+  async list(query: MediaRequestQuery, user: JwtUser) {
     const requests = await this.mediaRequests.find({
       where: {
         householdId: user.householdId,
@@ -43,7 +43,7 @@ export class MediaRequestsService {
     return requests.map((request) => present(request, user));
   }
 
-  async create(mediaId: string, dto: CreateMediaRequestDto, user: JwtUser) {
+  async create(mediaId: string, dto: CreateMediaRequestBody, user: JwtUser) {
     const connectorKey = dto.connectorKey ?? 'moviepilot';
     let reserved: {
       id: string;

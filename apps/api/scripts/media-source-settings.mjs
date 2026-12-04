@@ -172,6 +172,48 @@ try {
     '可以删除家庭覆盖并恢复服务器默认设置',
   );
 
+  const badRequests = await Promise.all([
+    request('/media?status=invalid', owner.accessToken),
+    request('/media/connectors?refresh=yes', owner.accessToken),
+    request('/media/search?query=%20%20', owner.accessToken),
+    request('/media/search?query=test&year=1800', owner.accessToken),
+    request('/media', owner.accessToken, 'POST', { type: 'movie', title: '   ' }),
+    request('/media', owner.accessToken, 'POST', { type: 'movie', title: '协议拦截', posterUrl: 'ftp://example.com/a.jpg' }),
+    request('/media', owner.accessToken, 'POST', { type: 'movie', title: '脚本协议', posterUrl: 'javascript:alert(1)' }),
+    request('/media', owner.accessToken, 'POST', { type: 'movie', title: '缺排期日', status: 'scheduled' }),
+    request('/media', owner.accessToken, 'POST', { type: 'movie', title: '假排期日', scheduledFor: '2026-02-29' }),
+    request('/media', owner.accessToken, 'POST', {
+      type: 'movie', title: '空外链号', externalRefs: [{ provider: 'tmdb', externalId: '   ' }],
+    }),
+    request(`/media/${randomUUID()}`, owner.accessToken, 'PATCH', {}),
+    request('/media/not-a-uuid', owner.accessToken, 'PATCH', { status: 'watchlist' }),
+    request('/media/not-a-uuid/external-refs', owner.accessToken, 'POST', {
+      externalRefs: [{ provider: 'tmdb', externalId: '1' }],
+    }),
+    request(`/media/${randomUUID()}/external-refs`, owner.accessToken, 'POST', { externalRefs: [] }),
+    request('/media/not-a-uuid', owner.accessToken, 'DELETE'),
+    request('/media/metadata-sources/tmdb', owner.accessToken, 'PUT', { credentialKind: 'invalid' }),
+    request('/media/connector-settings/plex', owner.accessToken, 'PUT', { name: '   ' }),
+    request('/media/playback-users/plex/user-1/mapping', owner.accessToken, 'PUT', { memberId: 'not-a-uuid' }),
+    request('/media/playback-user-mappings/not-a-uuid', owner.accessToken, 'DELETE'),
+    request('/media/viewing-sessions?limit=0', owner.accessToken),
+    request('/media/viewing-progress?limit=101', owner.accessToken),
+    request('/media/library-availability', owner.accessToken, 'POST', { mediaIds: ['not-a-uuid'] }),
+    request('/media/library?pageSize=5', owner.accessToken),
+    request(`/media/library/${randomUUID()}/poster?expires=0&signature=${'A'.repeat(43)}`, null),
+    request('/media/library/sync', owner.accessToken, 'POST', { connectorKey: 'moviepilot' }),
+    request('/media/library/not-a-uuid/add', owner.accessToken, 'POST'),
+    request('/media/requests?mediaId=not-a-uuid', owner.accessToken),
+    request('/media/not-a-uuid/requests', owner.accessToken, 'POST', {}),
+    request(`/media/${randomUUID()}/requests`, owner.accessToken, 'POST', { season: 0 }),
+    request('/media/requests/not-a-uuid/refresh', owner.accessToken, 'POST'),
+    request('/media/requests/not-a-uuid', owner.accessToken, 'DELETE'),
+  ]);
+  assert(
+    badRequests.every((one) => one.status === 400),
+    `观影模块 31 项非法请求参数全部返回 400（实际状态：${badRequests.map((one) => one.status).join(',')}）`,
+  );
+
   console.log('\n家庭影视数据源设置测试全部通过');
 } finally {
   await db.query('DELETE FROM households WHERE id = $1', [otherHouseholdId]);

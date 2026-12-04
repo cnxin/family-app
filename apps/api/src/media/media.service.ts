@@ -9,14 +9,14 @@ import { DataSource, EntityManager, Repository } from 'typeorm';
 import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
 import { HouseholdMedia, MediaExternalRef, MediaTitle } from '../entities';
+import type {
+  AddMediaExternalRefsBody,
+  CreateMediaBody,
+  MediaListQuery,
+  UpdateMediaBody,
+} from '@family/contracts';
 import { isUniqueViolation } from '@family/shared';
 import { linkMediaExternalRefs } from './media-external-refs';
-import {
-  MediaQueryDto,
-  CreateMediaDto,
-  UpdateMediaDto,
-  AddMediaExternalRefsDto,
-} from './media.dto';
 import {
   STATUS_LABELS,
   STATUS_TRANSITIONS,
@@ -38,7 +38,7 @@ export class MediaService {
     private readonly dataSource: DataSource,
   ) {}
 
-  async list(query: MediaQueryDto, user: JwtUser) {
+  async list(query: MediaListQuery, user: JwtUser) {
     const builder = this.householdMedia
       .createQueryBuilder('entry')
       .innerJoinAndSelect('entry.mediaTitle', 'title')
@@ -76,7 +76,7 @@ export class MediaService {
     return present(entry);
   }
 
-  async create(dto: CreateMediaDto, user: JwtUser) {
+  async create(dto: CreateMediaBody, user: JwtUser) {
     const title = normalizeText(dto.title);
     if (!title) throw new BadRequestException('影视名称不能为空');
     const year = dto.year ?? null;
@@ -224,8 +224,12 @@ export class MediaService {
     return this.get(entryId, user);
   }
 
-  async update(id: string, dto: UpdateMediaDto, user: JwtUser) {
-    if (!Object.keys(dto).length) {
+  async update(id: string, dto: UpdateMediaBody, user: JwtUser) {
+    if (
+      dto.status === undefined &&
+      dto.scheduledFor === undefined &&
+      dto.note === undefined
+    ) {
       throw new BadRequestException('至少需要修改一个字段');
     }
     await this.dataSource.transaction(async (manager) => {
@@ -264,7 +268,7 @@ export class MediaService {
         throw new ConflictException('请先结束这部影视的家庭投票，再修改观影状态');
       }
 
-      if (Object.prototype.hasOwnProperty.call(dto, 'scheduledFor')) {
+      if (dto.scheduledFor !== undefined) {
         entry.scheduledFor = parseDateOnly(dto.scheduledFor);
       } else if (
         nextStatus !== oldStatus &&
@@ -276,7 +280,7 @@ export class MediaService {
         throw new BadRequestException('已排期状态必须选择观影日期');
       }
       entry.status = nextStatus;
-      if (Object.prototype.hasOwnProperty.call(dto, 'note')) {
+      if (dto.note !== undefined) {
         entry.note = dto.note?.trim() || null;
       }
       await manager.getRepository(HouseholdMedia).save(entry);
@@ -316,7 +320,7 @@ export class MediaService {
 
   async addExternalRefs(
     id: string,
-    dto: AddMediaExternalRefsDto,
+    dto: AddMediaExternalRefsBody,
     user: JwtUser,
   ) {
     const externalRefs = normalizeExternalRefs(dto.externalRefs);

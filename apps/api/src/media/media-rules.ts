@@ -8,7 +8,7 @@ import {
   Poll,
   PollOption,
 } from '../entities';
-import { MediaExternalRefDto } from './media.dto';
+import type { MediaExternalRefInput } from '@family/contracts';
 
 export const STATUS_LABELS: Record<HouseholdMediaStatus, string> = {
   watchlist: '想看',
@@ -54,7 +54,7 @@ export function parseDateOnly(value: string | null | undefined) {
   return value;
 }
 
-export function normalizeExternalRefs(refs: MediaExternalRefDto[] = []) {
+export function normalizeExternalRefs(refs: MediaExternalRefInput[] = []) {
   const normalized = refs.map((ref) => ({
     provider: ref.provider,
     externalId:
