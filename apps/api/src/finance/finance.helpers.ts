@@ -1,12 +1,12 @@
+import { FINANCE_MAX_AMOUNT, type CreateFinanceTransactionBody } from '@family/contracts';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
 import { FinanceAccount, FinanceCategory, FinanceTransactionSourceType } from '../entities';
-import type { CreateFinanceTransactionDto } from './finance.dto';
 
 // 账本服务（K3 起从 finance.module.ts 原样搬出：周期账单服务要用它，放在模块文件里会互相 import）。
 
-export const MAX_AMOUNT = 999_999_999_999.99;
+export const MAX_AMOUNT = FINANCE_MAX_AMOUNT;
 
 export type FinanceCreateSource = {
   sourceType: FinanceTransactionSourceType;
@@ -65,7 +65,7 @@ export function assertDate(value: string) {
 }
 
 export async function prepareTransaction(
-  dto: CreateFinanceTransactionDto,
+  dto: CreateFinanceTransactionBody,
   user: JwtUser,
   manager: EntityManager,
 ) {

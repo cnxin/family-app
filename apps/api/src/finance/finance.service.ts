@@ -1,3 +1,8 @@
+import type {
+  CreateFinanceTransactionBody,
+  FinanceTransactionQuery,
+  ReverseFinanceTransactionBody,
+} from '@family/contracts';
 import { householdToday, monthRange } from '@family/shared';
 import {
   BadRequestException,
@@ -15,11 +20,6 @@ import { Clock } from '../common/clock';
 import { fingerprint } from '../common/fingerprint';
 import { FinancePosting, FinanceTransaction, Household } from '../entities';
 import { assertFinanceAttachment } from './finance-screenshot.service';
-import type {
-  CreateFinanceTransactionDto,
-  FinanceTransactionQueryDto,
-  ReverseFinanceTransactionDto,
-} from './finance.dto';
 import {
   FinanceCreateSource,
   amount,
@@ -39,7 +39,7 @@ export class FinanceService {
     private readonly clock: Clock,
   ) {}
 
-  async previewTransaction(dto: CreateFinanceTransactionDto, user: JwtUser) {
+  async previewTransaction(dto: CreateFinanceTransactionBody, user: JwtUser) {
     const prepared = await prepareTransaction(dto, user, this.dataSource.manager);
     return {
       type: dto.type,
@@ -56,7 +56,7 @@ export class FinanceService {
     };
   }
 
-  async createTransaction(dto: CreateFinanceTransactionDto, user: JwtUser) {
+  async createTransaction(dto: CreateFinanceTransactionBody, user: JwtUser) {
     // K2：带了截图（识别接口返回的文件名）就记成 screenshot，文件得真在本家庭的截图目录里
     if (dto.attachmentPath) await assertFinanceAttachment(user.householdId, dto.attachmentPath);
     return this.dataSource.transaction((manager) =>
@@ -69,7 +69,7 @@ export class FinanceService {
   }
 
   async createWithinTransaction(
-    dto: CreateFinanceTransactionDto,
+    dto: CreateFinanceTransactionBody,
     user: JwtUser,
     manager: EntityManager,
     source: FinanceCreateSource,
@@ -93,7 +93,7 @@ export class FinanceService {
    * 账单导入一次几百上千笔，动态记一条汇总（K1）；普通记账走上面的 createWithinTransaction。
    */
   async insertWithinTransaction(
-    dto: CreateFinanceTransactionDto,
+    dto: CreateFinanceTransactionBody,
     user: JwtUser,
     manager: EntityManager,
     source: FinanceCreateSource,
@@ -184,7 +184,7 @@ export class FinanceService {
 
   async reverseTransaction(
     id: string,
-    dto: ReverseFinanceTransactionDto,
+    dto: ReverseFinanceTransactionBody,
     user: JwtUser,
   ) {
     assertCapability(user, 'manage_finance');
@@ -282,7 +282,7 @@ export class FinanceService {
     return householdToday(timezone, this.clock.now());
   }
 
-  async listTransactions(query: FinanceTransactionQueryDto, user: JwtUser) {
+  async listTransactions(query: FinanceTransactionQuery, user: JwtUser) {
     const month = (query.month ?? (await this.today(user.householdId)).slice(0, 7));
     const { start, end } = monthRange(month);
     if (query.accountId) await requireAccount(query.accountId, user.householdId, this.dataSource.manager, true);

@@ -369,64 +369,98 @@ export type FinanceSummary = z.infer<typeof financeSummarySchema>;
 
 // ---- 请求 -------------------------------------------------------------------
 
+export const FINANCE_MAX_AMOUNT = 999_999_999_999.99;
+const MAX_AMOUNT = FINANCE_MAX_AMOUNT;
+const hasAtMostTwoDecimals = (value: number) => /^-?\d+(\.\d{1,2})?$/.test(String(value));
+const positiveMoney = z.number().min(0.01).max(MAX_AMOUNT).refine(hasAtMostTwoDecimals, '金额最多保留两位小数');
+const nonNegativeMoney = z.number().min(0).max(MAX_AMOUNT).refine(hasAtMostTwoDecimals, '金额最多保留两位小数');
+const signedMoney = z.number().min(-MAX_AMOUNT).max(MAX_AMOUNT).refine(hasAtMostTwoDecimals, '金额最多保留两位小数');
+const nonBlank = (max: number) => z.string().max(max).refine((value) => value.trim().length > 0, '不能为空');
+
 export const financeMonthQuery = z.object({ month: monthString.optional() });
+export type FinanceMonthQuery = z.infer<typeof financeMonthQuery>;
 export const financeTransactionQuery = financeMonthQuery.extend({
   type: financeTransactionType.optional(),
   accountId: uuid.optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
   /** K5：名称 / 商户 / 备注里找（纯数字、「100-200」另外按金额找，金额对上的排前面）；分类、谁记的；连已删除 / 已改过的一起看 */
-  q: z.string().trim().min(1).max(80).optional(),
+  q: z.string().max(80).trim().min(1).optional(),
   categoryId: uuid.optional(),
   memberId: uuid.optional(),
   includeDeleted: z.enum(['true', 'false']).optional(),
 });
+export type FinanceTransactionQuery = z.infer<typeof financeTransactionQuery>;
 export const includeInactiveQuery = z.object({
   includeInactive: z.enum(['true', 'false']).optional(),
 });
+export type IncludeInactiveQuery = z.infer<typeof includeInactiveQuery>;
 
-const MAX_AMOUNT = 99_999_999.99;
 /** K4：只有信用卡能填；信用卡必须有账单日、还款日（服务端校验） */
 const creditAccountFields = {
-  creditLimit: z.number().min(0.01).max(MAX_AMOUNT).nullish(),
+  creditLimit: positiveMoney.nullish(),
   billingDay: z.number().int().min(1).max(31).nullish(),
   dueDay: z.number().int().min(1).max(31).nullish(),
 };
 export const createFinanceAccountBody = z.object({
-  name: z.string().min(1).max(80),
+  name: nonBlank(80),
   type: financeAccountType,
-  openingBalance: z.number().min(-MAX_AMOUNT).max(MAX_AMOUNT).optional(),
+  openingBalance: signedMoney.optional(),
   ...creditAccountFields,
 });
-export const updateFinanceAccountBody = z.object({
-  name: z.string().min(1).max(80).optional(),
-  type: financeAccountType.optional(),
-  isActive: z.boolean().optional(),
-  ...creditAccountFields,
-  expectedVersion: z.number().int().min(1),
-});
+export type CreateFinanceAccountBody = z.infer<typeof createFinanceAccountBody>;
+export const updateFinanceAccountBody = z
+  .object({
+    name: nonBlank(80).optional(),
+    type: financeAccountType.optional(),
+    isActive: z.boolean().optional(),
+    ...creditAccountFields,
+    expectedVersion: z.number().int().min(1),
+  })
+  .refine(
+    (body) =>
+      body.name !== undefined ||
+      body.type !== undefined ||
+      body.isActive !== undefined ||
+      body.creditLimit !== undefined ||
+      body.billingDay !== undefined ||
+      body.dueDay !== undefined,
+    '至少需要修改一项账户属性',
+  );
+export type UpdateFinanceAccountBody = z.infer<typeof updateFinanceAccountBody>;
 export const createFinanceCategoryBody = z.object({
-  name: z.string().min(1).max(80),
+  name: nonBlank(80),
   kind: financeCategoryKind,
   icon: z.string().max(32).optional(),
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
 });
-export const updateFinanceCategoryBody = z.object({
-  name: z.string().min(1).max(80).optional(),
-  icon: z.string().max(32).optional(),
-  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
-  isActive: z.boolean().optional(),
-  expectedVersion: z.number().int().min(1),
-});
+export type CreateFinanceCategoryBody = z.infer<typeof createFinanceCategoryBody>;
+export const updateFinanceCategoryBody = z
+  .object({
+    name: nonBlank(80).optional(),
+    icon: nonBlank(32).optional(),
+    color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+    isActive: z.boolean().optional(),
+    expectedVersion: z.number().int().min(1),
+  })
+  .refine(
+    (body) =>
+      body.name !== undefined ||
+      body.icon !== undefined ||
+      body.color !== undefined ||
+      body.isActive !== undefined,
+    '至少需要修改一项分类属性',
+  );
+export type UpdateFinanceCategoryBody = z.infer<typeof updateFinanceCategoryBody>;
 export const createFinanceTransactionBody = z.object({
   type: z.enum(['expense', 'income', 'transfer']),
-  amount: z.number().min(0.01).max(MAX_AMOUNT),
+  amount: positiveMoney,
   accountId: uuid,
   toAccountId: uuid.nullish(),
   categoryId: uuid.nullish(),
-  title: z.string().min(1).max(120),
+  title: nonBlank(120),
   note: z.string().max(1000).nullish(),
   occurredOn: dateOnly,
-  idempotencyKey: z.string().min(1).max(180),
+  idempotencyKey: nonBlank(180),
   /** K2：截图识别出的交易对方 */
   merchant: z.string().max(120).nullish(),
   /** K2：截图识别返回的文件名；带上就记成 sourceType = screenshot（文件必须在本家庭的截图目录里） */
@@ -438,12 +472,12 @@ export type CreateFinanceTransactionBody = z.infer<typeof createFinanceTransacti
  * 没传的字段沿用原值。
  */
 export const updateFinanceTransactionBody = z.object({
-  title: z.string().trim().min(1).max(120).optional(),
+  title: z.string().max(120).trim().min(1).optional(),
   categoryId: uuid.nullish(),
   note: z.string().max(1000).nullish(),
   occurredOn: dateOnly.optional(),
   merchant: z.string().max(120).nullish(),
-  amount: z.number().min(0.01).max(MAX_AMOUNT).optional(),
+  amount: positiveMoney.optional(),
   accountId: uuid.optional(),
   toAccountId: uuid.nullish(),
   type: z.enum(['expense', 'income', 'transfer']).optional(),
@@ -459,22 +493,25 @@ export const batchFinanceTransactionsBody = z.object({
 export type BatchFinanceTransactionsBody = z.infer<typeof batchFinanceTransactionsBody>;
 export const reverseFinanceTransactionBody = z.object({
   note: z.string().max(1000).nullish(),
-  idempotencyKey: z.string().min(1).max(180),
+  idempotencyKey: nonBlank(180),
 });
+export type ReverseFinanceTransactionBody = z.infer<typeof reverseFinanceTransactionBody>;
 export const upsertFinanceBudgetBody = z.object({
   categoryId: uuid,
   month: monthString,
-  amount: z.number().min(0).max(MAX_AMOUNT),
+  amount: nonNegativeMoney,
   expectedVersion: z.number().int().min(1).optional(),
 });
+export type UpsertFinanceBudgetBody = z.infer<typeof upsertFinanceBudgetBody>;
 export const deleteFinanceBudgetQuery = z.object({
   expectedVersion: z.coerce.number().int().min(1),
 });
+export type DeleteFinanceBudgetQuery = z.infer<typeof deleteFinanceBudgetQuery>;
 export const reconcileFinanceAccountBody = z.object({
-  actualBalance: z.number().min(-MAX_AMOUNT).max(MAX_AMOUNT),
+  actualBalance: signedMoney,
   note: z.string().max(1000).nullish(),
   occurredOn: dateOnly.optional(),
-  idempotencyKey: z.string().min(1).max(180),
+  idempotencyKey: nonBlank(180),
 });
 export type ReconcileFinanceAccountBody = z.infer<typeof reconcileFinanceAccountBody>;
 export const reconcileFinanceAccountResultSchema = z.object({
@@ -497,9 +534,9 @@ export const exportBeancountQuery = z.object({
 });
 export type ExportBeancountQuery = z.infer<typeof exportBeancountQuery>;
 export const createFinanceRecurringBody = z.object({
-  title: z.string().trim().min(1).max(120),
+  title: z.string().max(120).trim().min(1),
   type: financeCategoryKind,
-  amount: z.number().min(0.01).max(MAX_AMOUNT),
+  amount: positiveMoney,
   accountId: uuid,
   categoryId: uuid,
   cadence: financeRecurringCadence,

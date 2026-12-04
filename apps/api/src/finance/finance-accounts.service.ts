@@ -5,7 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { ReconcileFinanceAccountBody } from '@family/contracts';
+import type {
+  CreateFinanceAccountBody,
+  CreateFinanceCategoryBody,
+  ReconcileFinanceAccountBody,
+  UpdateFinanceAccountBody,
+  UpdateFinanceCategoryBody,
+} from '@family/contracts';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { recordActivity } from '../activities/activity-log';
 import { assertCapability } from '../auth/capabilities';
@@ -18,12 +24,6 @@ import {
   FinancePosting,
   FinanceTransaction,
 } from '../entities';
-import type {
-  CreateFinanceAccountDto,
-  CreateFinanceCategoryDto,
-  UpdateFinanceAccountDto,
-  UpdateFinanceCategoryDto,
-} from './finance.dto';
 import { assertDate, money, normalized } from './finance.helpers';
 import { FinanceService } from './finance.service';
 
@@ -132,7 +132,7 @@ export class FinanceAccountsService {
     return rows.map((row) => presentAccount(row, balances.get(row.id) ?? money(row.openingBalance)));
   }
 
-  async createAccount(dto: CreateFinanceAccountDto, user: JwtUser) {
+  async createAccount(dto: CreateFinanceAccountBody, user: JwtUser) {
     const name = dto.name.trim();
     try {
       const saved = await this.accounts.save(
@@ -164,7 +164,7 @@ export class FinanceAccountsService {
     }
   }
 
-  async updateAccount(id: string, dto: UpdateFinanceAccountDto, user: JwtUser) {
+  async updateAccount(id: string, dto: UpdateFinanceAccountBody, user: JwtUser) {
     const account = await this.accounts.findOneBy({ id, householdId: user.householdId });
     if (!account) throw new NotFoundException('财务账户不存在');
     if (account.version !== dto.expectedVersion) {
@@ -285,7 +285,7 @@ export class FinanceAccountsService {
     });
   }
 
-  async createCategory(dto: CreateFinanceCategoryDto, user: JwtUser) {
+  async createCategory(dto: CreateFinanceCategoryBody, user: JwtUser) {
     try {
       return await this.categories.save(
         this.categories.create({
@@ -307,7 +307,7 @@ export class FinanceAccountsService {
     }
   }
 
-  async updateCategory(id: string, dto: UpdateFinanceCategoryDto, user: JwtUser) {
+  async updateCategory(id: string, dto: UpdateFinanceCategoryBody, user: JwtUser) {
     const category = await this.categories.findOneBy({ id, householdId: user.householdId });
     if (!category) throw new NotFoundException('财务分类不存在');
     if (category.version !== dto.expectedVersion) {
