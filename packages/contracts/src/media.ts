@@ -473,47 +473,78 @@ export const playbackWebhookAckSchema = moviePilotWebhookAckSchema.extend({
 
 // ---- 请求 -------------------------------------------------------------------
 
+const nonBlankNormalized = (max: number, message = '不能为空') =>
+  z.string().max(max).refine((value) => value.normalize('NFKC').trim().length > 0, message);
+const httpOrHttpsUrl = z.string().max(2000).trim().pipe(z.url({ protocol: /^https?$/ }));
+
 export const mediaListQuery = z.object({
   status: z.enum(['all', ...HOUSEHOLD_MEDIA_STATUSES]).optional(),
   search: z.string().max(120).optional(),
 });
+export type MediaListQuery = z.infer<typeof mediaListQuery>;
+
+export const mediaConnectorsQuery = z.object({
+  refresh: z.enum(['true', 'false']).optional(),
+});
+export type MediaConnectorsQuery = z.infer<typeof mediaConnectorsQuery>;
 
 /** 写入用的外部引用只允许元数据侧四个 provider。 */
 export const mediaExternalRefInput = z.object({
   provider: z.enum(['tmdb', 'imdb', 'douban', 'bangumi']),
-  externalId: z.string().max(180),
+  externalId: nonBlankNormalized(180, '外部编号不能为空'),
 });
+export type MediaExternalRefInput = z.infer<typeof mediaExternalRefInput>;
 
-export const createMediaBody = z.object({
-  type: mediaType,
-  title: z.string().max(180),
-  originalTitle: z.string().max(180).nullish(),
-  year: z.number().int().min(1878).max(2199).nullish(),
-  overview: z.string().max(5000).nullish(),
-  posterUrl: z.string().url().max(2000).nullish(),
-  status: householdMediaStatus.optional(),
-  scheduledFor: dateOnly.nullish(),
-  note: z.string().max(1000).nullish(),
-  externalRefs: z.array(mediaExternalRefInput).max(5).optional(),
-});
-export const updateMediaBody = z.object({
-  status: householdMediaStatus.optional(),
-  scheduledFor: dateOnly.nullish(),
-  note: z.string().max(1000).nullish(),
-});
+export const createMediaBody = z
+  .object({
+    type: mediaType,
+    title: nonBlankNormalized(180, '影视名称不能为空'),
+    originalTitle: z.string().max(180).nullish(),
+    year: z.number().int().min(1878).max(2199).nullish(),
+    overview: z.string().max(5000).nullish(),
+    posterUrl: httpOrHttpsUrl.nullish(),
+    status: householdMediaStatus.optional(),
+    scheduledFor: dateOnly.nullish(),
+    note: z.string().max(1000).nullish(),
+    externalRefs: z.array(mediaExternalRefInput).max(5).optional(),
+  })
+  .refine(
+    (body) => body.status !== 'scheduled' || Boolean(body.scheduledFor),
+    '已排期状态必须选择观影日期',
+  );
+export type CreateMediaBody = z.infer<typeof createMediaBody>;
+
+export const updateMediaBody = z
+  .object({
+    status: householdMediaStatus.optional(),
+    scheduledFor: dateOnly.nullish(),
+    note: z.string().max(1000).nullish(),
+  })
+  .refine(
+    (body) =>
+      body.status !== undefined ||
+      body.scheduledFor !== undefined ||
+      body.note !== undefined,
+    '至少需要修改一个字段',
+  );
+export type UpdateMediaBody = z.infer<typeof updateMediaBody>;
+
 export const addMediaExternalRefsBody = z.object({
   externalRefs: z.array(mediaExternalRefInput).min(1).max(5),
 });
+export type AddMediaExternalRefsBody = z.infer<typeof addMediaExternalRefsBody>;
 
 export const mediaSearchQuery = z.object({
-  query: z.string().min(1).max(120),
+  query: nonBlankNormalized(120, '请输入影视名称'),
   type: mediaType.optional(),
   year: z.coerce.number().int().min(1878).max(2199).optional(),
 });
+export type MediaSearchQuery = z.infer<typeof mediaSearchQuery>;
 
 export const mediaAvailabilityBody = z.object({
   mediaIds: z.array(uuid).max(100),
 });
+export type MediaAvailabilityBody = z.infer<typeof mediaAvailabilityBody>;
 
 export const mediaLibraryQuery = z.object({
   connectorKey: mediaLibraryProviderKind.optional(),
@@ -522,22 +553,28 @@ export const mediaLibraryQuery = z.object({
   page: z.coerce.number().int().min(1).max(10_000).optional(),
   pageSize: z.coerce.number().int().min(12).max(60).optional(),
 });
+export type MediaLibraryQuery = z.infer<typeof mediaLibraryQuery>;
 export const mediaPosterQuery = z.object({
   expires: z.coerce.number().int().min(1),
   signature: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
 });
-export const syncMediaLibraryBody = z.object({
-  connectorKey: mediaLibraryProviderKind.optional(),
-});
+export type MediaPosterQuery = z.infer<typeof mediaPosterQuery>;
+export const syncMediaLibraryBody = z
+  .object({
+    connectorKey: mediaLibraryProviderKind.optional(),
+  })
+  .default({});
+export type SyncMediaLibraryBody = z.infer<typeof syncMediaLibraryBody>;
 
 export const updateIntegrationSettingsBody = z.object({
-  name: z.string().max(120).optional(),
+  name: nonBlankNormalized(120, '服务名称需要填写且不能超过 120 字').optional(),
   isEnabled: z.boolean().optional(),
   baseUrl: z.string().max(2000).nullish(),
   credential: z.string().max(4096).optional(),
   clearCredential: z.boolean().optional(),
   isPrimary: z.boolean().optional(),
 });
+export type UpdateIntegrationSettingsBody = z.infer<typeof updateIntegrationSettingsBody>;
 export const updateMediaSourceSettingsBody = z.object({
   isEnabled: z.boolean().optional(),
   baseUrl: z.string().max(2000).nullish(),
@@ -547,19 +584,29 @@ export const updateMediaSourceSettingsBody = z.object({
   imageBaseUrl: z.string().max(2000).nullish(),
   userAgent: z.string().max(300).nullish(),
 });
-export const rotateWebhookBody = z.object({
-  sourceIp: z.string().max(64).optional(),
-});
+export type UpdateMediaSourceSettingsBody = z.infer<typeof updateMediaSourceSettingsBody>;
+export const rotateWebhookBody = z
+  .object({
+    sourceIp: z.string().max(64).optional(),
+  })
+  .default({});
+export type RotateWebhookBody = z.infer<typeof rotateWebhookBody>;
 
 export const mapPlaybackUserBody = z.object({ memberId: uuid });
+export type MapPlaybackUserBody = z.infer<typeof mapPlaybackUserBody>;
 export const viewingHistoryQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
+export type ViewingHistoryQuery = z.infer<typeof viewingHistoryQuery>;
 export const mediaRequestQuery = z.object({ mediaId: uuid.optional() });
-export const createMediaRequestBody = z.object({
-  connectorKey: z.literal('moviepilot').optional(),
-  season: z.number().int().min(1).max(999).optional(),
-});
+export type MediaRequestQuery = z.infer<typeof mediaRequestQuery>;
+export const createMediaRequestBody = z
+  .object({
+    connectorKey: z.literal('moviepilot').optional(),
+    season: z.number().int().min(1).max(999).optional(),
+  })
+  .default({});
+export type CreateMediaRequestBody = z.infer<typeof createMediaRequestBody>;
 
 export const connectorKindParams = z.object({ kind: mediaConnectorKind });
 export const metadataProviderParams = z.object({ provider: mediaMetadataSource });
@@ -616,6 +663,7 @@ export const media = {
     method: 'GET',
     path: '/media/connectors',
     summary: '连接器状态（恒 3 条）',
+    query: mediaConnectorsQuery,
     response: z.array(mediaConnectorSummarySchema),
   }),
   connectorSettings: defineEndpoint({

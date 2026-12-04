@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -7,20 +6,39 @@ import {
   HttpCode,
   NotFoundException,
   Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Put,
-  Query,
   Req,
   Res,
   UseInterceptors,
 } from '@nestjs/common';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
+import {
+  addMediaExternalRefsBody, type AddMediaExternalRefsBody,
+  createMediaBody, type CreateMediaBody,
+  createMediaRequestBody, type CreateMediaRequestBody,
+  mapPlaybackUserBody, type MapPlaybackUserBody,
+  mediaAvailabilityBody, type MediaAvailabilityBody,
+  mediaConnectorsQuery, type MediaConnectorsQuery,
+  mediaLibraryQuery, type MediaLibraryQuery,
+  mediaListQuery, type MediaListQuery,
+  mediaPosterQuery, type MediaPosterQuery,
+  mediaRequestQuery, type MediaRequestQuery,
+  mediaSearchQuery, type MediaSearchQuery,
+  rotateWebhookBody, type RotateWebhookBody,
+  syncMediaLibraryBody, type SyncMediaLibraryBody,
+  updateIntegrationSettingsBody, type UpdateIntegrationSettingsBody,
+  updateMediaBody, type UpdateMediaBody,
+  updateMediaSourceSettingsBody, type UpdateMediaSourceSettingsBody,
+  uuid,
+  viewingHistoryQuery, type ViewingHistoryQuery,
+} from '@family/contracts';
 import { Request as ExpressRequest, Response } from 'express';
 import { RequireCapabilities } from '../auth/capabilities';
 import { CurrentUser, JwtUser, Public } from '../auth/jwt.guard';
 import { multipartLimits } from '../common/multipart';
+import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
 import { MediaConnectorsService } from './media-connectors.service';
 import { IntegrationSettingsService } from './integration-settings.service';
 import { MediaMetadataService } from './media-metadata.service';
@@ -31,25 +49,6 @@ import { ViewingHistoryService } from './viewing-history.service';
 import { MediaLibraryService } from './media-library.service';
 import { MediaLibrarySyncService } from './media-library-sync.service';
 import { MediaSourceSettingsService } from './media-source-settings.service';
-import {
-  MediaQueryDto,
-  MediaSearchDto,
-  UpdateMediaSourceSettingsDto,
-  UpdateIntegrationSettingsDto,
-  RotateMoviePilotWebhookDto,
-  RotatePlaybackWebhookDto,
-  ViewingHistoryQueryDto,
-  MapPlaybackUserDto,
-  CreateMediaDto,
-  UpdateMediaDto,
-  AddMediaExternalRefsDto,
-  MediaAvailabilityDto,
-  MediaLibraryQueryDto,
-  MediaPosterQueryDto,
-  SyncMediaLibraryDto,
-  MediaRequestQueryDto,
-  CreateMediaRequestDto,
-} from './media.dto';
 import { MediaService } from './media.service';
 import { normalizeText } from './media-rules';
 import { MediaRequestsService } from './media-requests.service';
@@ -74,17 +73,9 @@ export class MediaController {
   ) {}
 
   @Get('search')
-  search(@Query() query: MediaSearchDto, @CurrentUser() user: JwtUser) {
-    const normalizedQuery = normalizeText(query.query);
-    if (!normalizedQuery) {
-      throw new BadRequestException('请输入影视名称');
-    }
+  search(@ZodQuery(mediaSearchQuery) query: MediaSearchQuery, @CurrentUser() user: JwtUser) {
     return this.metadata.search(
-      {
-        query: normalizedQuery,
-        type: query.type,
-        year: query.year,
-      },
+      { query: normalizeText(query.query), type: query.type, year: query.year },
       user.householdId,
     );
   }
@@ -99,7 +90,7 @@ export class MediaController {
   @RequireCapabilities('manage_integrations')
   async updateMetadataSource(
     @Param('provider') providerValue: string,
-    @Body() dto: UpdateMediaSourceSettingsDto,
+    @ZodBody(updateMediaSourceSettingsBody) dto: UpdateMediaSourceSettingsBody,
     @CurrentUser() user: JwtUser,
   ) {
     if (!this.sourceSettings.isProvider(providerValue)) {
@@ -125,16 +116,16 @@ export class MediaController {
   }
 
   @Get()
-  list(@Query() query: MediaQueryDto, @CurrentUser() user: JwtUser) {
+  list(@ZodQuery(mediaListQuery) query: MediaListQuery, @CurrentUser() user: JwtUser) {
     return this.service.list(query, user);
   }
 
   @Get('connectors')
   connectors(
     @CurrentUser() user: JwtUser,
-    @Query('refresh') refresh?: string,
+    @ZodQuery(mediaConnectorsQuery) query: MediaConnectorsQuery,
   ) {
-    return this.availability.connectorStatus(user, refresh === 'true');
+    return this.availability.connectorStatus(user, query.refresh === 'true');
   }
 
   @Get('connector-settings')
@@ -147,7 +138,7 @@ export class MediaController {
   @RequireCapabilities('manage_integrations')
   async updateConnectorSettings(
     @Param('kind') kindValue: string,
-    @Body() dto: UpdateIntegrationSettingsDto,
+    @ZodBody(updateIntegrationSettingsBody) dto: UpdateIntegrationSettingsBody,
     @CurrentUser() user: JwtUser,
   ) {
     if (!this.integrationSettings.isKind(kindValue)) {
@@ -187,7 +178,7 @@ export class MediaController {
   @Post('connector-settings/moviepilot/webhook')
   @RequireCapabilities('manage_integrations')
   rotateMoviePilotWebhook(
-    @Body() dto: RotateMoviePilotWebhookDto,
+    @ZodBody(rotateWebhookBody) dto: RotateWebhookBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.moviePilotWebhook.rotate(dto.sourceIp, user);
@@ -197,7 +188,7 @@ export class MediaController {
   @RequireCapabilities('manage_integrations')
   rotatePlaybackWebhook(
     @Param('provider') providerValue: string,
-    @Body() dto: RotatePlaybackWebhookDto,
+    @ZodBody(rotateWebhookBody) dto: RotateWebhookBody,
     @CurrentUser() user: JwtUser,
   ) {
     if (!this.playbackWebhook.isProvider(providerValue)) {
@@ -217,24 +208,19 @@ export class MediaController {
   mapPlaybackUser(
     @Param('provider') providerValue: string,
     @Param('externalUserId') externalUserId: string,
-    @Body() dto: MapPlaybackUserDto,
+    @ZodBody(mapPlaybackUserBody) dto: MapPlaybackUserBody,
     @CurrentUser() user: JwtUser,
   ) {
     if (providerValue !== 'plex' && providerValue !== 'emby') {
       throw new NotFoundException('媒体服务不存在');
     }
-    return this.userMappings.map(
-      providerValue,
-      externalUserId,
-      dto.memberId,
-      user,
-    );
+    return this.userMappings.map(providerValue, externalUserId, dto.memberId, user);
   }
 
   @Delete('playback-user-mappings/:mappingId')
   @RequireCapabilities('manage_integrations')
   unmapPlaybackUser(
-    @Param('mappingId', ParseUUIDPipe) mappingId: string,
+    @ZodParam('mappingId', uuid) mappingId: string,
     @CurrentUser() user: JwtUser,
   ) {
     return this.userMappings.unmap(mappingId, user);
@@ -244,7 +230,7 @@ export class MediaController {
   @Post('webhooks/moviepilot/:integrationId/:secret')
   @HttpCode(200)
   receiveMoviePilotWebhook(
-    @Param('integrationId', ParseUUIDPipe) integrationId: string,
+    @ZodParam('integrationId', uuid) integrationId: string,
     @Param('secret') secret: string,
     @Req() request: ExpressRequest,
     @Body() body: unknown,
@@ -267,7 +253,7 @@ export class MediaController {
   )
   receivePlaybackWebhook(
     @Param('provider') providerValue: string,
-    @Param('integrationId', ParseUUIDPipe) integrationId: string,
+    @ZodParam('integrationId', uuid) integrationId: string,
     @Param('secret') secret: string,
     @Req() request: ExpressRequest,
     @Body() body: unknown,
@@ -275,18 +261,12 @@ export class MediaController {
     if (!this.playbackWebhook.isProvider(providerValue)) {
       throw new NotFoundException('播放回调不存在');
     }
-    return this.playbackWebhook.receive(
-      providerValue,
-      integrationId,
-      secret,
-      request,
-      body,
-    );
+    return this.playbackWebhook.receive(providerValue, integrationId, secret, request, body);
   }
 
   @Get('viewing-sessions')
   viewingSessions(
-    @Query() query: ViewingHistoryQueryDto,
+    @ZodQuery(viewingHistoryQuery) query: ViewingHistoryQuery,
     @CurrentUser() user: JwtUser,
   ) {
     return this.viewingHistory.listSessions(user, query.limit ?? 50);
@@ -294,7 +274,7 @@ export class MediaController {
 
   @Get('viewing-progress')
   viewingProgress(
-    @Query() query: ViewingHistoryQueryDto,
+    @ZodQuery(viewingHistoryQuery) query: ViewingHistoryQuery,
     @CurrentUser() user: JwtUser,
   ) {
     return this.viewingHistory.listProgress(user, query.limit ?? 100);
@@ -302,7 +282,7 @@ export class MediaController {
 
   @Post('library-availability')
   libraryAvailability(
-    @Body() dto: MediaAvailabilityDto,
+    @ZodBody(mediaAvailabilityBody) dto: MediaAvailabilityBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.availability.libraryAvailability(dto.mediaIds, user);
@@ -310,7 +290,7 @@ export class MediaController {
 
   @Get('library')
   mediaLibrary(
-    @Query() query: MediaLibraryQueryDto,
+    @ZodQuery(mediaLibraryQuery) query: MediaLibraryQuery,
     @CurrentUser() user: JwtUser,
   ) {
     return this.library.list(query, user);
@@ -319,15 +299,11 @@ export class MediaController {
   @Public()
   @Get('library/:libraryItemId/poster')
   async mediaLibraryPoster(
-    @Param('libraryItemId', ParseUUIDPipe) libraryItemId: string,
-    @Query() query: MediaPosterQueryDto,
+    @ZodParam('libraryItemId', uuid) libraryItemId: string,
+    @ZodQuery(mediaPosterQuery) query: MediaPosterQuery,
     @Res() response: Response,
   ) {
-    const poster = await this.library.poster(
-      libraryItemId,
-      query.expires,
-      query.signature,
-    );
+    const poster = await this.library.poster(libraryItemId, query.expires, query.signature);
     response.setHeader('Content-Type', poster.contentType);
     response.setHeader('Content-Length', String(poster.body.length));
     response.setHeader('Cache-Control', 'private, max-age=3600');
@@ -338,7 +314,7 @@ export class MediaController {
   @Post('library/sync')
   @RequireCapabilities('manage_integrations')
   syncMediaLibrary(
-    @Body() dto: SyncMediaLibraryDto,
+    @ZodBody(syncMediaLibraryBody) dto: SyncMediaLibraryBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.librarySync.sync(dto.connectorKey, user);
@@ -346,7 +322,7 @@ export class MediaController {
 
   @Post('library/:libraryItemId/add')
   addLibraryItem(
-    @Param('libraryItemId', ParseUUIDPipe) libraryItemId: string,
+    @ZodParam('libraryItemId', uuid) libraryItemId: string,
     @CurrentUser() user: JwtUser,
   ) {
     return this.library.addToWatchlist(libraryItemId, user);
@@ -354,7 +330,7 @@ export class MediaController {
 
   @Get('requests')
   mediaRequests(
-    @Query() query: MediaRequestQueryDto,
+    @ZodQuery(mediaRequestQuery) query: MediaRequestQuery,
     @CurrentUser() user: JwtUser,
   ) {
     return this.requests.list(query, user);
@@ -362,8 +338,8 @@ export class MediaController {
 
   @Post(':mediaId/requests')
   createMediaRequest(
-    @Param('mediaId') mediaId: string,
-    @Body() dto: CreateMediaRequestDto,
+    @ZodParam('mediaId', uuid) mediaId: string,
+    @ZodBody(createMediaRequestBody) dto: CreateMediaRequestBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.requests.create(mediaId, dto, user);
@@ -371,7 +347,7 @@ export class MediaController {
 
   @Post('requests/:requestId/refresh')
   refreshMediaRequest(
-    @Param('requestId') requestId: string,
+    @ZodParam('requestId', uuid) requestId: string,
     @CurrentUser() user: JwtUser,
   ) {
     return this.requests.refresh(requestId, user);
@@ -379,21 +355,21 @@ export class MediaController {
 
   @Delete('requests/:requestId')
   cancelMediaRequest(
-    @Param('requestId') requestId: string,
+    @ZodParam('requestId', uuid) requestId: string,
     @CurrentUser() user: JwtUser,
   ) {
     return this.requests.cancel(requestId, user);
   }
 
   @Post()
-  create(@Body() dto: CreateMediaDto, @CurrentUser() user: JwtUser) {
+  create(@ZodBody(createMediaBody) dto: CreateMediaBody, @CurrentUser() user: JwtUser) {
     return this.service.create(dto, user);
   }
 
   @Patch(':id')
   update(
-    @Param('id') id: string,
-    @Body() dto: UpdateMediaDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateMediaBody) dto: UpdateMediaBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.update(id, dto, user);
@@ -401,15 +377,15 @@ export class MediaController {
 
   @Post(':id/external-refs')
   addExternalRefs(
-    @Param('id') id: string,
-    @Body() dto: AddMediaExternalRefsDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(addMediaExternalRefsBody) dto: AddMediaExternalRefsBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.addExternalRefs(id, dto, user);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  remove(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.remove(id, user);
   }
 }
