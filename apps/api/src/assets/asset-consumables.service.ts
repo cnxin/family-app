@@ -15,12 +15,12 @@ import {
   MaintenancePlan,
   ShoppingItem,
 } from '../entities';
+import type {
+  AddMaintenanceShoppingBody,
+  CreateMaintenanceConsumableBody,
+  UpdateMaintenanceConsumableBody,
+} from '@family/contracts';
 import { isUniqueViolation } from '@family/shared';
-import {
-  CreateMaintenanceConsumableDto,
-  UpdateMaintenanceConsumableDto,
-  AddMaintenanceShoppingDto,
-} from './assets.dto';
 import { dateOnly, roundQuantity, consumablePreviewRows, lockPlan } from './assets.helpers';
 
 /** 维护计划的耗材：增删改、对照库存预览、把缺的加进购物清单（J7.2 从 AssetsService 拆出）。 */
@@ -36,7 +36,7 @@ export class AssetConsumablesService {
 
   async createConsumable(
     planId: string,
-    dto: CreateMaintenanceConsumableDto,
+    dto: CreateMaintenanceConsumableBody,
     user: JwtUser,
   ) {
     try {
@@ -88,7 +88,7 @@ export class AssetConsumablesService {
 
   async updateConsumable(
     id: string,
-    dto: UpdateMaintenanceConsumableDto,
+    dto: UpdateMaintenanceConsumableBody,
     user: JwtUser,
   ) {
     if (!Object.keys(dto).length) {
@@ -204,7 +204,7 @@ export class AssetConsumablesService {
 
   async addConsumablesToShopping(
     planId: string,
-    dto: AddMaintenanceShoppingDto,
+    dto: AddMaintenanceShoppingBody,
     user: JwtUser,
   ) {
     const date = dateOnly(dto.date.slice(0, 10), '采购日期')!;

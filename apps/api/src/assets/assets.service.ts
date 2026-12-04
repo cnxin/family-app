@@ -6,13 +6,13 @@ import { JwtUser } from '../auth/jwt.guard';
 import { Clock } from '../common/clock';
 import { HomeAsset, Household, InventoryTransaction, MaintenanceRecord } from '../entities';
 import { PluginFacadeRegistry, toPluginTransaction } from '../system/plugin-facades.registry';
+import type {
+  AssetListQuery,
+  CreateAssetBody,
+  RenewSubscriptionBody,
+  UpdateAssetBody,
+} from '@family/contracts';
 import { householdToday } from '@family/shared';
-import {
-  AssetListQueryDto,
-  CreateAssetDto,
-  UpdateAssetDto,
-  RenewSubscriptionDto,
-} from './assets.dto';
 import {
   WARRANTY_CATEGORIES,
   MaintenanceInventoryConfirmation,
@@ -38,7 +38,7 @@ export class AssetsService {
     private readonly facades: PluginFacadeRegistry,
   ) {}
 
-  async list(query: AssetListQueryDto, householdId: string) {
+  async list(query: AssetListQuery, householdId: string) {
     const rows = await this.assets.find({
       where: {
         householdId,
@@ -71,7 +71,7 @@ export class AssetsService {
     return present(asset, confirmations);
   }
 
-  async create(dto: CreateAssetDto, user: JwtUser) {
+  async create(dto: CreateAssetBody, user: JwtUser) {
     const purchaseDate = dateOnly(dto.purchaseDate, '购买日期');
     const warrantyExpiresOn = WARRANTY_CATEGORIES.includes(dto.category)
       ? dateOnly(dto.warrantyExpiresOn, '保修到期日')
@@ -140,92 +140,90 @@ export class AssetsService {
     return this.get(id, user.householdId);
   }
 
-  async update(id: string, dto: UpdateAssetDto, user: JwtUser) {
-    if (!Object.keys(dto).length) {
+  async update(id: string, dto: UpdateAssetBody, user: JwtUser) {
+    const changedFields = Object.entries(dto)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key);
+    if (!changedFields.length) {
       throw new BadRequestException('至少需要修改一个字段');
     }
     await this.dataSource.transaction(async (manager) => {
       const asset = await lockAsset(id, user.householdId, manager);
       const wasRetired = asset.status === 'retired';
-      const nextPurchaseDate = Object.prototype.hasOwnProperty.call(
-        dto,
-        'purchaseDate',
-      )
-        ? dateOnly(dto.purchaseDate, '购买日期')
-        : asset.purchaseDate;
-      const nextWarranty = Object.prototype.hasOwnProperty.call(
-        dto,
-        'warrantyExpiresOn',
-      )
-        ? dateOnly(dto.warrantyExpiresOn, '保修到期日')
-        : asset.warrantyExpiresOn;
+      const nextPurchaseDate =
+        dto.purchaseDate !== undefined
+          ? dateOnly(dto.purchaseDate, '购买日期')
+          : asset.purchaseDate;
+      const nextWarranty =
+        dto.warrantyExpiresOn !== undefined
+          ? dateOnly(dto.warrantyExpiresOn, '保修到期日')
+          : asset.warrantyExpiresOn;
       const nextCategory = dto.category ?? asset.category;
-      const nextRenewsOn = Object.prototype.hasOwnProperty.call(dto, 'renewsOn')
-        ? dateOnly(dto.renewsOn, '续费日期')
-        : asset.renewsOn;
+      const nextRenewsOn =
+        dto.renewsOn !== undefined
+          ? dateOnly(dto.renewsOn, '续费日期')
+          : asset.renewsOn;
       const effectiveWarranty = WARRANTY_CATEGORIES.includes(nextCategory)
         ? nextWarranty
         : null;
       const effectiveRenewsOn =
         nextCategory === 'subscription' ? nextRenewsOn : null;
-      const nextRenewalInterval = Object.prototype.hasOwnProperty.call(
-        dto,
-        'renewalIntervalMonths',
-      )
-        ? (dto.renewalIntervalMonths ?? null)
-        : asset.renewalIntervalMonths;
+      const nextRenewalInterval =
+        dto.renewalIntervalMonths !== undefined
+          ? (dto.renewalIntervalMonths ?? null)
+          : asset.renewalIntervalMonths;
       const effectiveRenewalInterval =
         nextCategory === 'subscription' ? nextRenewalInterval : null;
       assertWarrantyDates(nextPurchaseDate, effectiveWarranty);
 
       if (dto.name != null) asset.name = dto.name.trim();
       if (dto.category != null) asset.category = dto.category;
-      if (Object.prototype.hasOwnProperty.call(dto, 'location')) {
+      if (dto.location !== undefined) {
         asset.location = nullableText(dto.location);
       }
       if (dto.locationId !== undefined) {
         Object.assign(asset, await this.locationFields(manager, user.householdId, dto.locationId, asset.location));
       }
-      if (Object.prototype.hasOwnProperty.call(dto, 'brand')) {
+      if (dto.brand !== undefined) {
         asset.brand = nullableText(dto.brand);
       }
-      if (Object.prototype.hasOwnProperty.call(dto, 'model')) {
+      if (dto.model !== undefined) {
         asset.model = nullableText(dto.model);
       }
-      if (Object.prototype.hasOwnProperty.call(dto, 'serialNumber')) {
+      if (dto.serialNumber !== undefined) {
         asset.serialNumber = nullableText(dto.serialNumber);
       }
-      if (Object.prototype.hasOwnProperty.call(dto, 'purchaseDate')) {
+      if (dto.purchaseDate !== undefined) {
         asset.purchaseDate = nextPurchaseDate;
       }
-      if (Object.prototype.hasOwnProperty.call(dto, 'purchasePrice')) {
+      if (dto.purchasePrice !== undefined) {
         asset.purchasePrice =
           dto.purchasePrice == null ? null : String(dto.purchasePrice);
       }
       if (
-        Object.prototype.hasOwnProperty.call(dto, 'warrantyExpiresOn') ||
+        dto.warrantyExpiresOn !== undefined ||
         !WARRANTY_CATEGORIES.includes(nextCategory)
       ) {
         asset.warrantyExpiresOn = effectiveWarranty;
       }
       if (
-        Object.prototype.hasOwnProperty.call(dto, 'renewsOn') ||
+        dto.renewsOn !== undefined ||
         nextCategory !== 'subscription'
       ) {
         asset.renewsOn = effectiveRenewsOn;
       }
       if (
-        Object.prototype.hasOwnProperty.call(dto, 'renewalIntervalMonths') ||
+        dto.renewalIntervalMonths !== undefined ||
         nextCategory !== 'subscription'
       ) {
         asset.renewalIntervalMonths = effectiveRenewalInterval;
       }
       if (nextCategory !== 'subscription') {
         asset.renewalPrice = null;
-      } else if (Object.prototype.hasOwnProperty.call(dto, 'renewalPrice')) {
+      } else if (dto.renewalPrice !== undefined) {
         asset.renewalPrice = dto.renewalPrice == null ? null : String(dto.renewalPrice);
       }
-      if (Object.prototype.hasOwnProperty.call(dto, 'note')) {
+      if (dto.note !== undefined) {
         asset.note = nullableText(dto.note);
       }
       if (dto.status != null) asset.status = dto.status;
@@ -247,11 +245,11 @@ export class AssetsService {
           retiredNow
             ? `${user.name} 归档了家庭资产「${asset.name}」`
             : `${user.name} 更新了家庭资产「${asset.name}」`,
-        detail: `修改字段：${Object.keys(dto).join('、')}`,
+        detail: `修改字段：${changedFields.join('、')}`,
         targetPath: `/home-assets?assetId=${asset.id}`,
         metadata: {
           assetId: asset.id,
-          changedFields: Object.keys(dto),
+          changedFields,
           status: asset.status,
         },
       });
@@ -261,7 +259,7 @@ export class AssetsService {
 
   async renewSubscription(
     id: string,
-    dto: RenewSubscriptionDto,
+    dto: RenewSubscriptionBody,
     user: JwtUser,
   ) {
     const timezone = (await this.dataSource.getRepository(Household).findOneByOrFail({ id: user.householdId })).timezone;

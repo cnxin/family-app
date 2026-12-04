@@ -28,24 +28,12 @@ import { defineEndpoint } from './registry';
 // - 新建/修改耗材：findOneOrFail({ relations: { inventoryItem } }) → inventoryItem、createdBy 在，plan 不在。
 // - 完成维护：record / plan 都是 findOneByOrFail，transactions 是 find() → 关系只到根级 eager。
 
-export const ASSET_CATEGORIES = [
-  'appliance',
-  'furniture',
-  'electronics',
-  'tool',
-  'subscription',
-  'other',
-] as const;
+export const ASSET_CATEGORIES = ['appliance', 'furniture', 'electronics', 'tool', 'subscription', 'other'] as const;
 export const assetCategory = z.enum(ASSET_CATEGORIES);
 export type AssetCategory = z.infer<typeof assetCategory>;
 
 export const ASSET_RENEWAL_INTERVAL_MONTHS = [1, 3, 6, 12] as const;
-export const assetRenewalIntervalMonths = z.union([
-  z.literal(1),
-  z.literal(3),
-  z.literal(6),
-  z.literal(12),
-]);
+export const assetRenewalIntervalMonths = z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12)]);
 export type AssetRenewalIntervalMonths = z.infer<typeof assetRenewalIntervalMonths>;
 
 export const ASSET_STATUSES = ['active', 'retired'] as const;
@@ -258,14 +246,21 @@ export type MaintenanceCompletionResult = z.infer<typeof maintenanceCompletionRe
 // ---- 请求 -------------------------------------------------------------------
 
 const money = z.number().min(0).max(9_999_999_999.99);
+const WARRANTY_ASSET_CATEGORIES: readonly AssetCategory[] = ['appliance', 'electronics', 'tool'];
+const nonBlank = (max: number, message: string) =>
+  z.string().min(1).max(max).refine((v) => v.trim().length > 0, { message });
+const nonEmptyPatch = <T extends Record<string, unknown>>(body: T) =>
+  Object.values(body).some((v) => v !== undefined);
+const httpDocumentUrl = z.string().max(2000).trim().pipe(z.url({ protocol: /^https?$/ }));
 
 export const assetListQuery = z.object({
   status: z.enum(['active', 'retired', 'all']).optional(),
   category: assetCategory.optional(),
 });
+export type AssetListQuery = z.infer<typeof assetListQuery>;
 
-export const createAssetBody = z.object({
-  name: z.string().min(1).max(120),
+const assetBaseBody = z.object({
+  name: nonBlank(120, '资产名称不能为空'),
   category: assetCategory,
   location: z.string().max(80).nullish(),
   /** I1：位置字典里的位置；给了非空值时旧文本一并清掉 */
@@ -284,28 +279,50 @@ export const createAssetBody = z.object({
   renewalPrice: money.nullish(),
   note: z.string().max(1000).nullish(),
 });
-export const updateAssetBody = createAssetBody
+
+export const createAssetBody = assetBaseBody.refine(
+  (b) =>
+    !WARRANTY_ASSET_CATEGORIES.includes(b.category) ||
+    !b.purchaseDate ||
+    !b.warrantyExpiresOn ||
+    b.warrantyExpiresOn >= b.purchaseDate,
+  { message: '保修到期日不能早于购买日期', path: ['warrantyExpiresOn'] },
+);
+export type CreateAssetBody = z.infer<typeof createAssetBody>;
+
+export const updateAssetBody = assetBaseBody
   .partial()
-  .extend({ status: assetStatus.optional() });
-export const renewSubscriptionBody = z.object({ renewedOn: dateOnly.optional() });
+  .extend({ status: assetStatus.optional() })
+  .refine(nonEmptyPatch, { message: '至少需要修改一个字段' });
+export type UpdateAssetBody = z.infer<typeof updateAssetBody>;
+
+export const renewSubscriptionBody = z.object({ renewedOn: dateOnly.nullish() }).default({});
+export type RenewSubscriptionBody = z.infer<typeof renewSubscriptionBody>;
 
 export const createAssetDocumentBody = z.object({
   type: assetDocumentType,
-  title: z.string().min(1).max(120),
-  url: z.string().min(1).max(2000),
+  title: nonBlank(120, '资料名称不能为空'),
+  url: httpDocumentUrl,
 });
+export type CreateAssetDocumentBody = z.infer<typeof createAssetDocumentBody>;
+
 /** multipart/form-data：文件字段 `file`（≤ 10MB，图片或 PDF）。 */
 export const uploadAssetDocumentBody = createAssetDocumentBody.omit({ url: true });
+export type UploadAssetDocumentBody = z.infer<typeof uploadAssetDocumentBody>;
 
 export const createMaintenancePlanBody = z.object({
-  title: z.string().min(1).max(120),
+  title: nonBlank(120, '维护计划名称不能为空'),
   frequencyDays: z.number().int().min(1).max(3650),
   nextDueDate: dateOnly,
   note: z.string().max(1000).nullish(),
 });
+export type CreateMaintenancePlanBody = z.infer<typeof createMaintenancePlanBody>;
+
 export const updateMaintenancePlanBody = createMaintenancePlanBody
   .partial()
-  .extend({ isEnabled: z.boolean().optional() });
+  .extend({ isEnabled: z.boolean().optional() })
+  .refine(nonEmptyPatch, { message: '至少需要修改一个字段' });
+export type UpdateMaintenancePlanBody = z.infer<typeof updateMaintenancePlanBody>;
 
 export const completeMaintenanceBody = z.object({
   /** 完成日（家庭日期）。完成时刻由服务端记录，不再接受客户端传 performedAt。 */
@@ -313,16 +330,24 @@ export const completeMaintenanceBody = z.object({
   cost: money.nullish(),
   note: z.string().max(1000).nullish(),
   consumeInventory: z.boolean().optional(),
-  idempotencyKey: z.string().min(1).max(120),
+  idempotencyKey: nonBlank(120, '幂等键不能为空'),
 });
+export type CompleteMaintenanceBody = z.infer<typeof completeMaintenanceBody>;
 
 const consumableQuantity = z.number().min(0.01).max(99_999_999.99);
 export const createMaintenanceConsumableBody = z.object({
   inventoryItemId: uuid,
   quantity: consumableQuantity,
 });
-export const updateMaintenanceConsumableBody = createMaintenanceConsumableBody.partial();
+export type CreateMaintenanceConsumableBody = z.infer<typeof createMaintenanceConsumableBody>;
+
+export const updateMaintenanceConsumableBody = createMaintenanceConsumableBody
+  .partial()
+  .refine(nonEmptyPatch, { message: '至少需要修改一个字段' });
+export type UpdateMaintenanceConsumableBody = z.infer<typeof updateMaintenanceConsumableBody>;
+
 export const addMaintenanceShoppingBody = z.object({ date: isoDateOrDateTime });
+export type AddMaintenanceShoppingBody = z.infer<typeof addMaintenanceShoppingBody>;
 
 // signDocumentAccess() 是 HMAC-SHA256 的 base64url（43 字符），不是十六进制——
 // 和 memories 的照片签名（同样 HMAC-SHA256，但 digest('hex') 是 64 字符）不一样。
@@ -336,149 +361,23 @@ export const assetDocumentContentQuery = z.object({
 // ---- 端点 -------------------------------------------------------------------
 
 export const assets = {
-  list: defineEndpoint({
-    method: 'GET',
-    path: '/assets',
-    summary: '家庭资产（含资料、维护计划与耗材、维护记录；最多 200 条）',
-    query: assetListQuery,
-    response: z.array(homeAssetSchema),
-  }),
-  create: defineEndpoint({
-    method: 'POST',
-    path: '/assets',
-    summary: '登记资产（保修/续费字段按类别生效）',
-    body: createAssetBody,
-    response: homeAssetSchema,
-  }),
-  get: defineEndpoint({
-    method: 'GET',
-    path: '/assets/:id',
-    summary: '资产详情',
-    params: idParams,
-    response: homeAssetSchema,
-  }),
-  update: defineEndpoint({
-    method: 'PATCH',
-    path: '/assets/:id',
-    summary: '修改资产或退役（退役会取消维护提醒）',
-    params: idParams,
-    body: updateAssetBody,
-    response: homeAssetSchema,
-  }),
-  setLocation: defineEndpoint({
-    method: 'PATCH',
-    path: '/assets/:id/location',
-    summary: '一跳改资产位置（「整理到位置」也走它，会清掉旧文本）',
-    params: idParams,
-    body: setLocationBody,
-    response: homeAssetSchema,
-  }),
-  renew: defineEndpoint({
-    method: 'POST',
-    path: '/assets/:id/renew',
-    summary: '订阅类资产按周期推进下次续费日',
-    params: idParams,
-    body: renewSubscriptionBody,
-    response: homeAssetSchema,
-  }),
-  createDocument: defineEndpoint({
-    method: 'POST',
-    path: '/assets/:id/documents',
-    summary: '添加外链资料',
-    params: idParams,
-    body: createAssetDocumentBody,
-    response: assetDocumentRecordSchema,
-  }),
-  uploadDocument: defineEndpoint({
-    method: 'POST',
-    path: '/assets/:id/documents/upload',
-    summary: '上传资料文件（multipart；存私有目录，url 回传为 null）',
-    params: idParams,
-    body: uploadAssetDocumentBody,
-    response: assetDocumentRecordSchema,
-  }),
-  documentAccess: defineEndpoint({
-    method: 'GET',
-    path: '/asset-documents/:id/access',
-    summary: '换取资料访问地址：外链原样返回，私有文件给 60 秒签名地址',
-    params: idParams,
-    response: assetDocumentAccessSchema,
-  }),
-  documentContent: defineEndpoint({
-    method: 'GET',
-    path: '/asset-documents/:id/content',
-    summary: '私有资料正文（公开，签名 URL；二进制流，无 JSON 响应）',
-    params: idParams,
-    query: assetDocumentContentQuery,
-    response: z.undefined(),
-  }),
-  removeDocument: defineEndpoint({
-    method: 'DELETE',
-    path: '/asset-documents/:id',
-    summary: '移除资料（私有文件一并删除）',
-    params: idParams,
-    response: removedResponse,
-  }),
-  createPlan: defineEndpoint({
-    method: 'POST',
-    path: '/assets/:id/maintenance-plans',
-    summary: '新建维护计划（同资产同名 409）',
-    params: idParams,
-    body: createMaintenancePlanBody,
-    response: maintenancePlanRecordSchema,
-  }),
-  updatePlan: defineEndpoint({
-    method: 'PATCH',
-    path: '/maintenance-plans/:id',
-    summary: '修改或停用维护计划',
-    params: idParams,
-    body: updateMaintenancePlanBody,
-    response: maintenancePlanRecordSchema,
-  }),
-  createConsumable: defineEndpoint({
-    method: 'POST',
-    path: '/maintenance-plans/:id/consumables',
-    summary: '给维护计划关联一个库存项作为耗材（同库存项 409）',
-    params: idParams,
-    body: createMaintenanceConsumableBody,
-    response: maintenanceConsumableSchema,
-  }),
-  updateConsumable: defineEndpoint({
-    method: 'PATCH',
-    path: '/maintenance-consumables/:id',
-    summary: '修改耗材关联（换库存项或用量）',
-    params: idParams,
-    body: updateMaintenanceConsumableBody,
-    response: maintenanceConsumableSchema,
-  }),
-  removeConsumable: defineEndpoint({
-    method: 'DELETE',
-    path: '/maintenance-consumables/:id',
-    summary: '解除耗材关联',
-    params: idParams,
-    response: removedResponse,
-  }),
-  consumablesPreview: defineEndpoint({
-    method: 'GET',
-    path: '/maintenance-plans/:id/consumables-preview',
-    summary: '完成维护前预览耗材扣减：库存够不够、单位是否一致',
-    params: idParams,
-    response: maintenanceConsumablesPreviewSchema,
-  }),
-  addShoppingItems: defineEndpoint({
-    method: 'POST',
-    path: '/maintenance-plans/:id/shopping-items',
-    summary: '把缺口耗材加入某日购物清单（幂等到日期 + 耗材）',
-    params: idParams,
-    body: addMaintenanceShoppingBody,
-    response: maintenanceShoppingResultSchema,
-  }),
-  complete: defineEndpoint({
-    method: 'POST',
-    path: '/maintenance-plans/:id/complete',
-    summary: '登记一次维护并推进下次到期日；可选扣减库存（幂等）',
-    params: idParams,
-    body: completeMaintenanceBody,
-    response: maintenanceCompletionResultSchema,
-  }),
+  list: defineEndpoint({ method: 'GET', path: '/assets', summary: '家庭资产（含资料、维护计划与耗材、维护记录；最多 200 条）', query: assetListQuery, response: z.array(homeAssetSchema) }),
+  create: defineEndpoint({ method: 'POST', path: '/assets', summary: '登记资产（保修/续费字段按类别生效）', body: createAssetBody, response: homeAssetSchema }),
+  get: defineEndpoint({ method: 'GET', path: '/assets/:id', summary: '资产详情', params: idParams, response: homeAssetSchema }),
+  update: defineEndpoint({ method: 'PATCH', path: '/assets/:id', summary: '修改资产或退役（退役会取消维护提醒）', params: idParams, body: updateAssetBody, response: homeAssetSchema }),
+  setLocation: defineEndpoint({ method: 'PATCH', path: '/assets/:id/location', summary: '一跳改资产位置（「整理到位置」也走它，会清掉旧文本）', params: idParams, body: setLocationBody, response: homeAssetSchema }),
+  renew: defineEndpoint({ method: 'POST', path: '/assets/:id/renew', summary: '订阅类资产按周期推进下次续费日', params: idParams, body: renewSubscriptionBody, response: homeAssetSchema }),
+  createDocument: defineEndpoint({ method: 'POST', path: '/assets/:id/documents', summary: '添加外链资料', params: idParams, body: createAssetDocumentBody, response: assetDocumentRecordSchema }),
+  uploadDocument: defineEndpoint({ method: 'POST', path: '/assets/:id/documents/upload', summary: '上传资料文件（multipart；存私有目录，url 回传为 null）', params: idParams, body: uploadAssetDocumentBody, response: assetDocumentRecordSchema }),
+  documentAccess: defineEndpoint({ method: 'GET', path: '/asset-documents/:id/access', summary: '换取资料访问地址：外链原样返回，私有文件给 60 秒签名地址', params: idParams, response: assetDocumentAccessSchema }),
+  documentContent: defineEndpoint({ method: 'GET', path: '/asset-documents/:id/content', summary: '私有资料正文（公开，签名 URL；二进制流，无 JSON 响应）', params: idParams, query: assetDocumentContentQuery, response: z.undefined() }),
+  removeDocument: defineEndpoint({ method: 'DELETE', path: '/asset-documents/:id', summary: '移除资料（私有文件一并删除）', params: idParams, response: removedResponse }),
+  createPlan: defineEndpoint({ method: 'POST', path: '/assets/:id/maintenance-plans', summary: '新建维护计划（同资产同名 409）', params: idParams, body: createMaintenancePlanBody, response: maintenancePlanRecordSchema }),
+  updatePlan: defineEndpoint({ method: 'PATCH', path: '/maintenance-plans/:id', summary: '修改或停用维护计划', params: idParams, body: updateMaintenancePlanBody, response: maintenancePlanRecordSchema }),
+  createConsumable: defineEndpoint({ method: 'POST', path: '/maintenance-plans/:id/consumables', summary: '给维护计划关联一个库存项作为耗材（同库存项 409）', params: idParams, body: createMaintenanceConsumableBody, response: maintenanceConsumableSchema }),
+  updateConsumable: defineEndpoint({ method: 'PATCH', path: '/maintenance-consumables/:id', summary: '修改耗材关联（换库存项或用量）', params: idParams, body: updateMaintenanceConsumableBody, response: maintenanceConsumableSchema }),
+  removeConsumable: defineEndpoint({ method: 'DELETE', path: '/maintenance-consumables/:id', summary: '解除耗材关联', params: idParams, response: removedResponse }),
+  consumablesPreview: defineEndpoint({ method: 'GET', path: '/maintenance-plans/:id/consumables-preview', summary: '完成维护前预览耗材扣减：库存够不够、单位是否一致', params: idParams, response: maintenanceConsumablesPreviewSchema }),
+  addShoppingItems: defineEndpoint({ method: 'POST', path: '/maintenance-plans/:id/shopping-items', summary: '把缺口耗材加入某日购物清单（幂等到日期 + 耗材）', params: idParams, body: addMaintenanceShoppingBody, response: maintenanceShoppingResultSchema }),
+  complete: defineEndpoint({ method: 'POST', path: '/maintenance-plans/:id/complete', summary: '登记一次维护并推进下次到期日；可选扣减库存（幂等）', params: idParams, body: completeMaintenanceBody, response: maintenanceCompletionResultSchema }),
 };

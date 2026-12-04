@@ -188,6 +188,32 @@ try {
       after.activities === 1,
     '维护记录、周期推进、库存流水、余量、批次扣减与动态各落一份',
   );
+
+  console.log('4. 资产与维护请求契约 400 / 403 校验回归');
+  const checks400 = [
+    ['GET', '/assets?status=unknown', undefined, '非法资产状态筛选返回 400'],
+    ['GET', '/assets/not-a-uuid', undefined, '非法资产详情 ID 返回 400'],
+    ['POST', '/assets', { name: '   ', category: 'appliance' }, '空白资产名称返回 400'],
+    ['POST', '/assets', { name: '非法日期', category: 'appliance', purchaseDate: '2026-02-30' }, '非法购买日期返回 400'],
+    ['PATCH', `/assets/${asset.data.id}`, {}, '更新资产空请求体返回 400'],
+    ['PATCH', `/assets/${asset.data.id}/location`, {}, '更新资产位置缺省 locationId 返回 400'],
+    ['POST', `/assets/${asset.data.id}/renew`, { renewedOn: '2026-02-30' }, '续费非法日期返回 400'],
+    ['POST', `/assets/${asset.data.id}/documents`, { type: 'manual', title: '   ', url: 'https://example.com/a.pdf' }, '空白资料标题返回 400'],
+    ['GET', '/asset-documents/not-a-uuid/access', undefined, '非法资料访问 ID 返回 400'],
+    ['GET', '/asset-documents/not-a-uuid/content?expires=1&signature=bad', undefined, '非法资料正文 ID 返回 400'],
+    ['POST', `/assets/${asset.data.id}/maintenance-plans`, { title: '   ', frequencyDays: 30, nextDueDate: today }, '空白维护计划名称返回 400'],
+    ['PATCH', `/maintenance-plans/${planId}`, {}, '更新维护计划空请求体返回 400'],
+    ['POST', `/maintenance-plans/${planId}/consumables`, { inventoryItemId: 'not-a-uuid', quantity: 1 }, '耗材非法库存 ID 返回 400'],
+    ['PATCH', `/maintenance-consumables/${consumable.data.id}`, {}, '更新耗材空请求体返回 400'],
+    ['POST', `/maintenance-plans/${planId}/shopping-items`, { date: 'not-a-date' }, '耗材加购非法日期返回 400'],
+    ['POST', `/maintenance-plans/${planId}/complete`, { performedOn: today, idempotencyKey: '   ' }, '完成维护空白幂等键返回 400'],
+  ];
+  for (const [method, path, payload, label] of checks400) {
+    const res = await request(path, path.includes('/content?') ? null : token, method, payload);
+    assert(res.status === 400, label);
+  }
+  const expiredContent = await fetch(`${BASE}/asset-documents/${asset.data.id}/content?expires=1&signature=invalid`);
+  assert(expiredContent.status === 403, '合法 UUID 但过期或非法签名的资料正文保持返回 403');
 } finally {
   for (const { name, table } of triggers) await db.query(`DROP TRIGGER IF EXISTS ${name} ON ${table}`);
   await db.query(`DROP FUNCTION IF EXISTS ${failFunction}()`);
