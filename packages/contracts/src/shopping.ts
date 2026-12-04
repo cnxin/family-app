@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   dateOnly,
   idParams,
-  isoDateOrDateTime,
   isoDateTime,
   nullableDateTime,
   removedResponse,
@@ -69,15 +68,29 @@ export const shoppingItemSchema = shoppingItemRecordSchema.extend({
 });
 export type ShoppingItem = z.infer<typeof shoppingItemSchema>;
 
+const MAX_SHOPPING_QTY = 99_999_999.99;
+
 export const shoppingDateQuery = z.object({ date: dateOnly });
+export type ShoppingDateQuery = z.infer<typeof shoppingDateQuery>;
+
+export const generateShoppingListBody = z.object({ date: dateOnly });
+export type GenerateShoppingListBody = z.infer<typeof generateShoppingListBody>;
 
 export const manualShoppingItemBody = z.object({
-  date: isoDateOrDateTime,
-  customName: z.string(),
-  totalQty: z.number().min(0.01).optional(),
-  unit: z.string().optional(),
+  date: dateOnly,
+  customName: z
+    .string()
+    .max(120)
+    .refine((value) => value.normalize('NFKC').trim().length > 0, {
+      message: '购物项名称不能为空',
+    }),
+  totalQty: z.number().min(0.01).max(MAX_SHOPPING_QTY).nullish(),
+  unit: z.string().max(32).nullish(),
 });
 export type ManualShoppingItemBody = z.infer<typeof manualShoppingItemBody>;
+
+export const checkShoppingItemBody = z.object({ checked: z.boolean() });
+export type CheckShoppingItemBody = z.infer<typeof checkShoppingItemBody>;
 
 export const shopping = {
   list: defineEndpoint({
@@ -91,7 +104,7 @@ export const shopping = {
     method: 'POST',
     path: '/shopping-list/generate',
     summary: '按"菜单需求 - 可用库存"重新生成某日自动项，返回整份清单',
-    body: z.object({ date: isoDateOrDateTime }),
+    body: generateShoppingListBody,
     response: z.array(shoppingItemSchema),
   }),
   addManual: defineEndpoint({
@@ -106,7 +119,7 @@ export const shopping = {
     path: '/shopping-items/:id',
     summary: '勾选/取消勾选已购',
     params: idParams,
-    body: z.object({ checked: z.boolean() }),
+    body: checkShoppingItemBody,
     response: shoppingItemRecordSchema,
   }),
   remove: defineEndpoint({

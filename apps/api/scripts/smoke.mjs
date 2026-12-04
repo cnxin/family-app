@@ -223,4 +223,29 @@ assert(
   '库存项、批次、流水、购物入库与菜单扣库契约非法参数均返回 400',
 );
 
+console.log('7. 购物清单请求契约校验');
+const shopping400 = await Promise.all([
+  rawStatus('/shopping-list'),
+  rawStatus('/shopping-list?date=2026-02-29'),
+  rawStatus('/shopping-list?date=2026-12-04T10:00:00.000Z'),
+  rawStatus('/shopping-list/generate', 'POST', {}),
+  rawStatus('/shopping-list/generate', 'POST', { date: '2026-02-29' }),
+  rawStatus('/shopping-items', 'POST', { date: today, customName: '   ' }),
+  rawStatus('/shopping-items', 'POST', { date: '2026-02-30', customName: '纸巾' }),
+  rawStatus('/shopping-items', 'POST', { date: today, customName: '纸巾', totalQty: 0 }),
+  rawStatus('/shopping-items', 'POST', {
+    date: today,
+    customName: '纸巾',
+    totalQty: 100_000_000,
+  }),
+  rawStatus(`/shopping-items/${tomato.id}`, 'PATCH', { checked: 'yes' }),
+  rawStatus(`/shopping-items/${tomato.id}`, 'PATCH', {}),
+  rawStatus('/shopping-items/not-a-uuid', 'PATCH', { checked: true }),
+  rawStatus('/shopping-items/not-a-uuid', 'DELETE'),
+]);
+assert(
+  shopping400.every((code) => code === 400),
+  '购物清单查询、自动生成、手动加项（空白名称/数量越界）与勾选删除非法参数均返回 400',
+);
+
 console.log('\n全部通过 ✅');

@@ -1,5 +1,4 @@
 import {
-  Body,
   ConflictException,
   Controller,
   Delete,
@@ -8,59 +7,29 @@ import {
   OnModuleInit,
   Module,
   NotFoundException,
-  Param,
   Patch,
   Post,
-  Query,
 } from '@nestjs/common';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import {
-  IsBoolean,
-  IsISO8601,
-  IsNumber,
-  IsOptional,
-  IsString,
-  Min,
-} from 'class-validator';
+  checkShoppingItemBody,
+  generateShoppingListBody,
+  manualShoppingItemBody,
+  shoppingDateQuery,
+  uuid,
+  type CheckShoppingItemBody,
+  type GenerateShoppingListBody,
+  type ManualShoppingItemBody,
+  type ShoppingDateQuery,
+} from '@family/contracts';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { RequireCapabilities } from '../auth/capabilities';
 import { CurrentUser, JwtUser } from '../auth/jwt.guard';
+import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
 import { ShoppingItem } from '../entities';
 import { PluginFacadeRegistry, toPluginTransaction } from '../system/plugin-facades.registry';
 import { TransactionHookRegistry } from '../system/transaction-hooks.registry';
 import { shoppingFacade } from './shopping.facade';
-
-class GenerateDto {
-  @IsISO8601()
-  date: string;
-}
-
-class ShoppingDateDto {
-  @IsISO8601()
-  date: string;
-}
-
-export class ManualItemDto {
-  @IsISO8601()
-  date: string;
-
-  @IsString()
-  customName: string;
-
-  @IsOptional()
-  @IsNumber()
-  @Min(0.01)
-  totalQty?: number;
-
-  @IsOptional()
-  @IsString()
-  unit?: string;
-}
-
-class CheckDto {
-  @IsBoolean()
-  checked: boolean;
-}
 
 @Injectable()
 export class ShoppingService {
@@ -229,7 +198,7 @@ export class ShoppingService {
     return this.list(householdId, date);
   }
 
-  async addManual(dto: ManualItemDto, householdId: string) {
+  async addManual(dto: ManualShoppingItemBody, householdId: string) {
     return this.addManualWithinTransaction(
       dto,
       householdId,
@@ -238,7 +207,7 @@ export class ShoppingService {
   }
 
   async addManualWithinTransaction(
-    dto: ManualItemDto,
+    dto: ManualShoppingItemBody,
     householdId: string,
     manager: EntityManager,
   ) {
@@ -277,27 +246,36 @@ export class ShoppingController {
   constructor(private readonly service: ShoppingService) {}
 
   @Get('shopping-list')
-  list(@Query() query: ShoppingDateDto, @CurrentUser() user: JwtUser) {
+  list(
+    @ZodQuery(shoppingDateQuery) query: ShoppingDateQuery,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.list(user.householdId, query.date);
   }
 
   @Post('shopping-list/generate')
   @RequireCapabilities('manage_shopping')
-  generate(@Body() dto: GenerateDto, @CurrentUser() user: JwtUser) {
+  generate(
+    @ZodBody(generateShoppingListBody) dto: GenerateShoppingListBody,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.generate(user.householdId, dto.date);
   }
 
   @Post('shopping-items')
   @RequireCapabilities('manage_shopping')
-  addManual(@Body() dto: ManualItemDto, @CurrentUser() user: JwtUser) {
+  addManual(
+    @ZodBody(manualShoppingItemBody) dto: ManualShoppingItemBody,
+    @CurrentUser() user: JwtUser,
+  ) {
     return this.service.addManual(dto, user.householdId);
   }
 
   @Patch('shopping-items/:id')
   @RequireCapabilities('manage_shopping')
   check(
-    @Param('id') id: string,
-    @Body() dto: CheckDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(checkShoppingItemBody) dto: CheckShoppingItemBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.check(id, dto.checked, user.householdId);
@@ -305,7 +283,7 @@ export class ShoppingController {
 
   @Delete('shopping-items/:id')
   @RequireCapabilities('manage_shopping')
-  remove(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  remove(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.remove(id, user.householdId);
   }
 }
