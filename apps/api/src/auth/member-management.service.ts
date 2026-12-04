@@ -10,8 +10,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { recordActivity } from '../activities/activity-log';
 import { AuthSession, Member } from '../entities';
+import type {
+  UpdateManagedMemberBody,
+  UpdateManagedMemberStatusBody,
+} from '@family/contracts';
 import { JwtUser } from './jwt.guard';
-import { UpdateManagedMemberDto, UpdateManagedMemberStatusDto } from './auth.dto';
 import { memberProfile, MEMBER_ROLE_LABELS } from './auth.shared';
 
 function managedMemberProfile(member: Member) {
@@ -46,10 +49,12 @@ export class MemberManagementService {
     return members.map(managedMemberProfile);
   }
 
-  async update(id: string, dto: UpdateManagedMemberDto, user: JwtUser) {
-    const hasChanges = ['name', 'avatarEmoji', 'role', 'prefersCooking'].some(
-      (key) => Object.prototype.hasOwnProperty.call(dto, key),
-    );
+  async update(id: string, dto: UpdateManagedMemberBody, user: JwtUser) {
+    const hasChanges =
+      dto.name !== undefined ||
+      dto.avatarEmoji !== undefined ||
+      dto.role !== undefined ||
+      dto.prefersCooking !== undefined;
     if (!hasChanges) throw new BadRequestException('没有需要更新的成员资料');
 
     await this.dataSource.transaction(async (manager) => {
@@ -139,7 +144,7 @@ export class MemberManagementService {
 
   async setStatus(
     id: string,
-    dto: UpdateManagedMemberStatusDto,
+    dto: UpdateManagedMemberStatusBody,
     user: JwtUser,
   ) {
     await this.dataSource.transaction(async (manager) => {

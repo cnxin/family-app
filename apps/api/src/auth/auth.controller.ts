@@ -1,39 +1,38 @@
 import { EventBus } from '../events/event-bus';
 import {
-  Body,
   Controller,
   Delete,
   Get,
   Header,
   HttpCode,
   NotFoundException,
-  Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import {
+  bootstrapBody, type BootstrapBody,
+  createInvitationBody, type CreateInvitationBody,
+  invitationTokenBody, type InvitationTokenBody,
+  loginBody, type LoginBody,
+  redeemInvitationBody, type RedeemInvitationBody,
+  refreshBody, type RefreshBody,
+  updateManagedMemberBody, type UpdateManagedMemberBody,
+  updateManagedMemberStatusBody, type UpdateManagedMemberStatusBody,
+  updatePasswordBody, type UpdatePasswordBody,
+  updatePreferencesBody, type UpdatePreferencesBody,
+  uuid,
+} from '@family/contracts';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { extractTailscaleIngress } from '../common/tailscale-ingress';
+import { ZodBody, ZodParam } from '../common/zod';
 import { Member } from '../entities';
 import { RequireCapabilities } from './capabilities';
 import { AllowWithoutPassword, CurrentUser, JwtUser, Public } from './jwt.guard';
-import {
-  LoginDto,
-  RefreshDto,
-  BootstrapDto,
-  UpdatePreferencesDto,
-  UpdateManagedMemberDto,
-  UpdateManagedMemberStatusDto,
-  UpdatePasswordDto,
-  CreateInvitationDto,
-  InvitationTokenDto,
-  RedeemInvitationDto,
-} from './auth.dto';
 import { AUTH_MEMBER_SELECT, AuthService } from './auth.service';
 import { InvitationService } from './invitation.service';
 import { MemberManagementService } from './member-management.service';
@@ -60,7 +59,7 @@ export class AuthController {
   @UseGuards(ThrottlerGuard)
   @Header('Cache-Control', 'no-store')
   @Post('auth/setup/bootstrap')
-  bootstrap(@Body() dto: BootstrapDto) {
+  bootstrap(@ZodBody(bootstrapBody) dto: BootstrapBody) {
     return this.auth.bootstrap(dto);
   }
 
@@ -68,7 +67,7 @@ export class AuthController {
   @UseGuards(ThrottlerGuard)
   @Header('Cache-Control', 'no-store')
   @Post('auth/login')
-  login(@Body() dto: LoginDto, @Req() request: Request) {
+  login(@ZodBody(loginBody) dto: LoginBody, @Req() request: Request) {
     return this.auth.login(dto, extractTailscaleIngress(request));
   }
 
@@ -76,7 +75,7 @@ export class AuthController {
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   @Post('auth/refresh')
-  refresh(@Body() dto: RefreshDto) {
+  refresh(@ZodBody(refreshBody) dto: RefreshBody) {
     return this.auth.refresh(dto);
   }
 
@@ -84,7 +83,7 @@ export class AuthController {
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   @Post('auth/invitations/preview')
-  previewInvitation(@Body() dto: InvitationTokenDto) {
+  previewInvitation(@ZodBody(invitationTokenBody) dto: InvitationTokenBody) {
     return this.invitations.preview(dto);
   }
 
@@ -92,7 +91,7 @@ export class AuthController {
   @UseGuards(ThrottlerGuard)
   @Header('Cache-Control', 'no-store')
   @Post('auth/invitations/redeem')
-  async redeemInvitation(@Body() dto: RedeemInvitationDto) {
+  async redeemInvitation(@ZodBody(redeemInvitationBody) dto: RedeemInvitationBody) {
     const session = await this.invitations.redeem(dto);
     // 公开端点，拦截器不知道是哪家：新成员进家后让在线的家里人刷新成员列表
     this.events.publish({
@@ -129,8 +128,8 @@ export class AuthController {
   @RequireCapabilities('manage_members')
   @Patch('household/members/:id')
   updateManagedMember(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateManagedMemberDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateManagedMemberBody) dto: UpdateManagedMemberBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.memberManagement.update(id, dto, user);
@@ -139,8 +138,8 @@ export class AuthController {
   @RequireCapabilities('manage_members')
   @Patch('household/members/:id/status')
   updateManagedMemberStatus(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateManagedMemberStatusDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateManagedMemberStatusBody) dto: UpdateManagedMemberStatusBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.memberManagement.setStatus(id, dto, user);
@@ -148,7 +147,7 @@ export class AuthController {
 
   @Patch('members/me/preferences')
   async updatePreferences(
-    @Body() dto: UpdatePreferencesDto,
+    @ZodBody(updatePreferencesBody) dto: UpdatePreferencesBody,
     @CurrentUser() user: JwtUser,
   ) {
     const member = await this.members.findOneBy({
@@ -165,7 +164,7 @@ export class AuthController {
   @AllowWithoutPassword()
   @Patch('accounts/me/password')
   updatePassword(
-    @Body() dto: UpdatePasswordDto,
+    @ZodBody(updatePasswordBody) dto: UpdatePasswordBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.auth.updatePassword(user, dto);
@@ -180,7 +179,7 @@ export class AuthController {
   @RequireCapabilities('manage_members')
   @Post('household/invitations')
   createInvitation(
-    @Body() dto: CreateInvitationDto,
+    @ZodBody(createInvitationBody) dto: CreateInvitationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.invitations.create(user, dto);
@@ -189,7 +188,7 @@ export class AuthController {
   @RequireCapabilities('manage_members')
   @Delete('household/invitations/:id')
   revokeInvitation(
-    @Param('id', ParseUUIDPipe) id: string,
+    @ZodParam('id', uuid) id: string,
     @CurrentUser() user: JwtUser,
   ) {
     return this.invitations.revoke(user, id);

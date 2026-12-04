@@ -171,4 +171,53 @@ assert(
   '活动记录按家庭范围返回不可变成员审计并校验查询范围',
 );
 
+const fakeInvitationToken = 't'.repeat(32);
+const badAuthRequests = await Promise.all([
+  request('/auth/setup/bootstrap', null, 'POST', {
+    bootstrapSecret: 'too-short',
+    householdName: '测试家庭',
+    ownerName: '管理员',
+    loginName: 'owner1',
+    password: 'valid-password-1234',
+  }),
+  request('/auth/setup/bootstrap', null, 'POST', {
+    bootstrapSecret: 'x'.repeat(24),
+    householdName: '测试家庭',
+    ownerName: '管理员',
+    loginName: 'owner1',
+    password: '1234567',
+  }),
+  request('/auth/login', null, 'POST', { loginName: '   ', password: PASSWORD }),
+  request('/auth/login', null, 'POST', { loginName: '爸爸', password: 'x'.repeat(73) }),
+  request('/auth/refresh', null, 'POST', { refreshToken: 'too-short' }),
+  request('/auth/invitations/preview', null, 'POST', { invitationToken: 'too-short' }),
+  request('/auth/invitations/redeem', null, 'POST', {
+    invitationToken: fakeInvitationToken,
+    loginName: '   ',
+    password: 'valid-password-1234',
+  }),
+  request('/auth/invitations/redeem', null, 'POST', {
+    invitationToken: fakeInvitationToken,
+    loginName: 'new-user',
+    password: '',
+  }),
+  request('/household/members/not-a-uuid', owner.accessToken, 'PATCH', { name: '测试' }),
+  request(`/household/members/${mom.id}`, owner.accessToken, 'PATCH', {}),
+  request(`/household/members/${mom.id}`, owner.accessToken, 'PATCH', { name: '   ' }),
+  request(`/household/members/${mom.id}`, owner.accessToken, 'PATCH', { avatarEmoji: '   ' }),
+  request('/household/members/not-a-uuid/status', owner.accessToken, 'PATCH', { enabled: true }),
+  request(`/household/members/${mom.id}/status`, owner.accessToken, 'PATCH', {}),
+  request('/members/me/preferences', member.accessToken, 'PATCH', { prefersCooking: 'yes' }),
+  request('/accounts/me/password', member.accessToken, 'PATCH', { newPassword: 'short' }),
+  request('/accounts/me/password', member.accessToken, 'PATCH', { newPassword: 'x'.repeat(73) }),
+  request('/household/invitations', owner.accessToken, 'POST', { memberName: '   ' }),
+  request('/household/invitations', owner.accessToken, 'POST', { memberName: '测试', role: 'owner' }),
+  request('/household/invitations', owner.accessToken, 'POST', { memberName: '测试', expiresInHours: 169 }),
+  request('/household/invitations/not-a-uuid', owner.accessToken, 'DELETE'),
+]);
+assert(
+  badAuthRequests.every((one) => one.status === 400),
+  `认证与成员管理 21 项非法请求参数全部返回 400（实际状态：${badAuthRequests.map((one) => one.status).join(',')}）`,
+);
+
 console.log('\n成员管理与家庭活动测试全部通过');

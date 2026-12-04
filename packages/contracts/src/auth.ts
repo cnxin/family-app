@@ -93,8 +93,11 @@ export type AuthSetupStatus = z.infer<typeof authSetupStatusSchema>;
 
 // ---- 请求体 -----------------------------------------------------------------
 
+const nonBlank = (max: number, message = '不能为空') =>
+  z.string().max(max).refine((value) => value.trim().length > 0, message);
+
 export const loginBody = z.object({
-  loginName: z.string().min(1).max(64),
+  loginName: nonBlank(64, '登录账号不能为空'),
   password: z.string().max(72).optional(),
   householdSlug: z.string().max(64).optional(),
 });
@@ -103,6 +106,8 @@ export type LoginBody = z.infer<typeof loginBody>;
 export const refreshBody = z.object({
   refreshToken: z.string().min(32).max(256),
 });
+export type RefreshBody = z.infer<typeof refreshBody>;
+
 export const bootstrapBody = z.object({
   bootstrapSecret: z.string().min(16).max(256),
   householdName: z.string().min(1).max(64),
@@ -113,35 +118,59 @@ export const bootstrapBody = z.object({
   loginName: z.string().min(2).max(64),
   password: z.string().min(8).max(72),
 });
+export type BootstrapBody = z.infer<typeof bootstrapBody>;
+
 export const invitationTokenBody = z.object({
   invitationToken: z.string().min(32).max(256),
 });
+export type InvitationTokenBody = z.infer<typeof invitationTokenBody>;
+
 export const redeemInvitationBody = invitationTokenBody.extend({
-  loginName: z.string().min(2).max(64),
+  loginName: z.string().min(2).max(64).refine((value) => value.trim().length > 0, '登录账号不能为空'),
   password: z.string().min(1).max(72),
 });
+export type RedeemInvitationBody = z.infer<typeof redeemInvitationBody>;
+
 export const updatePreferencesBody = z.object({
   prefersCooking: z.boolean(),
 });
-export const updateManagedMemberBody = z.object({
-  name: z.string().max(64).optional(),
-  avatarEmoji: z.string().max(16).optional(),
-  role: memberRole.optional(),
-  prefersCooking: z.boolean().optional(),
-});
+export type UpdatePreferencesBody = z.infer<typeof updatePreferencesBody>;
+
+export const updateManagedMemberBody = z
+  .object({
+    name: nonBlank(64, '成员名称不能为空').optional(),
+    avatarEmoji: nonBlank(16, '成员头像不能为空').optional(),
+    role: memberRole.optional(),
+    prefersCooking: z.boolean().optional(),
+  })
+  .refine(
+    (body) =>
+      body.name !== undefined ||
+      body.avatarEmoji !== undefined ||
+      body.role !== undefined ||
+      body.prefersCooking !== undefined,
+    '没有需要更新的成员资料',
+  );
+export type UpdateManagedMemberBody = z.infer<typeof updateManagedMemberBody>;
+
 export const updateManagedMemberStatusBody = z.object({
   enabled: z.boolean(),
 });
+export type UpdateManagedMemberStatusBody = z.infer<typeof updateManagedMemberStatusBody>;
+
 export const updatePasswordBody = z.object({
   currentPassword: z.string().max(72).optional(),
   newPassword: z.string().min(8).max(72),
 });
+export type UpdatePasswordBody = z.infer<typeof updatePasswordBody>;
+
 export const createInvitationBody = z.object({
-  memberName: z.string().min(1).max(64),
+  memberName: nonBlank(64, '成员名称不能为空'),
   avatarEmoji: z.string().max(16).optional(),
   role: invitationRole.optional(),
   expiresInHours: z.number().int().min(1).max(168).optional(),
 });
+export type CreateInvitationBody = z.infer<typeof createInvitationBody>;
 
 export const auth = {
   setupStatus: defineEndpoint({

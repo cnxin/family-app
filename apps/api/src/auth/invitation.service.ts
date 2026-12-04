@@ -14,8 +14,12 @@ import { Account, HouseholdInvitation, Member } from '../entities';
 import { normalizeLoginName } from './account.credentials';
 import { JwtUser } from './jwt.guard';
 import { createInvitationToken, hashRefreshToken } from './session.tokens';
+import type {
+  CreateInvitationBody,
+  InvitationTokenBody,
+  RedeemInvitationBody,
+} from '@family/contracts';
 import { isUniqueViolation } from '@family/shared';
-import { CreateInvitationDto, InvitationTokenDto, RedeemInvitationDto } from './auth.dto';
 import { AuthService } from './auth.service';
 import { AUTH_ACCOUNT_SELECT, MEMBER_ROLE_LABELS } from './auth.shared';
 
@@ -56,7 +60,7 @@ export class InvitationService {
     return invitations.map(invitationProfile);
   }
 
-  async create(user: JwtUser, dto: CreateInvitationDto) {
+  async create(user: JwtUser, dto: CreateInvitationBody) {
     const memberName = dto.memberName.trim();
     if (!memberName) throw new BadRequestException('成员名称不能为空');
     const invitationToken = createInvitationToken();
@@ -121,7 +125,7 @@ export class InvitationService {
     return invitationProfile(invitation);
   }
 
-  async preview(dto: InvitationTokenDto) {
+  async preview(dto: InvitationTokenBody) {
     const invitation = await this.findUsableInvitation(
       this.invitations,
       dto.invitationToken,
@@ -136,7 +140,7 @@ export class InvitationService {
     };
   }
 
-  async redeem(dto: RedeemInvitationDto) {
+  async redeem(dto: RedeemInvitationBody) {
     const loginName = dto.loginName.trim();
     const loginNameNormalized = normalizeLoginName(loginName);
     if (!loginNameNormalized) throw new BadRequestException('登录账号不能为空');
