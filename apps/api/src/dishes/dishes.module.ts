@@ -1,5 +1,4 @@
 import {
-  Body,
   Controller,
   Delete,
   ForbiddenException,
@@ -7,61 +6,27 @@ import {
   Injectable,
   Module,
   NotFoundException,
-  Param,
   Patch,
   Post,
 } from '@nestjs/common';
-import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import {
-  IsBoolean,
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  Min,
-} from 'class-validator';
+  createDishBody,
+  updateDishBody,
+  uuid,
+  type CreateDishBody,
+  type UpdateDishBody,
+  type UpsertDishBody,
+} from '@family/contracts';
+import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { RequireCapabilities } from '../auth/capabilities';
 import { CurrentUser, JwtUser } from '../auth/jwt.guard';
+import { ZodBody, ZodParam } from '../common/zod';
 import {
   Dish,
-  DishCategory,
   DishRecipeVariant,
   Ingredient,
 } from '../entities';
-
-class UpsertDishDto {
-  @IsOptional()
-  @IsString()
-  name?: string;
-
-  @IsOptional()
-  @IsIn(['荤菜', '素菜', '汤', '主食', '甜品'])
-  category?: DishCategory;
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(3)
-  difficulty?: number;
-
-  @IsOptional()
-  @IsInt()
-  estMinutes?: number;
-
-  @IsOptional()
-  @IsString()
-  note?: string;
-
-  @IsOptional()
-  @IsString()
-  photoUrl?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-}
 
 @Injectable()
 export class DishesService {
@@ -87,7 +52,7 @@ export class DishesService {
 
   private async syncDefaultRecipe(
     dish: Dish,
-    dto: UpsertDishDto,
+    dto: UpsertDishBody,
     householdId: string,
     manager: EntityManager,
   ) {
@@ -118,15 +83,14 @@ export class DishesService {
     await variants.save(variant);
   }
 
-  async create(dto: UpsertDishDto, householdId: string, userId: string) {
-    if (!dto.name) throw new NotFoundException('菜名必填');
+  async create(dto: CreateDishBody, householdId: string, userId: string) {
     return this.dataSource.transaction(async (manager) => {
       const dishes = manager.getRepository(Dish);
       const dish = await dishes.save(
         dishes.create({
           ...dto,
           householdId,
-          name: dto.name!,
+          name: dto.name.trim(),
           createdBy: userId,
         }),
       );
@@ -143,7 +107,7 @@ export class DishesService {
     return dish;
   }
 
-  async update(id: string, dto: UpsertDishDto, householdId: string) {
+  async update(id: string, dto: UpdateDishBody, householdId: string) {
     return this.dataSource.transaction(async (manager) => {
       const dishes = manager.getRepository(Dish);
       const dish = await dishes
@@ -153,7 +117,7 @@ export class DishesService {
         .setLock('pessimistic_write')
         .getOne();
       if (!dish) throw new NotFoundException('菜品不存在');
-      Object.assign(dish, dto);
+      Object.assign(dish, dto.name !== undefined ? { ...dto, name: dto.name.trim() } : dto);
       await dishes.save(dish);
       await this.syncDefaultRecipe(dish, dto, householdId, manager);
       const saved = await dishes.findOneBy({ id, householdId });
@@ -186,18 +150,18 @@ export class DishesController {
 
   @Post('dishes')
   @RequireCapabilities('manage_recipes')
-  create(@Body() dto: UpsertDishDto, @CurrentUser() user: JwtUser) {
+  create(@ZodBody(createDishBody) dto: CreateDishBody, @CurrentUser() user: JwtUser) {
     return this.service.create(dto, user.householdId, user.sub);
   }
 
   @Patch('dishes/:id')
   @RequireCapabilities('manage_recipes')
   update(
-    @Param('id') id: string,
-    @Body() dto: UpsertDishDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateDishBody) dto: UpdateDishBody,
     @CurrentUser() user: JwtUser,
   ) {
-    const changesDefaultRecipe = ['note', 'estMinutes'].some((field) => Object.prototype.hasOwnProperty.call(dto, field));
+    const changesDefaultRecipe = dto.note !== undefined || dto.estMinutes !== undefined;
     if (
       changesDefaultRecipe &&
       user.role !== 'owner' &&
@@ -210,7 +174,7 @@ export class DishesController {
 
   @Delete('dishes/:id')
   @RequireCapabilities('manage_recipes')
-  remove(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  remove(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.remove(id, user.householdId);
   }
 }
