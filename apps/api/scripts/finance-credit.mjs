@@ -191,6 +191,55 @@ try {
   });
   assert((await attentionItems()).length === 0, '还清之后留意里没有了');
 
+  console.log('6. 契约 schema 请求校验：查询参数、两位小数、非空白文本、非空补丁与 UUID 路径参数');
+  const badRequests = await Promise.all([
+    request('/finance/summary?month=2026-13', owner.accessToken),
+    request('/finance/accounts?includeInactive=1', owner.accessToken),
+    request('/finance/categories?includeInactive=yes', owner.accessToken),
+    request('/finance/transactions?limit=0', owner.accessToken),
+    request('/finance/transactions?limit=201', owner.accessToken),
+    request('/finance/transactions?q=%20%20', owner.accessToken),
+    request('/finance/transactions?accountId=not-a-uuid', owner.accessToken),
+    request('/finance/accounts', owner.accessToken, 'POST', { name: '   ', type: 'cash' }),
+    request('/finance/accounts', owner.accessToken, 'POST', { name: `超精度-${suffix}`, type: 'cash', openingBalance: 10.123 }),
+    request('/finance/accounts', owner.accessToken, 'POST', { ...cardBody, name: `超精度卡-${suffix}`, creditLimit: 100.999 }),
+    request('/finance/accounts/not-a-uuid', owner.accessToken, 'PATCH', { name: 'x', expectedVersion: 1 }),
+    request(`/finance/accounts/${bank.data.id}`, owner.accessToken, 'PATCH', { expectedVersion: bank.data.version }),
+    request(`/finance/accounts/${bank.data.id}`, owner.accessToken, 'PATCH', { name: '   ', expectedVersion: bank.data.version }),
+    request('/finance/categories', owner.accessToken, 'POST', { name: '   ', kind: 'expense' }),
+    request('/finance/categories', owner.accessToken, 'POST', { name: `坏色值-${suffix}`, kind: 'expense', color: 'green' }),
+    request('/finance/categories/not-a-uuid', owner.accessToken, 'PATCH', { name: 'x', expectedVersion: 1 }),
+    request(`/finance/categories/${food.id}`, owner.accessToken, 'PATCH', { expectedVersion: food.version }),
+    request(`/finance/categories/${food.id}`, owner.accessToken, 'PATCH', { icon: '   ', expectedVersion: food.version }),
+    request('/finance/transactions', member.accessToken, 'POST', {
+      type: 'expense', amount: 12.345, accountId: bank.data.id, categoryId: food.id,
+      title: '三位小数', occurredOn: today, idempotencyKey: randomUUID(),
+    }),
+    request('/finance/transactions', member.accessToken, 'POST', {
+      type: 'expense', amount: 10, accountId: bank.data.id, categoryId: food.id,
+      title: '   ', occurredOn: today, idempotencyKey: randomUUID(),
+    }),
+    request('/finance/transactions', member.accessToken, 'POST', {
+      type: 'expense', amount: 10, accountId: bank.data.id, categoryId: food.id,
+      title: '空幂等键', occurredOn: today, idempotencyKey: '   ',
+    }),
+    request('/finance/transactions', member.accessToken, 'POST', {
+      type: 'expense', amount: 10, accountId: bank.data.id, categoryId: food.id,
+      title: '假日期', occurredOn: '2026-02-29', idempotencyKey: randomUUID(),
+    }),
+    request('/finance/transactions/not-a-uuid/reverse', owner.accessToken, 'POST', { idempotencyKey: randomUUID() }),
+    request(`/finance/transactions/${repay.data.id}/reverse`, owner.accessToken, 'POST', { idempotencyKey: '   ' }),
+    request('/finance/budgets?month=2026-00', owner.accessToken),
+    request('/finance/budgets', owner.accessToken, 'PUT', { categoryId: food.id, month, amount: -0.01 }),
+    request('/finance/budgets', owner.accessToken, 'PUT', { categoryId: food.id, month, amount: 9.999 }),
+    request(`/finance/budgets/${randomUUID()}?expectedVersion=0`, owner.accessToken, 'DELETE'),
+    request('/finance/budgets/not-a-uuid?expectedVersion=1', owner.accessToken, 'DELETE'),
+  ]);
+  assert(
+    badRequests.every((one) => one.status === 400),
+    `财务核心接口 29 项非法参数全部返回 400（实际状态：${badRequests.map((one) => one.status).join(',')}）`,
+  );
+
   console.log('\n信用卡账户回归测试全部通过');
 } finally {
   // 账本不可删：本脚本建的账户停用就行

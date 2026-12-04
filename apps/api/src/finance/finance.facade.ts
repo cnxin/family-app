@@ -1,6 +1,5 @@
 import type { FinanceFacade, FinanceSummary } from '@family/contracts';
 import { fromPluginTransaction } from '../system/plugin-facades.registry';
-import type { CreateFinanceTransactionDto } from './finance.dto';
 import type { FinanceService } from './finance.service';
 import type { FinanceBudgetsService } from './finance-budgets.service';
 
@@ -9,11 +8,10 @@ export function financeFacade(finance: FinanceService, budgets: FinanceBudgetsSe
   return {
     // 与 GET /finance/summary 返回同一个对象（实体里的 Date 序列化后就是契约里的 ISO 字符串）
     summary: (month, actor) => budgets.summary(month, actor) as unknown as Promise<FinanceSummary>,
-    previewTransaction: (input, actor) =>
-      finance.previewTransaction(input as CreateFinanceTransactionDto, actor),
+    previewTransaction: (input, actor) => finance.previewTransaction(input, actor),
     async createTransaction(transaction, input, actor, source) {
       const saved = await finance.createWithinTransaction(
-        input as CreateFinanceTransactionDto,
+        input,
         actor,
         fromPluginTransaction(transaction),
         source,

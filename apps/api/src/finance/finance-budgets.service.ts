@@ -1,7 +1,11 @@
 import { monthRange } from '@family/shared';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { CopyPreviousFinanceBudgetsBody } from '@family/contracts';
+import type {
+  CopyPreviousFinanceBudgetsBody,
+  DeleteFinanceBudgetQuery,
+  UpsertFinanceBudgetBody,
+} from '@family/contracts';
 import { DataSource, Repository } from 'typeorm';
 import { recordActivity } from '../activities/activity-log';
 import { assertCapability } from '../auth/capabilities';
@@ -9,7 +13,6 @@ import { JwtUser } from '../auth/jwt.guard';
 import { FinanceBudget, FinanceCategory, FinanceTransaction, FinanceRecurring } from '../entities';
 import { PluginFacadeRegistry } from '../system/plugin-facades.registry';
 import { monthlyAverage } from './finance-recurring.schedule';
-import type { DeleteFinanceBudgetDto, UpsertFinanceBudgetDto } from './finance.dto';
 import { FinanceAccountsService } from './finance-accounts.service';
 import { money } from './finance.helpers';
 import { FinanceService } from './finance.service';
@@ -119,7 +122,7 @@ export class FinanceBudgetsService {
     return result.budgets;
   }
 
-  async upsertBudget(dto: UpsertFinanceBudgetDto, user: JwtUser) {
+  async upsertBudget(dto: UpsertFinanceBudgetBody, user: JwtUser) {
     const category = await this.categories.findOneBy({
       id: dto.categoryId,
       householdId: user.householdId,
@@ -155,7 +158,7 @@ export class FinanceBudgetsService {
     return { ...saved, amount: money(saved.amount), category };
   }
 
-  async deleteBudget(id: string, dto: DeleteFinanceBudgetDto, user: JwtUser) {
+  async deleteBudget(id: string, dto: DeleteFinanceBudgetQuery, user: JwtUser) {
     const budget = await this.budgets.findOneBy({ id, householdId: user.householdId });
     if (!budget) throw new NotFoundException('预算不存在');
     if (budget.version !== dto.expectedVersion) {
