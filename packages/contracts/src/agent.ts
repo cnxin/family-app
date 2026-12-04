@@ -209,8 +209,14 @@ export type AgentChannelPairingStatus = z.infer<typeof agentChannelPairingStatus
 // agent 工具名单（AGENT_READ_TOOLS / AGENT_PROPOSAL_TOOLS / AGENT_MEMORY_TOOLS 及其字面量类型）
 // J4.1 起由 manifest + core-assistant.ts 推导，在 plugins/agent-tools.ts。
 
+const nonBlank = (max: number, message: string) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value.normalize('NFKC').trim().length > 0, { message });
 const expectedVersion = z.number().int().min(1);
-const clientRequestId = z.string().min(1).max(180);
+const clientRequestId = nonBlank(180, '请求幂等键不能为空');
 
 // ---- 响应：状态与设置 --------------------------------------------------------
 
@@ -653,75 +659,130 @@ export const updateAgentRoutineBody = z.object({
   nextRunAt: isoDateTime.optional(),
   expectedVersion,
 });
+export type UpdateAgentRoutineBody = z.infer<typeof updateAgentRoutineBody>;
+
 export const configureNightlyDeliveryBody = z.object({
   enabled: z.boolean(),
   expectedSettingsVersion: expectedVersion,
   expectedRoutineVersion: expectedVersion,
 });
+export type ConfigureNightlyDeliveryBody = z.infer<
+  typeof configureNightlyDeliveryBody
+>;
 
 export const updateAgentProfileBody = z.object({
   enabled: z.boolean().optional(),
-  assistantName: z.string().min(1).max(32).optional(),
+  assistantName: nonBlank(32, '小管家称呼不能为空').optional(),
   responseStyle: agentResponseStyle.optional(),
   memoryEnabled: z.boolean().optional(),
   memorySuggestionEnabled: z.boolean().optional(),
   proactiveRoutinesEnabled: z.boolean().optional(),
   expectedVersion,
 });
+export type UpdateAgentProfileBody = z.infer<typeof updateAgentProfileBody>;
 
 export const listAgentMemoriesQuery = z.object({
   status: agentMemoryStatus.optional(),
   scope: agentMemoryScope.optional(),
 });
+export type ListAgentMemoriesQuery = z.infer<typeof listAgentMemoriesQuery>;
+
 export const createAgentMemoryCandidateBody = z.object({
-  content: z.string().min(1).max(2000),
+  content: nonBlank(2000, '记忆内容不能为空'),
   memoryKey: agentMemoryKey,
   category: agentMemoryKey.optional(),
   kind: agentMemoryKind.optional(),
 });
+export type CreateAgentMemoryCandidateBody = z.infer<
+  typeof createAgentMemoryCandidateBody
+>;
+
 export const agentMemoryVersionBody = z.object({ expectedVersion });
+export type AgentMemoryVersionBody = z.infer<typeof agentMemoryVersionBody>;
+
 export const correctAgentMemoryBody = agentMemoryVersionBody.extend({
-  content: z.string().min(1).max(2000),
+  content: nonBlank(2000, '记忆内容不能为空'),
   memoryKey: agentMemoryKey.optional(),
   category: agentMemoryKey.optional(),
   kind: agentMemoryKind.optional(),
 });
+export type CorrectAgentMemoryBody = z.infer<typeof correctAgentMemoryBody>;
 
-export const createAgentConversationBody = z.object({
-  title: z.string().max(120).optional(),
-});
+export const createAgentConversationBody = z
+  .object({
+    title: z.string().max(120).optional(),
+  })
+  .default({});
+export type CreateAgentConversationBody = z.infer<
+  typeof createAgentConversationBody
+>;
+
 export const sendAgentMessageBody = z.object({
-  message: z.string().min(1).max(2000),
+  message: nonBlank(2000, '消息内容不能为空'),
   clientRequestId,
 });
-export const retryAgentRunBody = z.object({ clientRequestId });
+export type SendAgentMessageBody = z.infer<typeof sendAgentMessageBody>;
 
-export const confirmAgentProposalBody = z.object({ expectedVersion, clientRequestId });
+export const retryAgentRunBody = z.object({ clientRequestId });
+export type RetryAgentRunBody = z.infer<typeof retryAgentRunBody>;
+
+export const confirmAgentProposalBody = z.object({
+  expectedVersion,
+  clientRequestId,
+});
+export type ConfirmAgentProposalBody = z.infer<typeof confirmAgentProposalBody>;
+
 export const rejectAgentProposalBody = z.object({ expectedVersion });
+export type RejectAgentProposalBody = z.infer<typeof rejectAgentProposalBody>;
+
 export const listAgentProposalGroupsQuery = z.object({
   status: agentProposalGroupStatus.optional(),
 });
+export type ListAgentProposalGroupsQuery = z.infer<
+  typeof listAgentProposalGroupsQuery
+>;
+
 export const agentProposalGroupVersionBody = z.object({ expectedVersion });
+export type AgentProposalGroupVersionBody = z.infer<
+  typeof agentProposalGroupVersionBody
+>;
 
 export const createAgentChannelPairingBody = z.object({
   memberId: uuid,
-  platform: z.string().min(2).max(32),
+  platform: nonBlank(32, '消息渠道标识不能为空').refine(
+    (value) => value.trim().length >= 2,
+    { message: '消息渠道标识至少 2 个字符' },
+  ),
   expiresInMinutes: z.number().int().min(1).max(60).optional(),
-  idempotencyKey: z.string().min(1).max(180),
+  idempotencyKey: nonBlank(180, '配对幂等键不能为空'),
 });
+export type CreateAgentChannelPairingBody = z.infer<
+  typeof createAgentChannelPairingBody
+>;
+
 export const revokeAgentChannelBody = z.object({ expectedVersion });
+export type RevokeAgentChannelBody = z.infer<typeof revokeAgentChannelBody>;
 
 export const pairAgentChannelBody = z.object({
-  pairingCode: z.string().min(8).max(64),
-  externalAccountId: z.string().min(1).max(200),
+  pairingCode: z
+    .string()
+    .min(8)
+    .max(64)
+    .refine((value) => value.normalize('NFKC').trim().length >= 8, {
+      message: '配对码长度不足',
+    }),
+  externalAccountId: nonBlank(200, '外部账号标识不能为空'),
   externalDisplayName: z.string().max(120).optional(),
   externalAccountHint: z.string().max(32).optional(),
 });
+export type PairAgentChannelBody = z.infer<typeof pairAgentChannelBody>;
+
 export const agentChannelMessageBody = z.object({
-  externalThreadRef: z.string().min(1).max(180),
-  message: z.string().min(1).max(2000),
+  externalThreadRef: nonBlank(180, '外部会话标识不能为空'),
+  message: nonBlank(2000, '消息内容不能为空'),
   clientRequestId,
 });
+export type AgentChannelMessageBody = z.infer<typeof agentChannelMessageBody>;
 
 export const agentRoutineParams = z.object({ kind: agentRoutineKind });
 export const agentChannelParams = z.object({ channelId: uuid });

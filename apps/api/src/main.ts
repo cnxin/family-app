@@ -1,6 +1,5 @@
 import 'dotenv/config';
 import 'reflect-metadata';
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { NextFunction, Request, Response } from 'express';
@@ -45,7 +44,6 @@ async function bootstrap() {
       callback(null, isCorsOriginAllowed(origin));
     },
   });
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   // 顺序：响应先经过 ContractsInterceptor（校验原始返回值），再由 TransformInterceptor 包成 {data}
   // 数组越靠后越贴近处理函数：请求侧校验放最后，处理函数一成功就先判它
   const requestCheckMode = contractRequestCheckMode();
