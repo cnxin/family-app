@@ -37,8 +37,6 @@
     "@nestjs/throttler": "^6.7.1",
     "@nestjs/typeorm": "^12.0.3",
     "bcryptjs": "^3.0.2",
-    "class-transformer": "^0.5.1",
-    "class-validator": "^0.15.1",
     "dotenv": "^18.0.9",
     "multer": "^2.5.0",
     "pg": "^8.13.1",

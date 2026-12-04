@@ -1,375 +1,60 @@
 import {
-  ArrayMaxSize,
-  IsArray,
-  IsBoolean,
-  IsIn,
-  IsInt,
-  IsISO8601,
-  IsOptional,
-  IsString,
-  IsUrl,
-  IsUUID,
-  Max,
-  MaxLength,
-  Min,
-  MinLength,
-} from 'class-validator';
-import {
-  Body,
   Controller,
   Delete,
   Get,
   HttpCode,
-  Param,
   Patch,
   Post,
   Put,
-  Query,
 } from '@nestjs/common';
+import {
+  agentMemoryVersionBody,
+  agentProposalGroupVersionBody,
+  agentRoutineKind,
+  configureNightlyDeliveryBody,
+  confirmAgentProposalBody,
+  correctAgentMemoryBody,
+  createAgentChannelPairingBody,
+  createAgentConversationBody,
+  createAgentMemoryCandidateBody,
+  listAgentMemoriesQuery,
+  listAgentProposalGroupsQuery,
+  rejectAgentProposalBody,
+  retryAgentRunBody,
+  revokeAgentChannelBody,
+  sendAgentMessageBody,
+  updateAgentProfileBody,
+  updateAgentRoutineBody,
+  updateAgentSettingsBody,
+  uuid,
+  type AgentMemoryVersionBody,
+  type AgentProposalGroupVersionBody,
+  type AgentRoutineKind,
+  type ConfigureNightlyDeliveryBody,
+  type ConfirmAgentProposalBody,
+  type CorrectAgentMemoryBody,
+  type CreateAgentChannelPairingBody,
+  type CreateAgentConversationBody,
+  type CreateAgentMemoryCandidateBody,
+  type ListAgentMemoriesQuery,
+  type ListAgentProposalGroupsQuery,
+  type RejectAgentProposalBody,
+  type RetryAgentRunBody,
+  type RevokeAgentChannelBody,
+  type SendAgentMessageBody,
+  type UpdateAgentProfileBody,
+  type UpdateAgentRoutineBody,
+  type UpdateAgentSettingsBody,
+} from '@family/contracts';
 import { RequireCapabilities } from '../auth/capabilities';
 import { CurrentUser, JwtUser } from '../auth/jwt.guard';
-import {
-  AgentProposalGroupStatus,
-  AgentProviderKind,
-  AgentRoutineKind,
-  AgentTier2Scope,
-} from '../entities';
-import {
-  AGENT_MEMORY_KEYS,
-  AGENT_PROPOSAL_TOOLS,
-  AGENT_READ_TOOLS,
-  AgentMemoryKey,
-} from './agent.types';
-import { AGENT_PROVIDER_KINDS, AGENT_TIER2_SCOPES } from '@family/contracts';
+import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
 import { AgentService } from './agent.service';
 import { AgentProposalsService } from './agent-proposals.service';
 import { AgentChannelsService } from './agent-channels.service';
 import { AgentMemoryService } from './agent-memory.service';
 import { AgentRoutineService } from './agent-routine.service';
 import { AgentProposalGroupsService } from './agent-proposal-groups.service';
-
-class CreateConversationDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(120)
-  title?: string;
-}
-
-class SendAgentMessageDto {
-  @IsString()
-  @MinLength(1)
-  @MaxLength(2000)
-  message: string;
-
-  @IsString()
-  @MinLength(1)
-  @MaxLength(180)
-  clientRequestId: string;
-
-}
-
-class RetryAgentRunDto {
-  @IsString()
-  @MinLength(1)
-  @MaxLength(180)
-  clientRequestId: string;
-}
-
-class UpdateAgentSettingsDto {
-  @IsOptional()
-  @IsBoolean()
-  enabled?: boolean;
-
-  @IsOptional()
-  @IsIn(['fake', 'hermes', 'native'])
-  runtimeKind?: 'fake' | 'hermes' | 'native';
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(64)
-  runtimeProfile?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(120)
-  modelAlias?: string;
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(30)
-  retentionDays?: number;
-
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(50)
-  dailyRoutineNotificationLimit?: number;
-
-  @IsOptional()
-  @IsBoolean()
-  routineNotificationsEnabled?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  tier0Enabled?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  tier1Enabled?: boolean;
-
-  /** null 清空。局域网地址（如 http://192.168.1.10:11434）没有顶级域名，放过 tld。 */
-  @IsOptional()
-  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
-  @MaxLength(300)
-  tier1BaseUrl?: string | null;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(120)
-  tier1Model?: string | null;
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(1000)
-  tier2DailyLimit?: number;
-
-  @IsOptional()
-  @IsBoolean()
-  tier2Redact?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  captureUtterances?: boolean;
-
-  /** J4.3 云端档：服务商（null 清空）；非 custom 时没传的地址 / 模型按预设填。 */
-  @IsOptional()
-  @IsIn([...AGENT_PROVIDER_KINDS])
-  providerKind?: AgentProviderKind | null;
-
-  @IsOptional()
-  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
-  @MaxLength(300)
-  providerBaseUrl?: string | null;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(120)
-  providerModel?: string | null;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(120)
-  providerVisionModel?: string | null;
-
-  /** 新 key 原文：只写不读，存库前加密；null 清掉。 */
-  @IsOptional()
-  @IsString()
-  @MinLength(8)
-  @MaxLength(300)
-  providerKey?: string | null;
-
-  @IsOptional()
-  @IsIn([...AGENT_TIER2_SCOPES])
-  tier2Scope?: AgentTier2Scope;
-
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(AGENT_READ_TOOLS.length)
-  @IsString({ each: true })
-  readToolsEnabled?: string[];
-
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(AGENT_PROPOSAL_TOOLS.length)
-  @IsString({ each: true })
-  proposalToolsEnabled?: string[];
-
-  @IsInt()
-  @Min(1)
-  expectedVersion: number;
-}
-
-class UpdateAgentRoutineDto {
-  @IsOptional()
-  @IsBoolean()
-  enabled?: boolean;
-
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(23)
-  scheduleHour?: number;
-
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(59)
-  scheduleMinute?: number;
-
-  @IsOptional()
-  @IsISO8601({ strict: true })
-  nextRunAt?: string;
-
-  @IsInt()
-  @Min(1)
-  expectedVersion: number;
-}
-
-class ConfigureNightlyDeliveryDto {
-  @IsBoolean()
-  enabled: boolean;
-
-  @IsInt()
-  @Min(1)
-  expectedSettingsVersion: number;
-
-  @IsInt()
-  @Min(1)
-  expectedRoutineVersion: number;
-}
-
-class ListAgentProposalGroupsDto {
-  @IsOptional()
-  @IsIn(['pending', 'confirmed', 'rejected', 'expired', 'failed'])
-  status?: AgentProposalGroupStatus;
-}
-
-class AgentProposalGroupVersionDto {
-  @IsInt()
-  @Min(1)
-  expectedVersion: number;
-}
-
-class UpdateAgentProfileDto {
-  @IsOptional()
-  @IsBoolean()
-  enabled?: boolean;
-
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(32)
-  assistantName?: string;
-
-  @IsOptional()
-  @IsIn(['concise', 'balanced', 'detailed'])
-  responseStyle?: 'concise' | 'balanced' | 'detailed';
-
-  @IsOptional()
-  @IsBoolean()
-  memoryEnabled?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  memorySuggestionEnabled?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  proactiveRoutinesEnabled?: boolean;
-
-  @IsInt()
-  @Min(1)
-  expectedVersion: number;
-}
-
-class ListAgentMemoriesDto {
-  @IsOptional()
-  @IsIn(['candidate', 'active', 'revoked', 'forgotten', 'expired'])
-  status?: 'candidate' | 'active' | 'revoked' | 'forgotten' | 'expired';
-
-  @IsOptional()
-  @IsIn(['member_private', 'household'])
-  scope?: 'member_private' | 'household';
-}
-
-class CreateAgentMemoryCandidateDto {
-  @IsString()
-  @MinLength(1)
-  @MaxLength(2000)
-  content: string;
-
-  @IsIn([...AGENT_MEMORY_KEYS])
-  memoryKey: AgentMemoryKey;
-
-  @IsOptional()
-  @IsIn([...AGENT_MEMORY_KEYS])
-  category?: AgentMemoryKey;
-
-  @IsOptional()
-  @IsIn(['preference', 'fact', 'episodic_summary', 'routine_context'])
-  kind?: 'preference' | 'fact' | 'episodic_summary' | 'routine_context';
-}
-
-class AgentMemoryVersionDto {
-  @IsInt()
-  @Min(1)
-  expectedVersion: number;
-}
-
-class CorrectAgentMemoryDto extends AgentMemoryVersionDto {
-  @IsString()
-  @MinLength(1)
-  @MaxLength(2000)
-  content: string;
-
-  @IsOptional()
-  @IsIn([...AGENT_MEMORY_KEYS])
-  memoryKey?: AgentMemoryKey;
-
-  @IsOptional()
-  @IsIn([...AGENT_MEMORY_KEYS])
-  category?: AgentMemoryKey;
-
-  @IsOptional()
-  @IsIn(['preference', 'fact', 'episodic_summary', 'routine_context'])
-  kind?: 'preference' | 'fact' | 'episodic_summary' | 'routine_context';
-}
-
-class ConfirmAgentProposalDto {
-  @IsInt()
-  @Min(1)
-  expectedVersion: number;
-
-  @IsString()
-  @MinLength(1)
-  @MaxLength(180)
-  clientRequestId: string;
-}
-
-class RejectAgentProposalDto {
-  @IsInt()
-  @Min(1)
-  expectedVersion: number;
-}
-
-class CreateAgentChannelPairingDto {
-  @IsUUID()
-  memberId: string;
-
-  @IsString()
-  @MinLength(2)
-  @MaxLength(32)
-  platform: string;
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(60)
-  expiresInMinutes?: number;
-
-  @IsString()
-  @MinLength(1)
-  @MaxLength(180)
-  idempotencyKey: string;
-}
-
-class RevokeAgentChannelDto {
-  @IsInt()
-  @Min(1)
-  expectedVersion: number;
-}
 
 @Controller('agent')
 @RequireCapabilities('use_agent')
@@ -396,7 +81,7 @@ export class AgentController {
   @Patch('settings')
   @RequireCapabilities('manage_agent')
   patchSettings(
-    @Body() dto: UpdateAgentSettingsDto,
+    @ZodBody(updateAgentSettingsBody) dto: UpdateAgentSettingsBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.updateSettings(dto, user);
@@ -426,8 +111,8 @@ export class AgentController {
   @Patch('routines/:kind')
   @RequireCapabilities('manage_agent')
   updateRoutine(
-    @Param('kind') kind: AgentRoutineKind,
-    @Body() dto: UpdateAgentRoutineDto,
+    @ZodParam('kind', agentRoutineKind) kind: AgentRoutineKind,
+    @ZodBody(updateAgentRoutineBody) dto: UpdateAgentRoutineBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.routines.update(kind, dto, user);
@@ -436,7 +121,7 @@ export class AgentController {
   @Put('routines/nightly_digest/delivery')
   @RequireCapabilities('manage_agent')
   configureNightlyDelivery(
-    @Body() dto: ConfigureNightlyDeliveryDto,
+    @ZodBody(configureNightlyDeliveryBody) dto: ConfigureNightlyDeliveryBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.routines.configureNightlyDelivery(dto, user);
@@ -449,7 +134,7 @@ export class AgentController {
 
   @Patch('profile')
   updateProfile(
-    @Body() dto: UpdateAgentProfileDto,
+    @ZodBody(updateAgentProfileBody) dto: UpdateAgentProfileBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.updateProfile(dto, user);
@@ -457,7 +142,7 @@ export class AgentController {
 
   @Get('memories')
   memories(
-    @Query() query: ListAgentMemoriesDto,
+    @ZodQuery(listAgentMemoriesQuery) query: ListAgentMemoriesQuery,
     @CurrentUser() user: JwtUser,
   ) {
     return this.memory.list(query, user);
@@ -465,7 +150,8 @@ export class AgentController {
 
   @Post('memories/candidates')
   createMemoryCandidate(
-    @Body() dto: CreateAgentMemoryCandidateDto,
+    @ZodBody(createAgentMemoryCandidateBody)
+    dto: CreateAgentMemoryCandidateBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.memory.createCandidate(
@@ -483,8 +169,8 @@ export class AgentController {
 
   @Post('memories/:id/confirm')
   confirmMemory(
-    @Param('id') id: string,
-    @Body() dto: AgentMemoryVersionDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(agentMemoryVersionBody) dto: AgentMemoryVersionBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.memory.confirm(id, dto.expectedVersion, user);
@@ -492,8 +178,8 @@ export class AgentController {
 
   @Post('memories/:id/share')
   shareMemory(
-    @Param('id') id: string,
-    @Body() dto: AgentMemoryVersionDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(agentMemoryVersionBody) dto: AgentMemoryVersionBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.memory.share(id, dto.expectedVersion, user);
@@ -501,8 +187,8 @@ export class AgentController {
 
   @Patch('memories/:id')
   correctMemory(
-    @Param('id') id: string,
-    @Body() dto: CorrectAgentMemoryDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(correctAgentMemoryBody) dto: CorrectAgentMemoryBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.memory.correct(id, dto, dto.expectedVersion, user);
@@ -515,8 +201,8 @@ export class AgentController {
 
   @Delete('memories/:id')
   forgetMemory(
-    @Param('id') id: string,
-    @Body() dto: AgentMemoryVersionDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(agentMemoryVersionBody) dto: AgentMemoryVersionBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.memory.forget(id, dto.expectedVersion, user);
@@ -529,27 +215,27 @@ export class AgentController {
 
   @Post('conversations')
   createConversation(
-    @Body() dto: CreateConversationDto,
+    @ZodBody(createAgentConversationBody) dto: CreateAgentConversationBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.createConversation(dto.title, user);
   }
 
   @Get('conversations/:id')
-  conversation(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  conversation(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.detail(id, user);
   }
 
   @Delete('conversations/:id')
-  archive(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  archive(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.archiveConversation(id, user);
   }
 
   @Post('conversations/:id/messages')
   @HttpCode(202)
   send(
-    @Param('id') id: string,
-    @Body() dto: SendAgentMessageDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(sendAgentMessageBody) dto: SendAgentMessageBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.queueMessage(
@@ -561,15 +247,15 @@ export class AgentController {
   }
 
   @Post('runs/:id/cancel')
-  cancel(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  cancel(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.cancel(id, user);
   }
 
   @Post('runs/:id/retry')
   @HttpCode(202)
   retry(
-    @Param('id') id: string,
-    @Body() dto: RetryAgentRunDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(retryAgentRunBody) dto: RetryAgentRunBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.retry(id, dto.clientRequestId, user);
@@ -577,8 +263,8 @@ export class AgentController {
 
   @Post('proposals/:id/confirm')
   confirmProposal(
-    @Param('id') id: string,
-    @Body() dto: ConfirmAgentProposalDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(confirmAgentProposalBody) dto: ConfirmAgentProposalBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.proposals.confirm(
@@ -591,8 +277,8 @@ export class AgentController {
 
   @Post('proposals/:id/reject')
   rejectProposal(
-    @Param('id') id: string,
-    @Body() dto: RejectAgentProposalDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(rejectAgentProposalBody) dto: RejectAgentProposalBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.proposals.reject(id, dto.expectedVersion, user);
@@ -600,7 +286,7 @@ export class AgentController {
 
   @Get('proposal-groups')
   proposalGroupList(
-    @Query() query: ListAgentProposalGroupsDto,
+    @ZodQuery(listAgentProposalGroupsQuery) query: ListAgentProposalGroupsQuery,
     @CurrentUser() user: JwtUser,
   ) {
     return this.proposalGroups.list(query.status, user);
@@ -608,7 +294,7 @@ export class AgentController {
 
   @Get('proposal-groups/:id')
   proposalGroup(
-    @Param('id') id: string,
+    @ZodParam('id', uuid) id: string,
     @CurrentUser() user: JwtUser,
   ) {
     return this.proposalGroups.detail(id, user);
@@ -616,8 +302,8 @@ export class AgentController {
 
   @Post('proposal-groups/:id/confirm')
   confirmProposalGroup(
-    @Param('id') id: string,
-    @Body() dto: AgentProposalGroupVersionDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(agentProposalGroupVersionBody) dto: AgentProposalGroupVersionBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.proposalGroups.confirm(id, dto.expectedVersion, user);
@@ -625,8 +311,8 @@ export class AgentController {
 
   @Post('proposal-groups/:id/reject')
   rejectProposalGroup(
-    @Param('id') id: string,
-    @Body() dto: AgentProposalGroupVersionDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(agentProposalGroupVersionBody) dto: AgentProposalGroupVersionBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.proposalGroups.reject(id, dto.expectedVersion, user);
@@ -646,7 +332,7 @@ export class AgentController {
   @Post('channel-pairings')
   @RequireCapabilities('manage_agent')
   createPairing(
-    @Body() dto: CreateAgentChannelPairingDto,
+    @ZodBody(createAgentChannelPairingBody) dto: CreateAgentChannelPairingBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.channels.createPairing(dto, user);
@@ -654,14 +340,14 @@ export class AgentController {
 
   @Post('channel-pairings/:id/revoke')
   @RequireCapabilities('manage_agent')
-  revokePairing(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  revokePairing(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.channels.revokePairing(id, user);
   }
 
   @Post('channels/:id/revoke')
   revokeChannel(
-    @Param('id') id: string,
-    @Body() dto: RevokeAgentChannelDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(revokeAgentChannelBody) dto: RevokeAgentChannelBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.channels.revokeChannel(id, dto.expectedVersion, user);

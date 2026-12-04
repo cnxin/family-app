@@ -377,6 +377,140 @@ async function runApiPhase() {
       '历史会话按创建成员回填档案且原有消息仍可解密返回',
     );
 
+    console.log('4. 智能体与内部渠道请求契约校验');
+    const mcpKey = process.env.AGENT_MCP_KEY || 'family-app-local-agent-mcp-key';
+    const internalReq = async (path, method, body, key = mcpKey) => {
+      const res = await fetch(`${BASE}${path}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(key ? { Authorization: `Bearer ${key}` } : {}),
+        },
+        body: body == null ? undefined : JSON.stringify(body),
+      });
+      await res.text();
+      return res.status;
+    };
+    const [unauthPairStatus, unauthMsgStatus, unauthRunStatus] = await Promise.all([
+      internalReq('/internal/agent/channels/pair', 'POST', { pairingCode: 'bad' }, 'wrong-key'),
+      internalReq('/internal/agent/channels/not-a-uuid/messages', 'POST', {}, 'wrong-key'),
+      internalReq('/internal/agent/channels/not-a-uuid/runs/not-a-uuid', 'GET', null, 'wrong-key'),
+    ]);
+    assert(
+      [unauthPairStatus, unauthMsgStatus, unauthRunStatus].every((code) => code === 401),
+      '内部消息渠道端点在参数校验前先做凭据鉴权，非法凭据统一返回 401',
+    );
+
+    const badCases = await Promise.all([
+      request('/agent/settings', owner.accessToken, 'PATCH', {
+        retentionDays: 0,
+        expectedVersion: 1,
+      }),
+      request('/agent/settings', owner.accessToken, 'PATCH', {
+        providerBaseUrl: 'ftp://bad.example.com',
+        expectedVersion: 1,
+      }),
+      request('/agent/settings', owner.accessToken, 'PATCH', {
+        providerKey: '   short   ',
+        expectedVersion: 1,
+      }),
+      request('/agent/routines/unknown_kind', owner.accessToken, 'PATCH', { expectedVersion: 1 }),
+      request('/agent/routines/nightly_digest', owner.accessToken, 'PATCH', {
+        scheduleHour: 24,
+        expectedVersion: 1,
+      }),
+      request('/agent/routines/nightly_digest', owner.accessToken, 'PATCH', {
+        nextRunAt: '2026-12-04',
+        expectedVersion: 1,
+      }),
+      request('/agent/routines/nightly_digest/delivery', owner.accessToken, 'PUT', {
+        enabled: true,
+        expectedSettingsVersion: 0,
+        expectedRoutineVersion: 1,
+      }),
+      request('/agent/profile', member.accessToken, 'PATCH', {
+        assistantName: '   ',
+        expectedVersion: 1,
+      }),
+      request('/agent/profile', member.accessToken, 'PATCH', {
+        responseStyle: 'verbose',
+        expectedVersion: 1,
+      }),
+      request('/agent/memories?status=invalid', member.accessToken),
+      request('/agent/memories/candidates', member.accessToken, 'POST', {
+        content: '   ',
+        memoryKey: 'other',
+      }),
+      request('/agent/memories/candidates', member.accessToken, 'POST', {
+        content: '有效内容',
+        memoryKey: 'invalid_key',
+      }),
+      request('/agent/memories/not-a-uuid/confirm', member.accessToken, 'POST', { expectedVersion: 1 }),
+      request('/agent/memories/not-a-uuid', member.accessToken, 'PATCH', {
+        content: '有效内容',
+        expectedVersion: 1,
+      }),
+      request('/agent/memories/not-a-uuid', member.accessToken, 'DELETE', { expectedVersion: 1 }),
+      request('/agent/conversations/not-a-uuid', member.accessToken),
+      request('/agent/conversations/not-a-uuid', member.accessToken, 'DELETE'),
+      request(`/agent/conversations/${conversation.data.id}/messages`, member.accessToken, 'POST', {
+        message: '   ',
+        clientRequestId: randomUUID(),
+      }),
+      request(`/agent/conversations/${conversation.data.id}/messages`, member.accessToken, 'POST', {
+        message: '你好',
+        clientRequestId: '   ',
+      }),
+      request('/agent/runs/not-a-uuid/cancel', member.accessToken, 'POST'),
+      request('/agent/runs/not-a-uuid/retry', member.accessToken, 'POST', {
+        clientRequestId: randomUUID(),
+      }),
+      request('/agent/proposals/not-a-uuid/confirm', member.accessToken, 'POST', {
+        expectedVersion: 1,
+        clientRequestId: randomUUID(),
+      }),
+      request('/agent/proposal-groups?status=invalid', member.accessToken),
+      request('/agent/proposal-groups/not-a-uuid/confirm', member.accessToken, 'POST', {
+        expectedVersion: 1,
+      }),
+      request('/agent/channel-pairings', owner.accessToken, 'POST', {
+        memberId: 'not-a-uuid',
+        platform: 'telegram',
+        idempotencyKey: randomUUID(),
+      }),
+      request('/agent/channel-pairings', owner.accessToken, 'POST', {
+        memberId: member.member.id,
+        platform: 'telegram',
+        idempotencyKey: '   ',
+      }),
+      request('/agent/channel-pairings/not-a-uuid/revoke', owner.accessToken, 'POST'),
+      request('/agent/channels/not-a-uuid/revoke', member.accessToken, 'POST', {
+        expectedVersion: 1,
+      }),
+    ]);
+    const internalBadStatuses = await Promise.all([
+      internalReq('/internal/agent/channels/pair', 'POST', {
+        pairingCode: '   abc   ',
+        externalAccountId: 'acct-1',
+      }),
+      internalReq('/internal/agent/channels/not-a-uuid/messages', 'POST', {
+        externalThreadRef: 't1',
+        message: 'hi',
+        clientRequestId: randomUUID(),
+      }),
+      internalReq(`/internal/agent/channels/${randomUUID()}/messages`, 'POST', {
+        externalThreadRef: '   ',
+        message: 'hi',
+        clientRequestId: randomUUID(),
+      }),
+      internalReq('/internal/agent/channels/not-a-uuid/runs/not-a-uuid', 'GET'),
+    ]);
+    assert(
+      badCases.every((res) => res.status === 400) &&
+        internalBadStatuses.every((code) => code === 400),
+      '智能体设置/例行/档案/记忆/会话/运行/提案/配对与内部渠道全部 31 项非法参数均返回 400',
+    );
+
     console.log('成员 Agent 档案 API 回归通过');
   } finally {
     await db.end();
