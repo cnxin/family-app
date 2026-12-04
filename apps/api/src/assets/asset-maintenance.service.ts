@@ -21,12 +21,12 @@ import {
 } from '../entities';
 import { PluginFacadeRegistry, toPluginTransaction } from '../system/plugin-facades.registry';
 import { addDays, compare, householdToday, isUniqueViolation } from '@family/shared';
-import type { MaintenanceConsumptionLine } from '@family/contracts';
-import {
-  CreateMaintenancePlanDto,
-  UpdateMaintenancePlanDto,
-  CompleteMaintenanceDto,
-} from './assets.dto';
+import type {
+  CompleteMaintenanceBody,
+  CreateMaintenancePlanBody,
+  MaintenanceConsumptionLine,
+  UpdateMaintenancePlanBody,
+} from '@family/contracts';
 import {
   nullableText,
   dateOnly,
@@ -53,7 +53,7 @@ export class AssetMaintenanceService {
 
   async createPlan(
     assetId: string,
-    dto: CreateMaintenancePlanDto,
+    dto: CreateMaintenancePlanBody,
     user: JwtUser,
   ) {
     try {
@@ -103,10 +103,13 @@ export class AssetMaintenanceService {
 
   async updatePlan(
     id: string,
-    dto: UpdateMaintenancePlanDto,
+    dto: UpdateMaintenancePlanBody,
     user: JwtUser,
   ) {
-    if (!Object.keys(dto).length) {
+    const changedFields = Object.entries(dto)
+      .filter(([, value]) => value !== undefined)
+      .map(([key]) => key);
+    if (!changedFields.length) {
       throw new BadRequestException('至少需要修改一个字段');
     }
     try {
@@ -122,7 +125,7 @@ export class AssetMaintenanceService {
             '下次维护日期',
           )!;
         }
-        if (Object.prototype.hasOwnProperty.call(dto, 'note')) {
+        if (dto.note !== undefined) {
           plan.note = nullableText(dto.note);
         }
         if (dto.isEnabled != null) plan.isEnabled = dto.isEnabled;
@@ -144,12 +147,12 @@ export class AssetMaintenanceService {
           summary: plan.isEnabled
             ? `${user.name} 更新了「${plan.asset.name}」的维护计划「${plan.title}」`
             : `${user.name} 停用了「${plan.asset.name}」的维护计划「${plan.title}」`,
-          detail: `修改字段：${Object.keys(dto).join('、')}`,
+          detail: `修改字段：${changedFields.join('、')}`,
           targetPath: `/home-assets?assetId=${plan.assetId}&planId=${plan.id}`,
           metadata: {
             assetId: plan.assetId,
             planId: plan.id,
-            changedFields: Object.keys(dto),
+            changedFields,
             isEnabled: plan.isEnabled,
           },
         });
@@ -165,7 +168,7 @@ export class AssetMaintenanceService {
 
   async completePlan(
     id: string,
-    dto: CompleteMaintenanceDto,
+    dto: CompleteMaintenanceBody,
     user: JwtUser,
   ) {
     const result = await this.dataSource.transaction(async (manager) => {

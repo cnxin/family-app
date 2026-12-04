@@ -1,18 +1,44 @@
 import {
   BadRequestException,
-  Body,
   Controller,
   Delete,
   Get,
-  Param,
   Patch,
   Post,
   Query,
   Res,
   UploadedFile,
   UseInterceptors,
-  ParseUUIDPipe,
 } from '@nestjs/common';
+import {
+  addMaintenanceShoppingBody,
+  assetListQuery,
+  completeMaintenanceBody,
+  createAssetBody,
+  createAssetDocumentBody,
+  createMaintenanceConsumableBody,
+  createMaintenancePlanBody,
+  renewSubscriptionBody,
+  setLocationBody,
+  updateAssetBody,
+  updateMaintenanceConsumableBody,
+  updateMaintenancePlanBody,
+  uploadAssetDocumentBody,
+  uuid,
+  type AddMaintenanceShoppingBody,
+  type AssetListQuery,
+  type CompleteMaintenanceBody,
+  type CreateAssetBody,
+  type CreateAssetDocumentBody,
+  type CreateMaintenanceConsumableBody,
+  type CreateMaintenancePlanBody,
+  type RenewSubscriptionBody,
+  type SetLocationBody,
+  type UpdateAssetBody,
+  type UpdateMaintenanceConsumableBody,
+  type UpdateMaintenancePlanBody,
+  type UploadAssetDocumentBody,
+} from '@family/contracts';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { extname } from 'node:path';
@@ -20,21 +46,7 @@ import { memoryStorage } from 'multer';
 import { RequireCapabilities } from '../auth/capabilities';
 import { CurrentUser, JwtUser, Public } from '../auth/jwt.guard';
 import { multipartLimits } from '../common/multipart';
-import {
-  AssetListQueryDto,
-  CreateAssetDto,
-  UpdateAssetDto,
-  RenewSubscriptionDto,
-  CreateAssetDocumentDto,
-  UploadAssetDocumentDto,
-  CreateMaintenancePlanDto,
-  UpdateMaintenancePlanDto,
-  CompleteMaintenanceDto,
-  CreateMaintenanceConsumableDto,
-  UpdateMaintenanceConsumableDto,
-  AddMaintenanceShoppingDto,
-  SetAssetLocationDto,
-} from './assets.dto';
+import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
 import { AssetsService } from './assets.service';
 import { AssetDocumentsService } from './asset-documents.service';
 import { AssetMaintenanceService } from './asset-maintenance.service';
@@ -58,26 +70,26 @@ export class AssetsController {
   ) {}
 
   @Get('assets')
-  list(@Query() query: AssetListQueryDto, @CurrentUser() user: JwtUser) {
+  list(@ZodQuery(assetListQuery) query: AssetListQuery, @CurrentUser() user: JwtUser) {
     return this.service.list(query, user.householdId);
   }
 
   @Get('assets/:id')
-  get(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  get(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.service.get(id, user.householdId);
   }
 
   @Post('assets')
   @RequireCapabilities('manage_assets')
-  create(@Body() dto: CreateAssetDto, @CurrentUser() user: JwtUser) {
+  create(@ZodBody(createAssetBody) dto: CreateAssetBody, @CurrentUser() user: JwtUser) {
     return this.service.create(dto, user);
   }
 
   @Patch('assets/:id')
   @RequireCapabilities('manage_assets')
   update(
-    @Param('id') id: string,
-    @Body() dto: UpdateAssetDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateAssetBody) dto: UpdateAssetBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.update(id, dto, user);
@@ -86,18 +98,18 @@ export class AssetsController {
   @Patch('assets/:id/location')
   @RequireCapabilities('manage_assets')
   setLocation(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: SetAssetLocationDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(setLocationBody) dto: SetLocationBody,
     @CurrentUser() user: JwtUser,
   ) {
-    return this.service.setLocation(id, dto.locationId ?? null, user);
+    return this.service.setLocation(id, dto.locationId, user);
   }
 
   @Post('assets/:id/renew')
   @RequireCapabilities('manage_assets')
   renewSubscription(
-    @Param('id') id: string,
-    @Body() dto: RenewSubscriptionDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(renewSubscriptionBody) dto: RenewSubscriptionBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.service.renewSubscription(id, dto, user);
@@ -106,8 +118,8 @@ export class AssetsController {
   @Post('assets/:id/documents')
   @RequireCapabilities('manage_assets')
   createDocument(
-    @Param('id') id: string,
-    @Body() dto: CreateAssetDocumentDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(createAssetDocumentBody) dto: CreateAssetDocumentBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.documentsService.createDocument(id, dto, user);
@@ -129,8 +141,8 @@ export class AssetsController {
     }),
   )
   uploadDocument(
-    @Param('id') id: string,
-    @Body() dto: UploadAssetDocumentDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(uploadAssetDocumentBody) dto: UploadAssetDocumentBody,
     @UploadedFile() file: Express.Multer.File | undefined,
     @CurrentUser() user: JwtUser,
   ) {
@@ -138,14 +150,14 @@ export class AssetsController {
   }
 
   @Get('asset-documents/:id/access')
-  documentAccess(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  documentAccess(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.documentsService.documentAccess(id, user);
   }
 
   @Public()
   @Get('asset-documents/:id/content')
   async documentContent(
-    @Param('id') id: string,
+    @ZodParam('id', uuid) id: string,
     @Query('expires') expires: string,
     @Query('signature') signature: string,
     @Res() response: Response,
@@ -169,15 +181,15 @@ export class AssetsController {
 
   @Delete('asset-documents/:id')
   @RequireCapabilities('manage_assets')
-  removeDocument(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  removeDocument(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.documentsService.removeDocument(id, user);
   }
 
   @Post('assets/:id/maintenance-plans')
   @RequireCapabilities('manage_assets')
   createPlan(
-    @Param('id') id: string,
-    @Body() dto: CreateMaintenancePlanDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(createMaintenancePlanBody) dto: CreateMaintenancePlanBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.maintenance.createPlan(id, dto, user);
@@ -186,8 +198,8 @@ export class AssetsController {
   @Patch('maintenance-plans/:id')
   @RequireCapabilities('manage_assets')
   updatePlan(
-    @Param('id') id: string,
-    @Body() dto: UpdateMaintenancePlanDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateMaintenancePlanBody) dto: UpdateMaintenancePlanBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.maintenance.updatePlan(id, dto, user);
@@ -196,8 +208,8 @@ export class AssetsController {
   @Post('maintenance-plans/:id/consumables')
   @RequireCapabilities('manage_assets', 'manage_inventory')
   createConsumable(
-    @Param('id') id: string,
-    @Body() dto: CreateMaintenanceConsumableDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(createMaintenanceConsumableBody) dto: CreateMaintenanceConsumableBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.consumablesService.createConsumable(id, dto, user);
@@ -206,8 +218,8 @@ export class AssetsController {
   @Patch('maintenance-consumables/:id')
   @RequireCapabilities('manage_assets', 'manage_inventory')
   updateConsumable(
-    @Param('id') id: string,
-    @Body() dto: UpdateMaintenanceConsumableDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(updateMaintenanceConsumableBody) dto: UpdateMaintenanceConsumableBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.consumablesService.updateConsumable(id, dto, user);
@@ -215,20 +227,20 @@ export class AssetsController {
 
   @Delete('maintenance-consumables/:id')
   @RequireCapabilities('manage_assets', 'manage_inventory')
-  removeConsumable(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  removeConsumable(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.consumablesService.removeConsumable(id, user);
   }
 
   @Get('maintenance-plans/:id/consumables-preview')
-  consumablesPreview(@Param('id') id: string, @CurrentUser() user: JwtUser) {
+  consumablesPreview(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
     return this.consumablesService.consumablesPreview(id, user.householdId);
   }
 
   @Post('maintenance-plans/:id/shopping-items')
   @RequireCapabilities('manage_assets', 'manage_shopping')
   addConsumablesToShopping(
-    @Param('id') id: string,
-    @Body() dto: AddMaintenanceShoppingDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(addMaintenanceShoppingBody) dto: AddMaintenanceShoppingBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.consumablesService.addConsumablesToShopping(id, dto, user);
@@ -237,8 +249,8 @@ export class AssetsController {
   @Post('maintenance-plans/:id/complete')
   @RequireCapabilities('manage_assets')
   completePlan(
-    @Param('id') id: string,
-    @Body() dto: CompleteMaintenanceDto,
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(completeMaintenanceBody) dto: CompleteMaintenanceBody,
     @CurrentUser() user: JwtUser,
   ) {
     return this.maintenance.completePlan(id, dto, user);

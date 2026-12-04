@@ -13,8 +13,11 @@ import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
 import { jwtSecret } from '../common/config';
 import { AssetDocument } from '../entities';
+import type {
+  CreateAssetDocumentBody,
+  UploadAssetDocumentBody,
+} from '@family/contracts';
 import { PRIVATE_ASSET_UPLOAD_DIR, UPLOAD_DIR } from '../upload/upload.module';
-import { CreateAssetDocumentDto, UploadAssetDocumentDto } from './assets.dto';
 import { ASSET_FILE_PREFIX, isExternalDocumentUrl, presentDocument } from './assets.helpers';
 import { AssetsService } from './assets.service';
 
@@ -87,7 +90,7 @@ export class AssetDocumentsService {
 
   async createDocument(
     assetId: string,
-    dto: CreateAssetDocumentDto,
+    dto: CreateAssetDocumentBody,
     user: JwtUser,
   ) {
     const title = dto.title.trim();
@@ -122,7 +125,7 @@ export class AssetDocumentsService {
 
   async createUploadedDocument(
     assetId: string,
-    dto: UploadAssetDocumentDto,
+    dto: UploadAssetDocumentBody,
     file: Express.Multer.File | undefined,
     user: JwtUser,
   ) {
