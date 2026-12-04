@@ -65,6 +65,7 @@ export const notificationListQuery = z.object({
   includeRead: z.enum(['true', 'false']).optional(),
   module: notificationModule.optional(),
 });
+export type NotificationListQuery = z.infer<typeof notificationListQuery>;
 
 // ---- 外部渠道 ---------------------------------------------------------------
 
@@ -99,11 +100,41 @@ export const notificationChannelSchema = z
   });
 export type NotificationChannel = z.infer<typeof notificationChannelSchema>;
 
+const channelName = z
+  .string()
+  .min(1)
+  .max(120)
+  .refine((value) => value.normalize('NFKC').trim().length > 0, {
+    message: '渠道名称不能为空',
+  });
+
+const channelEndpoint = z
+  .string()
+  .min(8)
+  .max(2000)
+  .trim()
+  .pipe(z.url({ protocol: /^https?$/ }))
+  .refine((url) => !/^https?:\/\/[^/?#]*@/i.test(url), {
+    message: '渠道地址不能包含用户名或密码',
+  });
+
+const channelCredential = z
+  .string()
+  .min(4)
+  .max(2000)
+  .refine(
+    (value) => {
+      const len = value.trim().length;
+      return len >= 4 && len <= 2000;
+    },
+    { message: '渠道凭据长度需要在 4 到 2000 字之间' },
+  );
+
 export const createNotificationChannelBody = z.object({
-  name: z.string().min(1).max(120),
+  name: channelName,
   kind: notificationChannelKind,
-  endpoint: z.string().min(8).max(2000),
-  credential: z.string().min(4).max(2000).optional(),
+  endpoint: channelEndpoint,
+  credential: channelCredential.optional(),
   isEnabled: z.boolean().optional(),
 });
 export type CreateNotificationChannelBody = z.infer<
@@ -112,14 +143,28 @@ export type CreateNotificationChannelBody = z.infer<
 
 export const updateNotificationChannelBody = createNotificationChannelBody
   .partial()
-  .extend({ clearCredential: z.boolean().optional() });
+  .extend({ clearCredential: z.boolean().optional() })
+  .refine(
+    (body) => Object.values(body).some((value) => value !== undefined),
+    { message: '至少需要修改一个字段' },
+  )
+  .refine(
+    (body) => !(body.credential !== undefined && body.clearCredential),
+    { message: '不能同时填写和清除渠道凭据' },
+  );
 export type UpdateNotificationChannelBody = z.infer<
   typeof updateNotificationChannelBody
 >;
 
 export const updateNotificationPreferenceBody = z.object({
   isEnabled: z.boolean(),
-  modules: z.array(notificationModule).min(1),
+  modules: z
+    .array(notificationModule)
+    .min(1)
+    .max(NOTIFICATION_MODULES.length)
+    .refine((items) => new Set(items).size === items.length, {
+      message: '通知模块不能重复',
+    }),
 });
 export type UpdateNotificationPreferenceBody = z.infer<
   typeof updateNotificationPreferenceBody
@@ -197,6 +242,9 @@ export type NotificationDelivery = z.infer<typeof notificationDeliverySchema>;
 export const notificationDeliveryQuery = z.object({
   status: z.enum([...NOTIFICATION_DELIVERY_STATUSES, 'all']).optional(),
 });
+export type NotificationDeliveryQuery = z.infer<
+  typeof notificationDeliveryQuery
+>;
 
 export const notifications = {
   list: defineEndpoint({
