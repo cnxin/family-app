@@ -20,8 +20,8 @@ import {
   hashRefreshToken,
   refreshTokenExpiresAt,
 } from './session.tokens';
+import type { BootstrapBody, LoginBody, RefreshBody, UpdatePasswordBody } from '@family/contracts';
 import { isUniqueViolation } from '@family/shared';
-import { LoginDto, RefreshDto, BootstrapDto, UpdatePasswordDto } from './auth.dto';
 import { AUTH_ACCOUNT_SELECT, memberProfile } from './auth.shared';
 
 export const AUTH_MEMBER_SELECT = {
@@ -85,7 +85,7 @@ export class AuthService {
     return { initialized: accountCount > 0 || householdCount > 0 };
   }
 
-  async bootstrap(dto: BootstrapDto) {
+  async bootstrap(dto: BootstrapBody) {
     verifyOneTimeBootstrapSecret(dto.bootstrapSecret);
     const requested = dto.timezone?.trim() ?? '';
     const timezone = validTimezone(requested) ? requested : 'Asia/Shanghai';
@@ -169,7 +169,7 @@ export class AuthService {
     return this.startSession(created.account, created.member);
   }
 
-  async login(dto: LoginDto, ingress?: TailscaleIngressContext) {
+  async login(dto: LoginBody, ingress?: TailscaleIngressContext) {
     const candidate = await this.accounts.findOne({
       where: { loginNameNormalized: normalizeLoginName(dto.loginName) },
       select: AUTH_ACCOUNT_SELECT,
@@ -222,7 +222,7 @@ export class AuthService {
     return session;
   }
 
-  async refresh(dto: RefreshDto) {
+  async refresh(dto: RefreshBody) {
     const presentedHash = hashRefreshToken(dto.refreshToken);
     const rotated = await this.dataSource.transaction(async (manager) => {
       const sessions = manager.getRepository(AuthSession);
@@ -301,7 +301,7 @@ export class AuthService {
     return { revoked: true };
   }
 
-  async updatePassword(user: JwtUser, dto: UpdatePasswordDto) {
+  async updatePassword(user: JwtUser, dto: UpdatePasswordBody) {
     const passwordHash = await hashPin(dto.newPassword);
     const account = await this.dataSource.transaction(async (manager) => {
       const accounts = manager.getRepository(Account);
