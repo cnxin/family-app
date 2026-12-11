@@ -5,6 +5,7 @@ import { QueryFailure, StaleNotice, queryPhase } from './query-state';
 import { Skeleton } from './skeleton';
 import { Panel } from './ui';
 import { SoftLink } from './soft-link';
+import { MemberAvatar } from './visuals';
 
 type Phase = ReturnType<typeof queryPhase>;
 
@@ -125,9 +126,7 @@ export function TodayActivity({ items }: { items: HouseholdActivity[] }) {
           const target = toNewRoute(one.targetPath);
           const body = (
             <>
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-[14px]">
-                {one.actor.avatarEmoji}
-              </span>
+              <MemberAvatar avatar={one.actor.avatarEmoji} fallback={one.actor.name.slice(0, 1)} size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px]">{one.summary}</span>
                 <span className="block text-[11.5px] text-ink-soft">

@@ -5,8 +5,10 @@ import type {
   RewardRedemption,
   RewardRedemptionStatus,
 } from '@family/contracts';
+import { avatarText } from '../lib/visuals';
 import { NavIcon } from './nav-icon';
 import { Button, EmptyState } from './ui';
+import { MemberAvatar } from './visuals';
 
 function GiftGlyph({ size = 18 }: { size?: number }) {
   return (
@@ -98,9 +100,7 @@ export function BalanceBand({
           key={one.id}
           className="surface-card flex min-w-[120px] shrink-0 items-center gap-2.5 rounded-card border border-border bg-surface px-3.5 py-3"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted/70 text-lg">
-            {one.member.avatarEmoji}
-          </span>
+          <MemberAvatar avatar={one.member.avatarEmoji} fallback={one.member.name.slice(0, 1)} size="md" />
           <span>
             <span className="block text-[12px] text-ink-soft">{one.member.name}</span>
             <span className="block text-[17px] font-semibold tabular-nums">{one.balance}</span>
@@ -227,7 +227,7 @@ export function RedemptionList({
               <StatusBadge status={one.status} />
             </div>
             <p className="mt-0.5 text-[12px] text-ink-soft">
-              {one.member.avatarEmoji} {one.member.name} · {one.cost} 分 · {timeLabel(one.createdAt)}
+              {avatarText(one.member.avatarEmoji)} {one.member.name} · {one.cost} 分 · {timeLabel(one.createdAt)}
               {one.handledBy ? ` · ${one.handledBy.name}处理` : ''}
             </p>
             {one.decisionNote ? (
@@ -319,7 +319,7 @@ export function LedgerList({
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-medium">
-                {entry.member.avatarEmoji} {entry.member.name}{' '}
+                {avatarText(entry.member.avatarEmoji)} {entry.member.name}{' '}
                 <span className={'ml-1 font-semibold tabular-nums ' + (entry.delta > 0 ? 'text-accent' : 'text-ink-soft')}>
                   {entry.delta > 0 ? '+' : ''}
                   {entry.delta}

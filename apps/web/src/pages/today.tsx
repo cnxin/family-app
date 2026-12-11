@@ -24,6 +24,7 @@ import { AttentionSection, nextHouseholdMidnight, useAttentionSnooze } from '../
 import { QueryFailure, QueryFrame, StaleNotice, queryPhase } from '../components/query-state';
 import { TaskAssignee } from '../components/task-assignee';
 import { TaskDetail } from '../components/task-detail';
+import { MemberAvatar } from '../components/visuals';
 
 function greeting(timezone: string) {
   const hour = Number(
@@ -110,9 +111,9 @@ export function TodayPage() {
         <SoftLink
           to="/me/profile"
           aria-label="个人设置"
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-xl ring-1 ring-inset ring-border/75 transition-[background-color,transform] duration-150 hover:bg-accent-soft active:scale-95 lg:hidden"
+          className="inline-flex shrink-0 rounded-full transition-transform duration-150 active:scale-95 lg:hidden"
         >
-          <span aria-hidden="true">{session?.member.avatarEmoji ?? '我'}</span>
+          <MemberAvatar avatar={session?.member.avatarEmoji} fallback="我" size="lg" />
         </SoftLink>
       }
       toolbar={<TodayStats stats={stats} />}

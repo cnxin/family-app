@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import { EMPTY_SCENE_ART, emptySceneForEmoji, type EmptyScene } from '../../lib/visuals';
 
 /* 控件的四个状态（悬停/按下/聚焦/禁用）在这一层一次写清楚，页面不再各写各的。
    形状和 shadcn 对齐，等接入真正的 shadcn 组件时可以平替。 */
@@ -335,23 +336,26 @@ export function Panel({
   );
 }
 
-/** 空态居中摆在面板里，看着像「这里现在没有东西」，而不是「这块没做」。 */
+/** 空态居中摆在面板里，用统一暖纸水粉小景替代冰冷占位符，浅色融纸、深色收进柔光圆窗。 */
 export function EmptyState({
   emoji,
+  scene,
   title,
   hint,
 }: {
-  emoji: string;
+  emoji?: string;
+  scene?: EmptyScene;
   title: string;
   hint?: ReactNode;
 }) {
+  const art = EMPTY_SCENE_ART[scene ?? emptySceneForEmoji(emoji)];
   return (
-    <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-2.5 px-6 py-10 text-center">
-      <span className="grid size-12 place-items-center rounded-2xl bg-muted/75 text-2xl shadow-[inset_0_0_0_1px_oklch(0.5_0.02_60/0.08)]">
-        {emoji}
+    <div className="flex h-full min-h-[196px] flex-col items-center justify-center gap-2.5 px-6 py-9 text-center">
+      <span aria-hidden="true" className="empty-spot size-24 shrink-0 sm:size-28">
+        <img src={art} alt="" loading="lazy" className="empty-spot-img" />
       </span>
       <p className="text-sm font-medium text-ink">{title}</p>
-      {hint ? <p className="max-w-[260px] text-[13px] leading-relaxed text-ink-soft">{hint}</p> : null}
+      {hint ? <p className="max-w-[280px] text-[13px] leading-relaxed text-ink-soft">{hint}</p> : null}
     </div>
   );
 }

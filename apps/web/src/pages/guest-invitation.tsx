@@ -3,11 +3,12 @@ import type { ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { GuestMealMenu, GuestMealRequestForm } from '../components/guest-meals';
 import { GuestMoviePolls, GuestWifiCard } from '../components/guest-invitation-parts';
-import { NavIcon } from '../components/nav-icon';
 import { StaleNotice } from '../components/query-state';
 import { Button, Card } from '../components/ui';
+import { BrandMark } from '../components/visuals';
 import { useGuestInvitation, useRespondGuestInvitation } from '../lib/queries';
 import { applyTheme, readTheme } from '../lib/theme';
+import { GUEST_INVITE_BANNER_URL } from '../lib/visuals';
 
 function dateTime(value: string) {
   return new Intl.DateTimeFormat('zh-CN', {
@@ -82,10 +83,21 @@ export function GuestInvitationPage() {
     <Frame>
       {invitation.isError ? <StaleNotice onRetry={() => void invitation.refetch()} /> : null}
       <header className="text-center">
-        <span className="mx-auto flex size-14 items-center justify-center rounded-2xl tint-pine shadow-sm ring-1 ring-border/50">
-          <NavIcon name="brand" size={26} />
-        </span>
-        <h1 className="mt-3.5 text-2xl font-bold tracking-[-0.025em]">你好，{data.guest.name}</h1>
+        <div className="surface-card relative mb-5 overflow-hidden rounded-2xl border border-border/80 bg-surface">
+          <img
+            src={GUEST_INVITE_BANNER_URL}
+            alt=""
+            className="visual-art aspect-[16/9] w-full object-cover"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-bg/85 to-transparent"
+          />
+        </div>
+        <div className="-mt-11 relative flex justify-center">
+          <BrandMark size="lg" className="ring-4 ring-bg" />
+        </div>
+        <h1 className="mt-3 text-2xl font-bold tracking-[-0.025em]">你好，{data.guest.name}</h1>
         <p className="mt-1 text-sm text-ink-soft">{data.householdName} 邀请你来做客</p>
       </header>
 

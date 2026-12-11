@@ -311,3 +311,36 @@ html[data-theme='dark'] {
 .map-glyph * {
   vector-effect: non-scaling-stroke;
 }
+
+/* 定制插画与绘本素材：暗色暖可可模式下柔和降亮，避免纸底刺眼 */
+.visual-art {
+  transition: filter 220ms ease;
+}
+html[data-theme='dark'] .visual-art {
+  filter: brightness(0.88) contrast(1.03);
+}
+
+/* 空状态轻绘本小景：浅色下羽化融进纸感卡片；暖可可深色下收进柔和圆形画窗 */
+.empty-spot {
+  overflow: hidden;
+  border-radius: 9999px;
+}
+.empty-spot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: multiply;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, black 58%, transparent 95%);
+  mask-image: radial-gradient(circle at 50% 50%, black 58%, transparent 95%);
+}
+html[data-theme='dark'] .empty-spot {
+  background: radial-gradient(circle at 50% 45%, oklch(0.36 0.022 66), oklch(0.28 0.016 62));
+  border: 1px solid oklch(0.44 0.024 65 / 0.52);
+  box-shadow: 0 10px 24px -10px oklch(0 0 0 / 0.55);
+}
+html[data-theme='dark'] .empty-spot-img {
+  mix-blend-mode: normal;
+  filter: brightness(0.78) sepia(0.22) contrast(1.06);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, black 66%, transparent 100%);
+  mask-image: radial-gradient(circle at 50% 50%, black 66%, transparent 100%);
+}

@@ -8,6 +8,7 @@ import {
   useSubmitGuestMealRequest,
 } from '../lib/queries';
 import { Button, Card, Input } from './ui';
+import { DishVisual } from './visuals';
 
 const STATUS_LABELS: Record<GuestMealRequestStatus, string> = {
   pending: '等家里人确认',
@@ -81,6 +82,9 @@ export function GuestMealMenu({ token }: { token: string }) {
                 aria-label={item.dishName}
                 className="flex items-center gap-3 rounded-lg bg-muted px-3 py-2.5"
               >
+                <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface ring-1 ring-inset ring-border/60">
+                  <DishVisual photoUrl={item.photoUrl} category={item.dishCategory} />
+                </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{item.dishName}</p>
                   <p className="text-[12px] text-ink-soft">{item.dishCategory}</p>

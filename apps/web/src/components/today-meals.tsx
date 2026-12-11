@@ -1,9 +1,10 @@
 import type { Menu, MenuItem } from '@family/contracts';
-import { CATEGORY_EMOJI } from '../lib/cart';
 import { MEAL_LABELS } from '../lib/queries';
+import { EMPTY_SCENE_ART } from '../lib/visuals';
 import { QueryFailure, StaleNotice } from './query-state';
 import { Skeleton } from './skeleton';
 import { SoftLink } from './soft-link';
+import { DishVisual, MemberAvatar } from './visuals';
 
 const ORDER: Menu['mealType'][] = ['breakfast', 'lunch', 'dinner'];
 
@@ -13,9 +14,8 @@ const MEAL_DOT: Record<Menu['mealType'], string> = {
   dinner: 'bg-ink-soft/65',
 };
 
-/** 一道菜的小方块：有照片用照片，没有就用分类 emoji 兜底，别留空洞。 */
+/** 一道菜的小方块：有照片用照片，没有就用暖纸水粉菜类插画兜底，别留空洞。 */
 function DishTile({ item }: { item: MenuItem }) {
-  const photo = item.dish.photoUrl;
   return (
     <span
       title={item.dish.name}
@@ -28,11 +28,7 @@ function DishTile({ item }: { item: MenuItem }) {
         (item.status === 'done' ? 'opacity-55' : '')
       }
     >
-      {photo ? (
-        <img src={photo} alt="" loading="lazy" className="size-full object-cover" />
-      ) : (
-        (CATEGORY_EMOJI[item.dish.category] ?? '🍽️')
-      )}
+      <DishVisual photoUrl={item.dish.photoUrl} category={item.dish.category} />
     </span>
   );
 }
@@ -66,8 +62,9 @@ function MealCard({ menu, date }: { menu: Menu; date: string }) {
           </span>
         ) : null}
         {menu.chef ? (
-          <span className="ml-auto shrink-0 truncate rounded-full bg-muted/70 px-2 py-0.5 text-[11.5px] text-ink-soft">
-            {menu.chef.avatarEmoji} {menu.chef.name}
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1 truncate rounded-full bg-muted/70 py-0.5 pl-1 pr-2 text-[11.5px] text-ink-soft">
+            <MemberAvatar avatar={menu.chef.avatarEmoji} size="xs" />
+            <span className="truncate">{menu.chef.name}</span>
           </span>
         ) : null}
       </div>
@@ -87,7 +84,10 @@ function MealCard({ menu, date }: { menu: Menu; date: string }) {
           <p className="mt-2.5 line-clamp-2 text-[12.5px] leading-relaxed text-ink-soft">{names}</p>
         </>
       ) : (
-        <div className="mt-3 flex flex-1 items-center justify-center rounded-[10px] border border-dashed border-border/80 bg-muted/25 px-3 py-4 text-center transition-colors duration-150 group-hover:border-accent/35 group-hover:bg-accent-soft/30">
+        <div className="mt-3 flex flex-1 flex-col items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-border/80 bg-muted/25 px-3 py-3 text-center transition-colors duration-150 group-hover:border-accent/35 group-hover:bg-accent-soft/30">
+          <span aria-hidden="true" className="empty-spot size-11 shrink-0">
+            <img src={EMPTY_SCENE_ART.kitchen} alt="" loading="lazy" className="empty-spot-img" />
+          </span>
           <p className="text-[12.5px] font-medium text-ink-soft transition-colors duration-150 group-hover:text-accent">
             还没点 · 去点一个 →
           </p>

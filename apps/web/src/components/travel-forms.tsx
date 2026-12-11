@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { TravelChecklistCategory, TravelChecklistItem, TravelPlan } from '@family/contracts';
+import { avatarText } from '../lib/visuals';
 import {
   TRAVEL_CATEGORY_EMOJI,
   TRAVEL_CATEGORY_LABELS,
@@ -281,7 +282,7 @@ export function ItemForm({
                 className={chip(assignedMemberId === one.id)}
                 onClick={() => setAssignedMemberId(one.id)}
               >
-                {one.avatarEmoji} {one.name}
+                {avatarText(one.avatarEmoji)} {one.name}
               </button>
             ))}
           </div>

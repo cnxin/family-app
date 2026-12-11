@@ -5,6 +5,7 @@ import { useCreateDish, useRemoveDish, useUpdateDish } from '../lib/queries';
 import { uploadErrorMessage, uploadPhoto } from '../lib/api';
 import { pushToast } from '../lib/toast';
 import { Button, Dialog, Input } from './ui';
+import { DishVisual } from './visuals';
 
 /**
  * 菜品本身的信息（旧客户端 dish-edit.tsx 的「基本信息」）：菜名、分类、难度、耗时、口味、照片、下架。
@@ -196,11 +197,9 @@ export function DishEditor({
         <div>
           <span className={label}>照片（选填）</span>
           <div className="flex items-center gap-3">
-            {photoUrl ? (
-              <img src={photoUrl} alt="" className="size-16 rounded-lg object-cover" />
-            ) : (
-              <div className="grid size-16 place-items-center rounded-lg bg-muted text-2xl">🍽️</div>
-            )}
+            <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted ring-1 ring-inset ring-border/60">
+              <DishVisual photoUrl={photoUrl || null} category={category} />
+            </div>
             <input
               ref={fileRef}
               type="file"

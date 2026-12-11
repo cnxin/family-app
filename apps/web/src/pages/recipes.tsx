@@ -12,6 +12,7 @@ import { ListSkeleton } from '../components/skeleton';
 import { Button, Card, Dialog, Input, Page, Panel } from '../components/ui';
 import { RecipeEditor } from '../components/recipe-editor';
 import { DishEditor } from '../components/dish-editor';
+import { DishVisual, MemberAvatar } from '../components/visuals';
 
 const LEVEL_LABEL: Record<string, string> = {
   learning: '在学',
@@ -227,18 +228,7 @@ export function RecipesPage() {
               <Card key={dish.id} className="group overflow-hidden transition-[border-color] duration-150 hover:border-accent/35">
                 <div className="flex gap-3.5 p-3.5">
                   <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted/80 ring-1 ring-inset ring-border/65">
-                    {dish.photoUrl ? (
-                      <img
-                        src={dish.photoUrl}
-                        alt={dish.name}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
-                      />
-                    ) : (
-                      <span className="text-3xl transition-transform duration-200 ease-out group-hover:scale-105">
-                        {CATEGORY_EMOJI[dish.category] ?? '🍽️'}
-                      </span>
-                    )}
+                    <DishVisual photoUrl={dish.photoUrl} category={dish.category} alt={dish.name} hoverZoom />
                   </div>
 
                   <div className="min-w-0 flex-1">
@@ -264,10 +254,13 @@ export function RecipesPage() {
                       {dish.skills.slice(0, 3).map((skill) => (
                         <span
                           key={skill.id}
-                          className="rounded-full bg-warm-soft px-2 py-0.5 text-[11.5px] font-medium text-warm"
+                          className="inline-flex items-center gap-1 rounded-full bg-warm-soft py-0.5 pl-1 pr-2 text-[11.5px] font-medium text-warm"
                         >
-                          {skill.member.avatarEmoji} {skill.member.name}
-                          {LEVEL_LABEL[skill.level] ? ` · ${LEVEL_LABEL[skill.level]}` : ''}
+                          <MemberAvatar avatar={skill.member.avatarEmoji} size="xs" />
+                          <span>
+                            {skill.member.name}
+                            {LEVEL_LABEL[skill.level] ? ` · ${LEVEL_LABEL[skill.level]}` : ''}
+                          </span>
                         </span>
                       ))}
                     </div>

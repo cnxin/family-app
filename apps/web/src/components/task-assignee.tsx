@@ -1,5 +1,6 @@
 import type { MemberProfile, TaskOccurrence } from '@family/contracts';
 import { useUpdateOccurrence } from '../lib/queries';
+import { MemberAvatar } from './visuals';
 
 /** 确认认领时给一下轻触感；桌面没有振动器就什么都不发生。 */
 function confirmHaptic() {
@@ -43,8 +44,9 @@ export function TaskAssignee({ item, member }: { item: TaskOccurrence; member: M
   }
   if (!item.assignee) return null;
   return (
-    <span className="shrink-0 rounded-full bg-muted/70 px-2 py-0.5 text-xs text-ink-soft">
-      {item.assignee.avatarEmoji} {item.assignee.name}
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted/70 py-0.5 pl-1 pr-2 text-xs text-ink-soft">
+      <MemberAvatar avatar={item.assignee.avatarEmoji} size="xs" />
+      <span>{item.assignee.name}</span>
     </span>
   );
 }

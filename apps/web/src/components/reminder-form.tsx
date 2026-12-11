@@ -8,6 +8,7 @@ import type {
 import { useUpsertReminder } from '../lib/queries';
 import { pushToast } from '../lib/toast';
 import { Button, Dialog, Input } from './ui';
+import { MemberAvatar } from './visuals';
 
 export const SOURCE_LABEL: Record<ReminderSourceModule, string> = {
   menu: '菜单',
@@ -306,7 +307,7 @@ export function ReminderForm({
                       : 'border-border bg-surface text-ink-soft hover:bg-muted')
                   }
                 >
-                  <span>{member.avatarEmoji}</span>
+                  <MemberAvatar avatar={member.avatarEmoji} size="xs" />
                   {member.name}
                 </button>
               );

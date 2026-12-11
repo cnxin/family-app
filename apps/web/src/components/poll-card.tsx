@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { HouseholdPoll, PollCategory } from '@family/contracts';
 import { useVotePoll } from '../lib/queries';
 import { pushToast } from '../lib/toast';
+import { avatarText } from '../lib/visuals';
 import { NavIcon, domainTint } from './nav-icon';
 import { SoftLink } from './soft-link';
 import { Button } from './ui';
@@ -171,7 +172,7 @@ export function PollCard({
                 ) : null}
                 {option.voters.length ? (
                   <span className="mt-0.5 block truncate text-[12px] text-ink-soft">
-                    {option.voters.map((member) => `${member.avatarEmoji} ${member.name}`).join('  ')}
+                    {option.voters.map((member) => `${avatarText(member.avatarEmoji)} ${member.name}`).join('  ')}
                   </span>
                 ) : null}
               </span>

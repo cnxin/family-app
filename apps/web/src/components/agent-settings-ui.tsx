@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { AgentProviderCheck, AgentSettings, AssistantUtterance, UpdateAgentSettingsBody } from '@family/contracts';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { avatarText } from '../lib/visuals';
 import {
   useAgentChannelPairings,
   useAgentChannels,
@@ -164,7 +165,7 @@ export function AssistantSettings({ manager, onClose }: { manager: boolean; onCl
                         : 'border-border text-ink-soft hover:bg-muted')
                     }
                   >
-                    {one.avatarEmoji} {one.name}
+                    {avatarText(one.avatarEmoji)} {one.name}
                   </button>
                 ))}
               </div>

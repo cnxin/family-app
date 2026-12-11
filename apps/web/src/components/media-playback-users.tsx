@@ -8,6 +8,7 @@ import {
   useUnmapPlaybackUser,
 } from '../lib/queries';
 import { pushToast } from '../lib/toast';
+import { avatarText } from '../lib/visuals';
 import { QueryFailure, StaleNotice } from './query-state';
 import { ListSkeleton } from './skeleton';
 import { ResultLine } from './media-settings-parts';
@@ -148,7 +149,7 @@ export function MediaPlaybackUsersPanel() {
                       <p className="truncate text-[13px]">{user.name}</p>
                       <p className="truncate text-[12px] text-ink-soft">
                         {user.mapping
-                          ? `${user.mapping.member.avatarEmoji} ${user.mapping.member.name}`
+                          ? `${avatarText(user.mapping.member.avatarEmoji)} ${user.mapping.member.name}`
                           : '未关联'}
                       </p>
                     </div>
@@ -180,7 +181,7 @@ export function MediaPlaybackUsersPanel() {
                         <option value="">未关联</option>
                         {(members.data ?? []).map((member) => (
                           <option key={member.id} value={member.id}>
-                            {member.avatarEmoji} {member.name}
+                            {avatarText(member.avatarEmoji)} {member.name}
                           </option>
                         ))}
                       </select>

@@ -5,9 +5,10 @@ import type { InvitationPreview } from '@family/contracts';
 import { useAuth } from '../lib/auth';
 import { api, ApiError } from '../lib/api';
 import { memberRoleLabel } from '../components/member-editor';
-import { NavIcon } from '../components/nav-icon';
 import { Button, Card, Input } from '../components/ui';
+import { BrandMark, MemberAvatar } from '../components/visuals';
 import { applyTheme, readTheme } from '../lib/theme';
+import { LOGIN_SCENE_URL } from '../lib/visuals';
 
 const MIN_PASSWORD = 8;
 
@@ -99,14 +100,17 @@ export function JoinPage() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_60%_70%_at_50%_0%,var(--color-accent-soft),transparent)] opacity-75"
       />
-      <Card className="relative w-full max-w-[400px] rounded-2xl p-6 sm:p-8">
-        <div className="flex items-center gap-3">
-          <span
+      <Card className="relative w-full max-w-[408px] overflow-hidden rounded-2xl">
+        <div className="relative h-32 overflow-hidden bg-accent-soft/40">
+          <img src={LOGIN_SCENE_URL} alt="" className="visual-art size-full object-cover" />
+          <div
             aria-hidden="true"
-            className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-[0_4px_12px_oklch(0.25_0.06_158/0.25),inset_0_1px_0_oklch(1_0_0/0.2)]"
-          >
-            <NavIcon name="brand" size={22} strokeWidth={1.85} />
-          </span>
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-surface to-transparent"
+          />
+        </div>
+        <div className="p-6 pt-3 sm:px-8 sm:pb-8">
+        <div className="flex items-center gap-3">
+          <BrandMark size="md" />
           <div>
             <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">加入家庭</h1>
             <p className="mt-0.5 text-[13px] text-ink-soft">用家里人发给你的邀请链接或邀请码</p>
@@ -123,9 +127,7 @@ export function JoinPage() {
           <div className="mt-5 rounded-xl border border-accent/25 bg-accent-soft/45 px-4 py-3.5" data-invitation-preview>
             <p className="text-[12px] font-medium text-accent">{preview.householdName} 邀请你加入</p>
             <p className="mt-1 flex items-center gap-2 text-lg font-semibold">
-              <span className="flex size-8 items-center justify-center rounded-full bg-surface text-base ring-1 ring-border/60">
-                {preview.avatarEmoji}
-              </span>
+              <MemberAvatar avatar={preview.avatarEmoji} fallback={preview.memberName.slice(0, 1)} size="md" />
               {preview.memberName}
             </p>
             <p className="mt-1 text-[12px] text-ink-soft">
@@ -209,6 +211,7 @@ export function JoinPage() {
             去登录
           </Link>
         </p>
+        </div>
       </Card>
     </div>
   );

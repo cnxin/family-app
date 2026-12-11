@@ -15,6 +15,7 @@ import { openPalette } from './command-palette';
 import { SoftLink, useSoftNavigate } from './soft-link';
 import { PageFallback } from './page-fallback';
 import { NavIcon } from './nav-icon';
+import { BrandMark, MemberAvatar } from './visuals';
 
 function Sidebar() {
   const { pathname } = useLocation();
@@ -105,12 +106,7 @@ function ShellLayout() {
           onClick={() => soft('/')}
           className="flex h-15 shrink-0 items-center gap-2.5 px-4 text-left transition-opacity duration-150 hover:opacity-85"
         >
-          <span
-            aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-accent text-on-accent shadow-[0_1px_3px_oklch(0.25_0.06_158/0.25),inset_0_1px_0_oklch(1_0_0/0.18)]"
-          >
-            <NavIcon name="brand" size={16} strokeWidth={1.9} />
-          </span>
+          <BrandMark size="sm" />
           <span className="text-[15.5px] font-semibold tracking-[-0.015em] text-ink">小管家</span>
         </button>
         <div className="px-2.5 pb-1">
@@ -165,12 +161,7 @@ function ShellLayout() {
               (pathname === '/me/profile' ? 'bg-accent-soft font-medium text-accent' : 'hover:bg-muted/75')
             }
           >
-            <span
-              aria-hidden="true"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-base ring-1 ring-inset ring-border/70"
-            >
-              {session?.member.avatarEmoji ?? '我'}
-            </span>
+            <MemberAvatar avatar={session?.member.avatarEmoji} fallback="我" size="md" />
             <span className="truncate font-medium">{session?.member.name}</span>
           </SoftLink>
           {themeButton}
@@ -185,12 +176,7 @@ function ShellLayout() {
               onClick={() => soft('/')}
               className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-[15px] font-semibold tracking-[-0.01em]"
             >
-              <span
-                aria-hidden="true"
-                className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[8px] bg-accent text-on-accent shadow-xs"
-              >
-                <NavIcon name="brand" size={14} strokeWidth={2} />
-              </span>
+              <BrandMark size="xs" />
               <span className="truncate">小管家</span>
             </button>
             <button

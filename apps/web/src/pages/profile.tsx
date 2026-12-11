@@ -14,6 +14,7 @@ import { pushToast } from '../lib/toast';
 import { memberRoleLabel } from '../components/member-editor';
 import { SoftLink } from '../components/soft-link';
 import { Button, Checkbox, Dialog, Input, Page, Panel } from '../components/ui';
+import { MemberAvatar } from '../components/visuals';
 
 /** 一行「开关 + 说明」，这一页几乎全是这个形状。 */
 function ToggleRow({
@@ -79,9 +80,7 @@ export function ProfilePage() {
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <Panel title="我的档案" grow={false}>
           <div className="flex items-center gap-3.5 border-b border-border/80 px-4 py-4">
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-accent-soft via-warm-soft/60 to-surface text-3xl ring-1 ring-border/60">
-              {member?.avatarEmoji}
-            </span>
+            <MemberAvatar avatar={member?.avatarEmoji} fallback="我" size="xl" rounded="2xl" />
             <div className="min-w-0">
               <p className="text-[16px] font-semibold tracking-[-0.01em]">{member?.name}</p>
               <p className="mt-0.5 text-[12px] text-ink-soft">

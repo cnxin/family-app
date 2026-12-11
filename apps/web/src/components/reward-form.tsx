@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { PointsAccount, Reward } from '@family/contracts';
 import { idempotencyKey, useAdjustPoints, useUpsertReward } from '../lib/queries';
 import { pushToast } from '../lib/toast';
+import { avatarText } from '../lib/visuals';
 import { Button, Checkbox, Dialog, Input } from './ui';
 
 const label = 'mb-1 block text-[12px] text-ink-soft';
@@ -185,7 +186,7 @@ export function AdjustmentForm({
                     : 'border-border text-ink-soft hover:bg-muted')
                 }
               >
-                {one.member.avatarEmoji} {one.member.name} · {one.balance}
+                {avatarText(one.member.avatarEmoji)} {one.member.name} · {one.balance}
               </button>
             ))}
           </div>

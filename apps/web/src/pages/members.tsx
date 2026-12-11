@@ -12,6 +12,7 @@ import { InviteForm, MemberEditor, memberRoleLabel } from '../components/member-
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { Button, Dialog, EmptyState, Page, Panel, Segmented } from '../components/ui';
+import { MemberAvatar } from '../components/visuals';
 
 type Filter = 'active' | 'all';
 type Ask =
@@ -111,9 +112,7 @@ export function MembersPage() {
                       (index ? 'border-t border-border/80' : '')
                     }
                   >
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted/70 text-2xl ring-1 ring-border/60">
-                      {one.avatarEmoji}
-                    </span>
+                    <MemberAvatar avatar={one.avatarEmoji} fallback={one.name.slice(0, 1)} size="lg" />
                     <div className="min-w-[160px] flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="truncate text-[15px] font-semibold">{one.name}</span>
@@ -199,9 +198,7 @@ export function MembersPage() {
                 key={one.id}
                 className={'flex items-center gap-3 px-4 py-3 ' + (index ? 'border-t border-border/80' : '')}
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-warm-soft text-lg">
-                  {one.avatarEmoji}
-                </span>
+                <MemberAvatar avatar={one.avatarEmoji} fallback={one.memberName.slice(0, 1)} size="md" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[14px] font-medium">{one.memberName}</p>
                   <p className="mt-0.5 text-[12px] text-ink-soft">

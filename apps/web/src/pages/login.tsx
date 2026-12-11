@@ -5,8 +5,9 @@ import type { AuthSetupStatus } from '@family/contracts';
 import { useAuth } from '../lib/auth';
 import { api, ApiError } from '../lib/api';
 import { Button, Card, Input } from '../components/ui';
-import { NavIcon } from '../components/nav-icon';
+import { BrandMark } from '../components/visuals';
 import { applyTheme, readTheme } from '../lib/theme';
+import { LOGIN_SCENE_URL } from '../lib/visuals';
 
 export function LoginPage() {
   const { signIn } = useAuth();
@@ -56,15 +57,23 @@ export function LoginPage() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_60%_70%_at_50%_0%,var(--color-accent-soft),transparent)] opacity-75"
       />
-      <Card className="relative w-full max-w-[384px] rounded-2xl p-6 sm:p-8">
-        <form onSubmit={submit}>
+      <Card className="relative w-full max-w-[400px] overflow-hidden rounded-2xl md:grid md:max-w-[820px] md:grid-cols-[1.06fr_0.94fr]">
+        <div className="relative h-44 overflow-hidden bg-accent-soft/40 md:h-auto md:min-h-[430px]">
+          <img
+            src={LOGIN_SCENE_URL}
+            alt=""
+            className="visual-art size-full object-cover"
+          />
+          <div className="pop-material absolute inset-x-4 bottom-4 hidden rounded-2xl px-4 py-3 md:block">
+            <p className="text-[13.5px] font-semibold text-ink">推门回家，灯已点亮</p>
+            <p className="mt-0.5 text-[12px] leading-relaxed text-ink-soft">
+              三餐、日程、账本与家里的大小事，安静地收在一起。
+            </p>
+          </div>
+        </div>
+        <form onSubmit={submit} className="flex flex-col justify-center p-6 sm:p-8">
           <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent text-on-accent shadow-[0_4px_12px_oklch(0.25_0.06_158/0.25),inset_0_1px_0_oklch(1_0_0/0.2)]"
-            >
-              <NavIcon name="brand" size={22} strokeWidth={1.85} />
-            </span>
+            <BrandMark size="md" />
             <div>
               <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">小管家</h1>
               <p className="mt-0.5 text-[13px] text-ink-soft">用家庭成员账号登录</p>

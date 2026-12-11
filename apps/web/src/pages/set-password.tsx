@@ -4,8 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { ApiError } from '../lib/api';
 import { useUpdatePassword } from '../lib/queries';
-import { NavIcon } from '../components/nav-icon';
 import { Button, Card, Input } from '../components/ui';
+import { BrandMark } from '../components/visuals';
 import { applyTheme, readTheme } from '../lib/theme';
 
 /**
@@ -49,12 +49,7 @@ export function SetPasswordPage() {
       <Card className="relative w-full max-w-[384px] rounded-2xl p-6 sm:p-8 motion-safe:animate-[page-in_190ms_cubic-bezier(0,0,0.2,1)]">
         <form onSubmit={submit}>
           <div className="flex items-center gap-3">
-            <span
-              aria-hidden="true"
-              className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-[0_4px_12px_oklch(0.25_0.06_158/0.25),inset_0_1px_0_oklch(1_0_0/0.2)]"
-            >
-              <NavIcon name="brand" size={22} strokeWidth={1.85} />
-            </span>
+            <BrandMark size="md" />
             <div>
               <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">设个密码</h1>
               <p className="mt-0.5 text-[13px] text-ink-soft">首次登录安全设置</p>

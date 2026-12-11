@@ -10,6 +10,7 @@ import { useConfirmAgentProposal, useRejectAgentProposal } from '../lib/queries'
 import { MISSING_TARGET, toNewRoute } from '../lib/routes';
 import { pushToast } from '../lib/toast';
 import { Button } from './ui';
+import { BrandMark } from './visuals';
 
 /** 工具名 → 人话。小管家在查什么，得让家里人看得懂。 */
 const TOOL_LABEL: Record<string, string> = {
@@ -34,11 +35,7 @@ export function MessageBubble({ message }: { message: AgentMessage }) {
   const mine = message.role === 'user';
   return (
     <div className={'flex gap-2 ' + (mine ? 'justify-end' : 'items-start')}>
-      {mine ? null : (
-        <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-[14px]">
-          ✨
-        </span>
-      )}
+      {mine ? null : <BrandMark size="sm" className="mt-0.5" />}
       <div
         className={
           'max-w-[min(680px,84%)] whitespace-pre-wrap rounded-card px-3.5 py-2.5 text-[14px] leading-relaxed ' +
@@ -58,9 +55,7 @@ export function MessageBubble({ message }: { message: AgentMessage }) {
 export function StreamingBubble({ text }: { text: string }) {
   return (
     <div className="flex items-start gap-2 motion-safe:animate-[float-in_180ms_cubic-bezier(0,0,0.2,1)]">
-      <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-[14px]">
-        ✨
-      </span>
+      <BrandMark size="sm" className="mt-0.5" />
       <article
         aria-label="小管家正在回答"
         aria-busy="true"

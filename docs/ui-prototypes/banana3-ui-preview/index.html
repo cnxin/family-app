@@ -1,0 +1,1830 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>小管家 × Banana 3 — UI 视觉升级预览</title>
+    <style>
+      /* 严格复用 apps/web/src/index.css 的色彩与材质体系 */
+      :root {
+        --color-bg: oklch(0.977 0.014 72);
+        --color-surface: oklch(0.995 0.007 72);
+        --color-muted: oklch(0.945 0.018 72);
+        --color-border: oklch(0.893 0.020 72);
+        --color-ink: oklch(0.232 0.018 56);
+        --color-ink-soft: oklch(0.545 0.022 58);
+        --color-accent: oklch(0.45 0.078 158);
+        --color-accent-soft: oklch(0.938 0.035 158);
+        --color-warm: oklch(0.57 0.125 52);
+        --color-warm-soft: oklch(0.948 0.038 58);
+        --color-danger: oklch(0.52 0.16 25);
+        --color-on-accent: oklch(1 0 0);
+        --radius-card: 16px;
+        --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+        --card-shadow:
+          0 1px 2px oklch(0.25 0.02 60 / 0.045),
+          0 8px 24px -10px oklch(0.25 0.02 60 / 0.07);
+        --img-filter: none;
+        --chrome-bg: color-mix(in oklch, var(--color-bg) 84%, transparent);
+      }
+
+      html[data-theme='dark'] {
+        color-scheme: dark;
+        --color-bg: oklch(0.198 0.012 62);
+        --color-surface: oklch(0.243 0.014 62);
+        --color-muted: oklch(0.283 0.014 62);
+        --color-border: oklch(0.343 0.015 62);
+        --color-ink: oklch(0.945 0.012 72);
+        --color-ink-soft: oklch(0.715 0.016 70);
+        --color-accent: oklch(0.775 0.09 158);
+        --color-accent-soft: oklch(0.323 0.045 158);
+        --color-warm: oklch(0.775 0.10 58);
+        --color-warm-soft: oklch(0.315 0.045 58);
+        --color-danger: oklch(0.68 0.15 25);
+        --color-on-accent: oklch(0.198 0.012 62);
+        --card-shadow:
+          inset 0 1px 0 oklch(1 0 0 / 0.045),
+          0 10px 26px -10px oklch(0 0 0 / 0.45);
+        --img-filter: brightness(0.88) contrast(1.03);
+        --chrome-bg: color-mix(in oklch, var(--color-bg) 86%, transparent);
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--color-bg);
+        color: var(--color-ink);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        line-height: 1.5;
+        transition: background-color 220ms ease, color 220ms ease;
+      }
+
+      img {
+        display: block;
+        max-width: 100%;
+        filter: var(--img-filter);
+        transition: filter 220ms ease, transform 280ms var(--ease-out);
+      }
+
+      /* 顶部悬浮控制栏 */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: var(--chrome-bg);
+        backdrop-filter: blur(20px) saturate(180%);
+        -webkit-backdrop-filter: blur(20px) saturate(180%);
+        border-bottom: 1px solid var(--color-border);
+      }
+      .topbar-inner {
+        max-width: 1260px;
+        margin: 0 auto;
+        padding: 12px 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand-cluster {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .brand-thumb {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        box-shadow: 0 2px 6px oklch(0.25 0.02 60 / 0.1);
+        flex-shrink: 0;
+      }
+      .brand-thumb img { width: 100%; height: 100%; object-fit: cover; }
+      .brand-title {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .brand-sub {
+        font-size: 12px;
+        color: var(--color-ink-soft);
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .seg {
+        display: inline-flex;
+        padding: 3px;
+        border-radius: 11px;
+        background: var(--color-muted);
+        border: 1px solid var(--color-border);
+        gap: 2px;
+      }
+      .seg button {
+        border: 0;
+        background: transparent;
+        color: var(--color-ink-soft);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 500;
+        padding: 6px 11px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: background-color 150ms var(--ease-out), color 150ms, transform 120ms;
+        white-space: nowrap;
+      }
+      .seg button:hover { color: var(--color-ink); }
+      .seg button:active { transform: scale(0.97); }
+      .seg button[aria-pressed='true'] {
+        background: var(--color-surface);
+        color: var(--color-ink);
+        font-weight: 600;
+        box-shadow: 0 1px 3px oklch(0.2 0.02 60 / 0.09);
+      }
+      .theme-btn {
+        height: 35px;
+        padding: 0 12px;
+        border-radius: 11px;
+        border: 1px solid var(--color-border);
+        background: var(--color-surface);
+        color: var(--color-ink);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        transition: background-color 150ms, transform 120ms;
+      }
+      .theme-btn:hover { background: var(--color-muted); }
+      .theme-btn:active { transform: scale(0.97); }
+
+      /* 导航锚点 */
+      .anchor-bar {
+        max-width: 1260px;
+        margin: 0 auto;
+        padding: 0 24px 10px;
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+      }
+      .anchor-pill {
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--color-ink-soft);
+        padding: 4px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--color-border);
+        background: var(--color-surface);
+        white-space: nowrap;
+        transition: border-color 150ms, color 150ms, background-color 150ms;
+      }
+      .anchor-pill:hover {
+        border-color: var(--color-accent);
+        color: var(--color-accent);
+        background: var(--color-accent-soft);
+      }
+
+      /* 主容器 */
+      .container {
+        max-width: 1260px;
+        margin: 0 auto;
+        padding: 28px 24px 80px;
+        display: flex;
+        flex-direction: column;
+        gap: 44px;
+      }
+      .container > section {
+        scroll-margin-top: 116px;
+      }
+
+      .section-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: var(--color-accent);
+        background: var(--color-accent-soft);
+        padding: 3px 10px;
+        border-radius: 999px;
+        margin-bottom: 6px;
+      }
+      .section-title {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+      }
+      .section-desc {
+        margin: 4px 0 0;
+        font-size: 13.5px;
+        color: var(--color-ink-soft);
+        max-width: 680px;
+      }
+
+      .card {
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-card);
+        box-shadow: var(--card-shadow);
+      }
+      .badge-soft {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 600;
+      }
+      .badge-accent { background: var(--color-accent-soft); color: var(--color-accent); }
+      .badge-warm { background: var(--color-warm-soft); color: var(--color-warm); }
+      .badge-muted { background: var(--color-muted); color: var(--color-ink-soft); }
+
+      /* 模块 1：画风对比矩阵 */
+      .style-matrix {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .style-col {
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        position: relative;
+        transition: border-color 180ms, box-shadow 180ms;
+      }
+      .style-col.is-active {
+        border-color: var(--color-accent);
+        box-shadow: 0 0 0 2px color-mix(in oklch, var(--color-accent) 22%, transparent), var(--card-shadow);
+      }
+      .style-col-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .style-col h3 {
+        margin: 0;
+        font-size: 15.5px;
+        font-weight: 700;
+      }
+      .style-col p.meta {
+        margin: 0;
+        font-size: 12.5px;
+        color: var(--color-ink-soft);
+      }
+      .specimen-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .specimen {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .specimen-frame {
+        aspect-ratio: 1 / 1;
+        border-radius: 14px;
+        overflow: hidden;
+        background: var(--color-muted);
+        border: 1px solid var(--color-border);
+        display: grid;
+        place-items: center;
+      }
+      .specimen-frame img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .specimen-frame:hover img { transform: scale(1.04); }
+      .specimen-label {
+        font-size: 11.5px;
+        color: var(--color-ink-soft);
+        text-align: center;
+        font-weight: 500;
+      }
+      .legacy-emoji-box {
+        font-size: 34px;
+        line-height: 1;
+      }
+      .legacy-brand-box {
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
+        background: var(--color-accent);
+        color: var(--color-on-accent);
+        display: grid;
+        place-items: center;
+      }
+
+      /* iPhone 桌面图标条 */
+      .homescreen-strip {
+        margin-top: 14px;
+        padding: 16px 20px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        background: linear-gradient(
+          135deg,
+          color-mix(in oklch, var(--color-accent-soft) 55%, var(--color-surface)),
+          var(--color-surface) 58%,
+          color-mix(in oklch, var(--color-warm-soft) 45%, var(--color-surface))
+        );
+      }
+      .app-icon-row {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        flex-wrap: wrap;
+      }
+      .ios-icon-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      .ios-squircle {
+        width: 60px;
+        height: 60px;
+        border-radius: 14.5px;
+        overflow: hidden;
+        box-shadow:
+          0 6px 16px -4px oklch(0.2 0.03 60 / 0.22),
+          inset 0 0 0 1px oklch(0.3 0.02 60 / 0.1);
+        display: grid;
+        place-items: center;
+        background: #FAF5EB;
+      }
+      .ios-squircle img { width: 100%; height: 100%; object-fit: cover; }
+      .ios-icon-item span {
+        font-size: 11px;
+        color: var(--color-ink-soft);
+        font-weight: 500;
+      }
+
+      /* 模块 2：完整首页「今天」模拟外壳 */
+      .app-window {
+        border-radius: 22px;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        background: var(--color-bg);
+        box-shadow:
+          0 2px 4px oklch(0.2 0.02 60 / 0.04),
+          0 24px 56px -24px oklch(0.2 0.02 60 / 0.18);
+      }
+      .app-shell {
+        display: grid;
+        grid-template-columns: 210px minmax(0, 1fr);
+        min-height: 560px;
+      }
+      .app-sidebar {
+        background: color-mix(in oklch, var(--color-surface) 95%, transparent);
+        border-right: 1px solid var(--color-border);
+        padding: 14px 10px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .side-logo {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 4px 8px 10px;
+      }
+      .side-logo-icon {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        border: 1px solid var(--color-border);
+      }
+      .side-logo-icon.legacy {
+        background: var(--color-accent);
+        color: var(--color-on-accent);
+        border-color: transparent;
+      }
+      .side-logo-icon img { width: 100%; height: 100%; object-fit: cover; }
+      .side-nav { display: flex; flex-direction: column; gap: 2px; }
+      .side-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        font-size: 13px;
+        color: var(--color-ink-soft);
+      }
+      .side-item.active {
+        background: var(--color-accent-soft);
+        color: var(--color-accent);
+        font-weight: 600;
+      }
+      .side-dot {
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        background: var(--color-muted);
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+      }
+      .side-item.active .side-dot { background: color-mix(in oklch, var(--color-accent) 16%, transparent); }
+      .side-user {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 10px 8px 2px;
+        border-top: 1px solid var(--color-border);
+      }
+      .avatar-circle {
+        width: 34px;
+        height: 34px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: var(--color-muted);
+        border: 1px solid var(--color-border);
+        display: grid;
+        place-items: center;
+        font-size: 18px;
+        flex-shrink: 0;
+      }
+      .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
+      .avatar-xs {
+        width: 20px;
+        height: 20px;
+        border-radius: 999px;
+        overflow: hidden;
+        display: inline-grid;
+        place-items: center;
+        vertical-align: middle;
+        font-size: 12px;
+        flex-shrink: 0;
+      }
+      .avatar-xs img { width: 100%; height: 100%; object-fit: cover; }
+
+      .app-main {
+        padding: 22px 24px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .today-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .today-greeting h3 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.025em;
+      }
+      .today-greeting p {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: var(--color-ink-soft);
+      }
+      .today-stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        padding: 6px;
+        border-radius: 14px;
+        border: 1px solid var(--color-border);
+        background: linear-gradient(
+          135deg,
+          color-mix(in oklch, var(--color-accent-soft) 50%, var(--color-surface)),
+          var(--color-surface),
+          color-mix(in oklch, var(--color-warm-soft) 35%, var(--color-surface))
+        );
+      }
+      .stat-cell {
+        border-radius: 10px;
+        background: color-mix(in oklch, var(--color-surface) 75%, transparent);
+        padding: 10px 12px;
+      }
+      .stat-num {
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+      }
+      .stat-num.accent { color: var(--color-accent); }
+      .stat-num.warm { color: var(--color-warm); }
+      .stat-num.quiet { color: var(--color-ink-soft); }
+      .stat-unit { font-size: 12px; color: var(--color-ink-soft); margin-left: 3px; font-weight: 500; }
+      .stat-label { font-size: 12px; color: var(--color-ink-soft); margin-top: 4px; }
+
+      .today-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 268px;
+        gap: 16px;
+        align-items: start;
+      }
+      .meals-row {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .meal-card {
+        padding: 12px;
+        border-radius: 14px;
+        border: 1px solid var(--color-border);
+        background: var(--color-surface);
+        box-shadow: var(--card-shadow);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .meal-top {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .meal-dot { width: 7px; height: 7px; border-radius: 999px; }
+      .meal-chef {
+        margin-left: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: var(--color-muted);
+        padding: 2px 7px 2px 3px;
+        border-radius: 999px;
+        font-size: 11px;
+        color: var(--color-ink-soft);
+        font-weight: 500;
+      }
+      .dish-strip {
+        display: flex;
+        gap: 6px;
+      }
+      .dish-mini {
+        flex: 1;
+        max-width: 56px;
+        height: 48px;
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--color-muted);
+        border: 1px solid var(--color-border);
+        display: grid;
+        place-items: center;
+        font-size: 19px;
+      }
+      .dish-mini img { width: 100%; height: 100%; object-fit: cover; }
+      .dish-mini.more { font-size: 12px; font-weight: 600; color: var(--color-ink-soft); }
+      .meal-empty-box {
+        flex: 1;
+        min-height: 76px;
+        border-radius: 10px;
+        border: 1px dashed var(--color-border);
+        background: color-mix(in oklch, var(--color-muted) 30%, transparent);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 10px;
+        text-align: center;
+        font-size: 12px;
+        color: var(--color-ink-soft);
+      }
+      .meal-empty-thumb {
+        width: 48px;
+        height: 48px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: transparent;
+        border: 0;
+      }
+      .meal-empty-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        mix-blend-mode: multiply;
+        -webkit-mask-image: radial-gradient(circle at 50% 50%, black 56%, transparent 94%);
+        mask-image: radial-gradient(circle at 50% 50%, black 56%, transparent 94%);
+      }
+      html[data-theme='dark'] .meal-empty-thumb {
+        background: oklch(0.32 0.018 65);
+        border: 1px solid oklch(0.42 0.022 65 / 0.55);
+      }
+      html[data-theme='dark'] .meal-empty-thumb img {
+        mix-blend-mode: normal;
+        filter: brightness(0.78) sepia(0.22) contrast(1.06);
+        -webkit-mask-image: none;
+        mask-image: none;
+      }
+
+      .panel-box {
+        border-radius: 14px;
+        border: 1px solid var(--color-border);
+        background: var(--color-surface);
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+      }
+      .panel-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 9px 14px;
+        border-bottom: 1px solid var(--color-border);
+        background: color-mix(in oklch, var(--color-muted) 25%, transparent);
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--color-ink-soft);
+      }
+      .panel-bar a { color: var(--color-accent); text-decoration: none; font-weight: 600; }
+
+      /* 空状态插画框架（浅色羽化融进纸底，暖可可深色收进暖棕圆形画窗） */
+      .empty-view {
+        padding: 24px 18px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 8px;
+      }
+      .empty-art {
+        width: 124px;
+        height: 124px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: transparent;
+      }
+      .empty-art img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        mix-blend-mode: multiply;
+        -webkit-mask-image: radial-gradient(circle at 50% 50%, black 58%, transparent 95%);
+        mask-image: radial-gradient(circle at 50% 50%, black 58%, transparent 95%);
+      }
+      html[data-theme='dark'] .empty-art {
+        background: radial-gradient(circle at 50% 45%, oklch(0.36 0.022 66), oklch(0.28 0.016 62));
+        border: 1px solid oklch(0.44 0.024 65 / 0.55);
+        box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.55);
+      }
+      html[data-theme='dark'] .empty-art img {
+        mix-blend-mode: normal;
+        filter: brightness(0.78) sepia(0.22) contrast(1.06);
+        -webkit-mask-image: radial-gradient(circle at 50% 50%, black 66%, transparent 100%);
+        mask-image: radial-gradient(circle at 50% 50%, black 66%, transparent 100%);
+      }
+      .empty-emoji-box {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        background: var(--color-muted);
+        display: grid;
+        place-items: center;
+        font-size: 24px;
+      }
+      .empty-title { margin: 4px 0 0; font-size: 14px; font-weight: 600; }
+      .empty-hint { margin: 0; font-size: 12.5px; color: var(--color-ink-soft); }
+
+      /* 留意侧栏 */
+      .attention-stack { display: flex; flex-direction: column; gap: 10px; }
+      .att-card {
+        padding: 13px;
+        border-radius: 14px;
+        border: 1px solid var(--color-border);
+        background: var(--color-surface);
+        box-shadow: var(--card-shadow);
+      }
+      .att-title { font-size: 13.5px; font-weight: 600; margin: 7px 0 10px; }
+      .btn-primary {
+        border: 0;
+        border-radius: 999px;
+        background: var(--color-accent);
+        color: var(--color-on-accent);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 600;
+        padding: 6px 14px;
+        cursor: pointer;
+      }
+      .btn-outline {
+        border: 1px solid var(--color-border);
+        border-radius: 999px;
+        background: var(--color-surface);
+        color: var(--color-ink);
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 500;
+        padding: 6px 14px;
+        cursor: pointer;
+      }
+
+      /* 模块 3：点菜卡片 + 菜单海报 */
+      .two-col-wide {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+        gap: 20px;
+        align-items: start;
+      }
+      .dish-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .dish-card {
+        overflow: hidden;
+        position: relative;
+        transition: border-color 160ms, transform 160ms var(--ease-out);
+      }
+      .dish-card:hover { border-color: color-mix(in oklch, var(--color-accent) 45%, var(--color-border)); }
+      .dish-card.in-cart {
+        border-color: var(--color-accent);
+        box-shadow: 0 0 0 1px color-mix(in oklch, var(--color-accent) 28%, transparent), var(--card-shadow);
+      }
+      .dish-photo {
+        aspect-ratio: 4 / 3;
+        background: var(--color-muted);
+        position: relative;
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+      }
+      .dish-photo img { width: 100%; height: 100%; object-fit: cover; }
+      .dish-card:hover .dish-photo img { transform: scale(1.04); }
+      .dish-tag {
+        position: absolute;
+        left: 10px;
+        top: 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px 3px 4px;
+        border-radius: 999px;
+        background: color-mix(in oklch, var(--color-surface) 90%, transparent);
+        backdrop-filter: blur(8px);
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--color-accent);
+        border: 1px solid color-mix(in oklch, var(--color-accent) 22%, transparent);
+      }
+      .dish-body {
+        padding: 11px 46px 12px 13px;
+        position: relative;
+      }
+      .dish-name { font-size: 14.5px; font-weight: 700; margin: 0; }
+      .dish-meta { font-size: 12px; color: var(--color-ink-soft); margin: 2px 0 0; }
+      .dish-plus {
+        position: absolute;
+        right: 11px;
+        bottom: 11px;
+        width: 32px;
+        height: 32px;
+        border-radius: 999px;
+        border: 1px solid var(--color-border);
+        background: var(--color-surface);
+        color: var(--color-accent);
+        display: grid;
+        place-items: center;
+        font-size: 16px;
+        font-weight: 700;
+      }
+      .dish-card.in-cart .dish-plus {
+        background: var(--color-accent);
+        color: var(--color-on-accent);
+        border-color: var(--color-accent);
+      }
+
+      /* 微信菜单海报 */
+      .poster-paper {
+        background: #FAF6EE;
+        color: #1F1B16;
+        border-radius: 22px;
+        border: 1px solid #E6DEC9;
+        overflow: hidden;
+        box-shadow: 0 18px 42px -18px oklch(0.2 0.03 60 / 0.22);
+      }
+      html[data-theme='dark'] .poster-paper {
+        box-shadow: 0 22px 48px -18px rgba(0,0,0,0.65);
+      }
+      .poster-banner {
+        position: relative;
+        height: 148px;
+        overflow: hidden;
+      }
+      .poster-banner img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        filter: none;
+      }
+      .poster-banner-fade {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(to bottom, rgba(250,246,238,0.08) 25%, #FAF6EE 100%);
+      }
+      .poster-content {
+        padding: 0 20px 20px;
+        margin-top: -18px;
+        position: relative;
+      }
+      .poster-dish-row {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 9px 0;
+        border-bottom: 1px solid #EFE9DC;
+      }
+      .poster-dish-row:last-child { border-bottom: 0; }
+      .poster-thumb {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #F2ECE0;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        font-size: 20px;
+      }
+      .poster-thumb img { width: 100%; height: 100%; object-fit: cover; filter: none; }
+
+      /* 模块 4：问问小管家 + 空状态墙 */
+      .two-col-even {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+        align-items: stretch;
+      }
+      .chat-box {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .chat-stream {
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        flex: 1;
+      }
+      .bubble-row {
+        display: flex;
+        gap: 9px;
+        align-items: flex-start;
+      }
+      .bubble-row.mine { justify-content: flex-end; }
+      .bubble {
+        max-width: 82%;
+        padding: 10px 14px;
+        border-radius: 14px;
+        font-size: 13.5px;
+        line-height: 1.55;
+      }
+      .bubble.mine { background: var(--color-accent); color: var(--color-on-accent); }
+      .bubble.bot { background: var(--color-bg); border: 1px solid var(--color-border); }
+      .proposal-mini {
+        margin-top: 8px;
+        padding: 11px 13px;
+        border-radius: 12px;
+        border: 1px solid var(--color-border);
+        background: var(--color-surface);
+        font-size: 12.5px;
+      }
+      .assistant-welcome {
+        padding: 18px;
+        border-bottom: 1px solid var(--color-border);
+        background: linear-gradient(
+          to bottom,
+          color-mix(in oklch, var(--color-accent-soft) 45%, var(--color-surface)),
+          var(--color-surface)
+        );
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .assistant-portrait {
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        overflow: hidden;
+        border: 1px solid var(--color-border);
+        background: #FAF5EB;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        font-size: 24px;
+      }
+      .assistant-portrait img { width: 100%; height: 100%; object-fit: cover; }
+
+      .empty-wall {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      /* 模块 5：登录页 & 访客邀请函 */
+      .login-split {
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        overflow: hidden;
+        min-height: 410px;
+      }
+      .login-visual {
+        position: relative;
+        min-height: 260px;
+        overflow: hidden;
+        background: var(--color-accent-soft);
+      }
+      .login-visual img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .login-visual-caption {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: color-mix(in oklch, var(--color-surface) 84%, transparent);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid color-mix(in oklch, white 40%, var(--color-border));
+      }
+      .login-form-pane {
+        padding: 28px 26px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 14px;
+      }
+      .fake-input {
+        height: 38px;
+        border-radius: 10px;
+        border: 1px solid var(--color-border);
+        background: var(--color-bg);
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        font-size: 13px;
+        color: var(--color-ink-soft);
+      }
+
+      /* 手机访客请柬框 */
+      .phone-frame {
+        width: 100%;
+        max-width: 390px;
+        margin: 0 auto;
+        border-radius: 30px;
+        border: 6px solid color-mix(in oklch, var(--color-ink) 14%, var(--color-border));
+        background: var(--color-bg);
+        overflow: hidden;
+        box-shadow: 0 22px 48px -20px oklch(0.2 0.02 60 / 0.28);
+      }
+      .guest-banner-wrap {
+        position: relative;
+        height: 176px;
+        overflow: hidden;
+      }
+      .guest-banner-wrap img { width: 100%; height: 100%; object-fit: cover; }
+      .guest-banner-scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(to bottom, transparent 40%, var(--color-bg) 100%);
+      }
+      .guest-body {
+        padding: 0 18px 20px;
+        margin-top: -26px;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      /* 模块 6：家庭成员头像选择器 */
+      .avatar-picker-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .avatar-pick-btn {
+        border: 1.5px solid var(--color-border);
+        background: var(--color-surface);
+        border-radius: 16px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        color: var(--color-ink);
+        font: inherit;
+        transition: border-color 150ms, transform 140ms var(--ease-out), background-color 150ms;
+      }
+      .avatar-pick-btn:hover { transform: translateY(-2px); border-color: var(--color-accent); }
+      .avatar-pick-btn[aria-pressed='true'] {
+        border-color: var(--color-accent);
+        background: var(--color-accent-soft);
+      }
+      .avatar-pick-img {
+        width: 72px;
+        height: 72px;
+        border-radius: 999px;
+        overflow: hidden;
+        border: 2px solid var(--color-surface);
+        box-shadow: 0 4px 12px -4px oklch(0.2 0.02 60 / 0.18);
+      }
+      .avatar-pick-img img { width: 100%; height: 100%; object-fit: cover; }
+
+      /* Before / After 切换辅助 */
+      .mode-before .only-after { display: none !important; }
+      .mode-after .only-before { display: none !important; }
+
+      @media (max-width: 980px) {
+        .style-matrix, .two-col-wide, .two-col-even, .today-grid, .login-split {
+          grid-template-columns: 1fr;
+        }
+        .app-shell { grid-template-columns: 1fr; }
+        .app-sidebar { display: none; }
+      }
+      @media (max-width: 640px) {
+        .meals-row, .dish-grid, .empty-wall { grid-template-columns: 1fr; }
+        .avatar-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * { transition-duration: 0.01ms !important; }
+      }
+    </style>
+  </head>
+  <body class="mode-after">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-cluster">
+          <div class="brand-thumb">
+            <img id="topbar-mascot" src="./assets/style-b-mascot.jpg" alt="小管家" />
+          </div>
+          <div>
+            <div class="brand-title">小管家 × Banana 3 视觉预览室</div>
+            <div class="brand-sub">16 张实测生成素材 · 完整复用项目暖白 / 深松绿 / 暖可可色板</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="seg" role="group" aria-label="改前改后切换">
+            <button type="button" data-compare="after" aria-pressed="true">✨ 改后效果</button>
+            <button type="button" data-compare="before" aria-pressed="false">📦 现状对比</button>
+          </div>
+          <div class="seg" role="group" aria-label="画风方向切换">
+            <button type="button" data-style="hybrid" aria-pressed="true">推荐 · 混合策略</button>
+            <button type="button" data-style="a" aria-pressed="false">方案 A · 水粉绘本</button>
+            <button type="button" data-style="b" aria-pressed="false">方案 B · 磨砂陶瓷 3D</button>
+          </div>
+          <button type="button" id="theme-toggle" class="theme-btn" aria-pressed="false">
+            <span id="theme-icon">🌙</span>
+            <span id="theme-label">暖可可深色</span>
+          </button>
+        </div>
+      </div>
+      <nav class="anchor-bar" aria-label="预览目录">
+        <a class="anchor-pill" href="#sec-style">1. 画风实验室 (A vs B)</a>
+        <a class="anchor-pill" href="#sec-today">2. 首页「今天」实装</a>
+        <a class="anchor-pill" href="#sec-dining">3. 点菜页 & 微信家宴海报</a>
+        <a class="anchor-pill" href="#sec-assistant">4. 小管家 AI & 空状态墙</a>
+        <a class="anchor-pill" href="#sec-entry">5. 登录回家页 & 访客请柬</a>
+        <a class="anchor-pill" href="#sec-avatars">6. 家庭成员插画头像</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <!-- 1. 画风对比实验室 -->
+      <section id="sec-style">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">01 · STYLE SHOWDOWN</span>
+            <h2 class="section-title">先看画风：现状 Emoji vs 暖纸水粉 (A) vs 磨砂陶瓷 3D (B)</h2>
+            <p class="section-desc">
+              同一批「小管家标志、红烧肉菜品、任务空状态」三件套，分别用 Banana 3 出图。点击顶部「画风」或「暖可可深色」，全页预览都会实时联动切换。
+            </p>
+          </div>
+        </div>
+
+        <div class="style-matrix">
+          <article class="card style-col">
+            <div class="style-col-head">
+              <h3>现状 · 线条 + 系统 Emoji</h3>
+              <span class="badge-soft badge-muted">Before</span>
+            </div>
+            <p class="meta">骨架和配色很干净，但菜品、空态和 AI 形象依赖系统 Emoji，缺少专属家庭温度。</p>
+            <div class="specimen-grid">
+              <div class="specimen">
+                <div class="specimen-frame">
+                  <div class="legacy-brand-box">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3.5 10.2 12 3.4l8.5 6.8" />
+                      <path d="M6 8.8V19a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V8.8" />
+                      <path d="M12 11.2l.85 2.05 2.05.85-2.05.85L12 17l-.85-2.05-2.05-.85 2.05-.85Z" fill="currentColor" stroke="none" />
+                    </svg>
+                  </div>
+                </div>
+                <span class="specimen-label">小管家标志</span>
+              </div>
+              <div class="specimen">
+                <div class="specimen-frame"><span class="legacy-emoji-box">🍖</span></div>
+                <span class="specimen-label">菜品兜底</span>
+              </div>
+              <div class="specimen">
+                <div class="specimen-frame"><span class="legacy-emoji-box">✅</span></div>
+                <span class="specimen-label">无待办空态</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="card style-col" id="card-style-a">
+            <div class="style-col-head">
+              <h3>方案 A · 暖纸水粉绘本</h3>
+              <span class="badge-soft badge-accent">温润生活感</span>
+            </div>
+            <p class="meta">哑光水粉 + 细微纸纹，和现有「暖白纸感 + 深松绿」几乎无缝生长，菜谱与场景最有烟火气。</p>
+            <div class="specimen-grid">
+              <div class="specimen">
+                <div class="specimen-frame"><img src="./assets/style-a-mascot.jpg" alt="方案A小管家" /></div>
+                <span class="specimen-label">小管家标志</span>
+              </div>
+              <div class="specimen">
+                <div class="specimen-frame"><img src="./assets/style-a-dish-meat.jpg" alt="方案A红烧肉" /></div>
+                <span class="specimen-label">红烧肉兜底</span>
+              </div>
+              <div class="specimen">
+                <div class="specimen-frame"><img src="./assets/style-a-empty-tasks.jpg" alt="方案A空态" /></div>
+                <span class="specimen-label">窗台热茶空态</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="card style-col" id="card-style-b">
+            <div class="style-col-head">
+              <h3>方案 B · 磨砂陶瓷 3D 微缩</h3>
+              <span class="badge-soft badge-warm">原生精致感</span>
+            </div>
+            <p class="meta">粗陶与哑光釉面质感，小尺寸图标与 App Icon 辨识度极强，暖可可深色模式下也很立体。</p>
+            <div class="specimen-grid">
+              <div class="specimen">
+                <div class="specimen-frame"><img src="./assets/style-b-mascot.jpg" alt="方案B小管家" /></div>
+                <span class="specimen-label">小管家标志</span>
+              </div>
+              <div class="specimen">
+                <div class="specimen-frame"><img src="./assets/style-b-dish-meat.jpg" alt="方案B红烧肉" /></div>
+                <span class="specimen-label">红烧肉兜底</span>
+              </div>
+              <div class="specimen">
+                <div class="specimen-frame"><img src="./assets/style-b-empty-tasks.jpg" alt="方案B空态" /></div>
+                <span class="specimen-label">木盘热茶空态</span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="card homescreen-strip">
+          <div>
+            <div style="font-size:14px;font-weight:700;">iPhone 主屏 App Icon & 混合策略建议</div>
+            <div style="font-size:12.5px;color:var(--color-ink-soft);margin-top:3px;">
+              <strong>混合推荐：</strong>App Icon / 小管家微缩标志用<strong>方案 B（磨砂陶瓷 3D，小尺寸更立体）</strong>，菜品、头像、空状态和大场景插画用<strong>方案 A（暖纸水粉，透气耐看）</strong>。
+            </div>
+          </div>
+          <div class="app-icon-row">
+            <div class="ios-icon-item">
+              <div class="ios-squircle" style="background:var(--color-accent);color:var(--color-on-accent);">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3.5 10.2 12 3.4l8.5 6.8" />
+                  <path d="M6 8.8V19a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V8.8" />
+                  <path d="M12 11.2l.85 2.05 2.05.85-2.05.85L12 17l-.85-2.05-2.05-.85 2.05-.85Z" fill="currentColor" stroke="none" />
+                </svg>
+              </div>
+              <span>现状无图标</span>
+            </div>
+            <div class="ios-icon-item">
+              <div class="ios-squircle"><img src="./assets/style-a-mascot.jpg" alt="水粉图标" /></div>
+              <span>方案 A · 绘本</span>
+            </div>
+            <div class="ios-icon-item">
+              <div class="ios-squircle"><img src="./assets/style-b-mascot.jpg" alt="陶瓷3D图标" /></div>
+              <span>方案 B · 陶瓷 3D</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 首页「今天」实装效果 -->
+      <section id="sec-today">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">02 · TODAY PAGE</span>
+            <h2 class="section-title">首页「今天」实装效果（点击顶部可实时切回现状对比）</h2>
+            <p class="section-desc">
+              保留所有文字层级、暖白松绿布局与智能家居极简卡片；仅升级左上品牌、左下家人头像、「今天吃什么」菜品缩略图和空状态，克制不喧宾夺主。
+            </p>
+          </div>
+          <div class="seg" role="group" aria-label="今日待办状态预览">
+            <button type="button" data-tasks="empty" aria-pressed="true">展示无待办空态</button>
+            <button type="button" data-tasks="list" aria-pressed="false">展示有待办列表</button>
+          </div>
+        </div>
+
+        <div class="app-window">
+          <div class="app-shell">
+            <aside class="app-sidebar">
+              <div>
+                <div class="side-logo">
+                  <div class="side-logo-icon only-after">
+                    <img class="dyn-mascot" src="./assets/style-b-mascot.jpg" alt="小管家" />
+                  </div>
+                  <div class="side-logo-icon legacy only-before">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3.5 10.2 12 3.4l8.5 6.8" />
+                      <path d="M6 8.8V19a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V8.8" />
+                    </svg>
+                  </div>
+                  <strong style="font-size:15px;letter-spacing:-0.02em;">小管家</strong>
+                </div>
+                <nav class="side-nav">
+                  <div class="side-item active"><span class="side-dot">⌂</span>今天</div>
+                  <div class="side-item"><span class="side-dot">◉</span>点菜</div>
+                  <div class="side-item"><span class="side-dot">▤</span>厨房</div>
+                  <div class="side-item"><span class="side-dot">◇</span>购物</div>
+                  <div class="side-item"><span class="side-dot">▦</span>日历</div>
+                  <div class="side-item"><span class="side-dot">✓</span>任务</div>
+                  <div class="side-item">
+                    <span class="side-dot">○</span>消息
+                    <span style="margin-left:auto;background:var(--color-danger);color:#fff;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;">2</span>
+                  </div>
+                </nav>
+              </div>
+              <div class="side-user">
+                <div class="avatar-circle only-after"><img id="sidebar-avatar" src="./assets/avatar-dad.jpg" alt="爸爸" /></div>
+                <div class="avatar-circle only-before">👨🏻</div>
+                <div style="min-width:0;">
+                  <div id="sidebar-name" style="font-size:13.5px;font-weight:600;">爸爸</div>
+                  <div style="font-size:11px;color:var(--color-ink-soft);">家庭管理员</div>
+                </div>
+              </div>
+            </aside>
+
+            <div class="app-main">
+              <div class="today-header">
+                <div class="today-greeting">
+                  <h3>晚上好，爸爸</h3>
+                  <p>12月10日 周四 · 晚餐已定 5 道，家里安稳</p>
+                </div>
+                <span class="badge-soft badge-accent">✨ 问问小管家 ›</span>
+              </div>
+
+              <div class="today-stats">
+                <div class="stat-cell">
+                  <div><span class="stat-num quiet">0</span><span class="stat-unit">件</span></div>
+                  <div class="stat-label">今天要做</div>
+                </div>
+                <div class="stat-cell">
+                  <div><span class="stat-num warm">3</span><span class="stat-unit">样</span></div>
+                  <div class="stat-label">要买的</div>
+                </div>
+                <div class="stat-cell">
+                  <div><span class="stat-num quiet">0</span><span class="stat-unit">条</span></div>
+                  <div class="stat-label">待提醒</div>
+                </div>
+              </div>
+
+              <div class="today-grid">
+                <div style="display:flex;flex-direction:column;gap:14px;min-width:0;">
+                  <div>
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;padding:0 2px;">
+                      <span style="font-size:12.5px;font-weight:600;color:var(--color-ink-soft);">今天吃什么</span>
+                      <span style="font-size:12.5px;font-weight:600;color:var(--color-accent);">去厨房 ›</span>
+                    </div>
+                    <div class="meals-row">
+                      <div class="meal-card">
+                        <div class="meal-top"><span class="meal-dot" style="background:var(--color-warm);"></span>早餐</div>
+                        <div class="meal-empty-box">
+                          <div class="meal-empty-thumb only-after"><img src="./assets/empty-kitchen.jpg" alt="还没点早餐" /></div>
+                          <span>还没点 · 去点一个 →</span>
+                        </div>
+                      </div>
+                      <div class="meal-card">
+                        <div class="meal-top"><span class="meal-dot" style="background:var(--color-accent);"></span>午餐</div>
+                        <div class="meal-empty-box">
+                          <div class="meal-empty-thumb only-after"><img src="./assets/empty-kitchen.jpg" alt="还没点午餐" /></div>
+                          <span>还没点 · 去点一个 →</span>
+                        </div>
+                      </div>
+                      <div class="meal-card">
+                        <div class="meal-top">
+                          <span class="meal-dot" style="background:var(--color-ink-soft);"></span>晚餐
+                          <span class="badge-soft badge-muted" style="font-size:10.5px;">5 道</span>
+                          <span class="meal-chef">
+                            <span class="avatar-xs only-after"><img src="./assets/avatar-mom.jpg" alt="妈妈" /></span>
+                            <span class="only-before">👩🏻</span>
+                            妈妈
+                          </span>
+                        </div>
+                        <div class="dish-strip">
+                          <div class="dish-mini only-after"><img class="dyn-meat" src="./assets/style-a-dish-meat.jpg" alt="红烧肉" /></div>
+                          <div class="dish-mini only-after"><img src="./assets/dish-veg.jpg" alt="蒜蓉西兰花" /></div>
+                          <div class="dish-mini only-after"><img src="./assets/dish-soup.jpg" alt="冬瓜排骨汤" /></div>
+                          <div class="dish-mini only-before">🍖</div>
+                          <div class="dish-mini only-before">🥬</div>
+                          <div class="dish-mini only-before">🥣</div>
+                          <div class="dish-mini more">+2</div>
+                        </div>
+                        <div style="font-size:12px;color:var(--color-ink-soft);line-height:1.45;">
+                          红烧肉、蒜蓉西兰花、冬瓜排骨汤、东北米饭…
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="panel-box">
+                    <div class="panel-bar"><span>今日待办</span><a href="#sec-today">全部任务 ›</a></div>
+                    <div id="today-tasks-empty" class="empty-view">
+                      <div class="empty-art blend-paper only-after">
+                        <img class="dyn-empty-tasks" src="./assets/style-a-empty-tasks.jpg" alt="今日无待办" />
+                      </div>
+                      <div class="empty-emoji-box only-before">✅</div>
+                      <p class="empty-title">今天没有安排任务</p>
+                      <p class="empty-hint">泡杯热茶，轻松一天</p>
+                    </div>
+                    <div id="today-tasks-list" style="display:none;padding:4px 14px;">
+                      <div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--color-border);">
+                        <span style="width:18px;height:18px;border-radius:999px;border:1.5px solid var(--color-border);"></span>
+                        <span style="flex:1;font-size:13.5px;font-weight:500;">给阳台的绿植浇水</span>
+                        <span class="meal-chef">
+                          <span class="avatar-xs only-after"><img src="./assets/avatar-kid.jpg" alt="小朋友" /></span>
+                          <span class="only-before">👦🏻</span>
+                          乐乐
+                        </span>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:10px;padding:11px 0;">
+                        <span style="width:18px;height:18px;border-radius:999px;background:var(--color-accent);color:var(--color-on-accent);display:grid;place-items:center;font-size:11px;">✓</span>
+                        <span style="flex:1;font-size:13.5px;color:var(--color-ink-soft);text-decoration:line-through;">整理书架</span>
+                        <span class="meal-chef">
+                          <span class="avatar-xs only-after"><img src="./assets/avatar-dad.jpg" alt="爸爸" /></span>
+                          <span class="only-before">👨🏻</span>
+                          爸爸
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <aside class="attention-stack">
+                  <div style="display:flex;justify-content:space-between;align-items:baseline;padding:0 2px;">
+                    <span style="font-size:12.5px;font-weight:600;color:var(--color-ink-soft);">需要留意</span>
+                    <span style="font-size:11.5px;color:var(--color-ink-soft);">2 项</span>
+                  </div>
+                  <div class="att-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span class="badge-soft badge-warm">库存</span>
+                      <span style="font-size:11px;color:var(--color-danger);font-weight:600;">明天过期</span>
+                    </div>
+                    <div class="att-title">鲜牛奶、嫩豆腐快过期了</div>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <button type="button" class="btn-primary">看库存</button>
+                      <span style="font-size:12px;color:var(--color-ink-soft);">稍后</span>
+                    </div>
+                  </div>
+                  <div class="att-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span class="badge-soft badge-accent">访客</span>
+                      <span style="font-size:11px;color:var(--color-ink-soft);">周六来访</span>
+                    </div>
+                    <div class="att-title">林阿姨点了一道「冬瓜排骨汤」</div>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <button type="button" class="btn-outline">去处理</button>
+                      <span style="font-size:12px;color:var(--color-ink-soft);">稍后</span>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 点菜页 & 微信菜单分享海报 -->
+      <section id="sec-dining">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">03 · DINING & SHARE POSTER</span>
+            <h2 class="section-title">点菜卡片 & 微信群菜单海报（零实拍图也很有食欲）</h2>
+            <p class="section-desc">
+              家里没空给每道菜拍照时，统一风格的手绘菜品分类兜底图让点菜页、菜谱库、购物车和微信转发海报瞬间从“文字表格”变成“私房家宴菜单”。
+            </p>
+          </div>
+        </div>
+
+        <div class="two-col-wide">
+          <div class="dish-grid">
+            <article class="card dish-card in-cart">
+              <div class="dish-photo">
+                <img class="only-after dyn-meat" src="./assets/style-a-dish-meat.jpg" alt="外婆红烧肉" />
+                <span class="only-before" style="font-size:46px;">🍖</span>
+                <span class="dish-tag">
+                  <span class="avatar-xs only-after"><img src="./assets/avatar-dad.jpg" alt="爸爸" /></span>
+                  已点 · 爸爸
+                </span>
+              </div>
+              <div class="dish-body">
+                <h3 class="dish-name">外婆红烧肉</h3>
+                <p class="dish-meta">荤菜 · 45 分钟 · 难度 3</p>
+                <span class="dish-plus">✓</span>
+              </div>
+            </article>
+
+            <article class="card dish-card in-cart">
+              <div class="dish-photo">
+                <img class="only-after" src="./assets/dish-veg.jpg" alt="蒜蓉西兰花" />
+                <span class="only-before" style="font-size:46px;">🥬</span>
+                <span class="dish-tag">
+                  <span class="avatar-xs only-after"><img src="./assets/avatar-mom.jpg" alt="妈妈" /></span>
+                  已点 · 妈妈
+                </span>
+              </div>
+              <div class="dish-body">
+                <h3 class="dish-name">蒜蓉西兰花</h3>
+                <p class="dish-meta">素菜 · 12 分钟 · 难度 1</p>
+                <span class="dish-plus">✓</span>
+              </div>
+            </article>
+
+            <article class="card dish-card">
+              <div class="dish-photo">
+                <img class="only-after" src="./assets/dish-soup.jpg" alt="冬瓜排骨汤" />
+                <span class="only-before" style="font-size:46px;">🥣</span>
+              </div>
+              <div class="dish-body">
+                <h3 class="dish-name">冬瓜排骨汤</h3>
+                <p class="dish-meta">汤羹 · 40 分钟 · 难度 2</p>
+                <span class="dish-plus">＋</span>
+              </div>
+            </article>
+
+            <article class="card dish-card">
+              <div class="dish-photo">
+                <img class="only-after" src="./assets/dish-staple.jpg" alt="五常黑芝麻米饭" />
+                <span class="only-before" style="font-size:46px;">🍚</span>
+              </div>
+              <div class="dish-body">
+                <h3 class="dish-name">五常黑芝麻米饭</h3>
+                <p class="dish-meta">主食 · 30 分钟 · 难度 1</p>
+                <span class="dish-plus">＋</span>
+              </div>
+            </article>
+          </div>
+
+          <aside class="poster-paper">
+            <div class="poster-banner only-after">
+              <img src="./assets/scene-guest-invite.jpg" alt="家宴菜单头图" />
+              <div class="poster-banner-fade"></div>
+            </div>
+            <div class="poster-content" style="padding-top:14px;">
+              <div style="text-align:center;margin-bottom:14px;">
+                <span style="display:inline-block;background:#E4F1EC;color:#18604C;font-size:11.5px;font-weight:700;padding:3px 12px;border-radius:999px;">今日家宴菜单 · 微信大字版</span>
+                <div style="font-size:20px;font-weight:800;margin-top:6px;letter-spacing:-0.02em;">12月10日 · 晚餐</div>
+                <div style="font-size:12px;color:#6E655A;margin-top:2px;">主厨：妈妈 · 共 4 道</div>
+              </div>
+              <div style="background:#fff;border:1px solid #E7E0D3;border-radius:16px;padding:6px 14px;">
+                <div class="poster-dish-row">
+                  <div class="poster-thumb"><img class="only-after dyn-meat" src="./assets/style-a-dish-meat.jpg" alt="" /><span class="only-before">🍖</span></div>
+                  <div style="flex:1;">
+                    <div style="font-size:14.5px;font-weight:700;">外婆红烧肉</div>
+                    <div style="font-size:11.5px;color:#78716C;">爸爸点菜 · 少放冰糖</div>
+                  </div>
+                </div>
+                <div class="poster-dish-row">
+                  <div class="poster-thumb"><img class="only-after" src="./assets/dish-veg.jpg" alt="" /><span class="only-before">🥬</span></div>
+                  <div style="flex:1;">
+                    <div style="font-size:14.5px;font-weight:700;">蒜蓉西兰花</div>
+                    <div style="font-size:11.5px;color:#78716C;">妈妈点菜 · 焯水断生</div>
+                  </div>
+                </div>
+                <div class="poster-dish-row">
+                  <div class="poster-thumb"><img class="only-after" src="./assets/dish-soup.jpg" alt="" /><span class="only-before">🥣</span></div>
+                  <div style="flex:1;">
+                    <div style="font-size:14.5px;font-weight:700;">冬瓜排骨汤</div>
+                    <div style="font-size:11.5px;color:#78716C;">乐乐点菜 · 提前煲 40 分钟</div>
+                  </div>
+                </div>
+              </div>
+              <div style="text-align:center;font-size:11px;color:#8C857B;margin-top:12px;">
+                由家庭「小管家」生成 · 转发长辈群清晰好读
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 4. 小管家 AI 与全站空状态 -->
+      <section id="sec-assistant">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">04 · ASSISTANT & EMPTY STATES</span>
+            <h2 class="section-title">「问问小管家」人格化形象 & 全站空状态轻绘本体系</h2>
+            <p class="section-desc">
+              用统一的「松绿暖灯小屋」取代生硬的 ✨ 气泡头像；全站 40+ 处空状态收敛成一套低饱和温润绘本小景，浅色下自然融进纸底，暖可可深色下收进柔光画框。
+            </p>
+          </div>
+        </div>
+
+        <div class="two-col-even">
+          <div class="card chat-box">
+            <div class="assistant-welcome">
+              <div class="assistant-portrait only-after">
+                <img class="dyn-mascot" src="./assets/style-b-mascot.jpg" alt="小管家" />
+              </div>
+              <div class="assistant-portrait only-before" style="background:var(--color-accent-soft);">✨</div>
+              <div>
+                <div style="font-size:15.5px;font-weight:700;">问问小管家</div>
+                <div style="font-size:12.5px;color:var(--color-ink-soft);margin-top:2px;">
+                  查三餐、库存、账本与片单，写入前总会先请家里人确认。
+                </div>
+              </div>
+            </div>
+            <div class="chat-stream">
+              <div class="bubble-row mine">
+                <div class="bubble mine">记一笔 38 块钱买菜，今天晚饭还缺什么食材？</div>
+                <div class="avatar-circle only-after" style="width:30px;height:30px;"><img src="./assets/avatar-dad.jpg" alt="爸爸" /></div>
+              </div>
+              <div class="bubble-row">
+                <div class="avatar-circle only-after" style="width:30px;height:30px;border-radius:10px;"><img class="dyn-mascot" src="./assets/style-b-mascot.jpg" alt="小管家" /></div>
+                <div class="avatar-circle only-before" style="width:30px;height:30px;background:var(--color-accent-soft);font-size:14px;">✨</div>
+                <div class="bubble bot">
+                  我已查过今晚菜单与冰箱库存：冬瓜家里还有半块，还差一把<strong>香菜</strong>。同时帮你起草好了买菜记账：
+                  <div class="proposal-mini">
+                    <div style="font-size:11.5px;font-weight:700;color:var(--color-warm);">操作提案 · 需要确认</div>
+                    <div style="font-weight:700;margin-top:2px;">支出：买菜 ¥38.00 · 家庭现金</div>
+                    <div style="display:flex;gap:8px;margin-top:10px;">
+                      <button type="button" class="btn-primary">确认并记账</button>
+                      <button type="button" class="btn-outline">放弃</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="empty-wall">
+            <div class="panel-box" style="display:flex;flex-direction:column;">
+              <div class="panel-bar"><span>任务页 · 空状态</span><span>今日已完成</span></div>
+              <div class="empty-view" style="flex:1;justify-content:center;">
+                <div class="empty-art blend-paper only-after">
+                  <img class="dyn-empty-tasks" src="./assets/style-a-empty-tasks.jpg" alt="任务空状态" />
+                </div>
+                <div class="empty-emoji-box only-before">✅</div>
+                <p class="empty-title">今天没有安排任务</p>
+                <p class="empty-hint">阳光正好，安心休息</p>
+              </div>
+            </div>
+
+            <div class="panel-box" style="display:flex;flex-direction:column;">
+              <div class="panel-bar"><span>厨房页 · 空状态</span><span>待点菜</span></div>
+              <div class="empty-view" style="flex:1;justify-content:center;">
+                <div class="empty-art blend-paper only-after">
+                  <img src="./assets/empty-kitchen.jpg" alt="厨房空状态" />
+                </div>
+                <div class="empty-emoji-box only-before">🍳</div>
+                <p class="empty-title">这天还没有安排菜单</p>
+                <p class="empty-hint">等家人去「点菜」页挑几道拿手菜吧</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. 登录回家页 & 访客请柬 -->
+      <section id="sec-entry">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">05 · WELCOME & GUEST INVITATION</span>
+            <h2 class="section-title">对外门面与推门仪式感：登录/建家页 + 访客邀请函</h2>
+            <p class="section-desc">
+              登录页不再是孤零零的表单卡片；给亲友转发的公开访客邀请页，打开第一眼就是一桌暖灯与柑橘松枝的迎客长桌。
+            </p>
+          </div>
+        </div>
+
+        <div class="two-col-wide" style="align-items:center;">
+          <div class="card login-split">
+            <div class="login-visual only-after">
+              <img src="./assets/scene-login-home.jpg" alt="推门回家插画" />
+              <div class="login-visual-caption">
+                <div style="font-size:13.5px;font-weight:700;">推门回家，灯已点亮</div>
+                <div style="font-size:12px;color:var(--color-ink-soft);margin-top:2px;">三餐、日程、账本与家里的大小事，安静地收在一起。</div>
+              </div>
+            </div>
+            <div class="login-visual only-before" style="display:grid;place-items:center;padding:24px;text-align:center;background:radial-gradient(ellipse at top, var(--color-accent-soft), var(--color-bg));">
+              <div>
+                <div class="badge-soft badge-muted">现状：无场景插画</div>
+                <p style="font-size:12.5px;color:var(--color-ink-soft);margin-top:8px;">仅单列居中表单 + 顶部径向绿晕</p>
+              </div>
+            </div>
+            <div class="login-form-pane">
+              <div style="display:flex;align-items:center;gap:11px;">
+                <div class="side-logo-icon only-after" style="width:42px;height:42px;border-radius:12px;">
+                  <img class="dyn-mascot" src="./assets/style-b-mascot.jpg" alt="小管家" />
+                </div>
+                <div class="side-logo-icon legacy only-before" style="width:42px;height:42px;border-radius:12px;">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3.5 10.2 12 3.4l8.5 6.8" />
+                    <path d="M6 8.8V19a1.5 1.5 0 0 0 1.5 1.5h9A1.5 1.5 0 0 0 18 19V8.8" />
+                  </svg>
+                </div>
+                <div>
+                  <div style="font-size:20px;font-weight:700;letter-spacing:-0.02em;">小管家</div>
+                  <div style="font-size:12.5px;color:var(--color-ink-soft);">用家庭成员账号登录</div>
+                </div>
+              </div>
+              <div>
+                <div style="font-size:12px;color:var(--color-ink-soft);margin-bottom:5px;">账号</div>
+                <div class="fake-input">dad</div>
+              </div>
+              <div>
+                <div style="font-size:12px;color:var(--color-ink-soft);margin-bottom:5px;">密码</div>
+                <div class="fake-input">••••••••••••</div>
+              </div>
+              <button type="button" class="btn-primary" style="height:40px;width:100%;border-radius:11px;">登录</button>
+              <div style="text-align:center;font-size:12px;color:var(--color-ink-soft);">
+                收到了邀请？<span style="color:var(--color-accent);font-weight:600;margin-left:4px;">用邀请码加入</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="phone-frame">
+            <div class="guest-banner-wrap only-after">
+              <img src="./assets/scene-guest-invite.jpg" alt="欢迎来做客餐桌插画" />
+              <div class="guest-banner-scrim"></div>
+            </div>
+            <div class="guest-body" style="padding-top:16px;">
+              <div style="text-align:center;">
+                <span class="only-before" style="display:inline-grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--color-accent-soft);color:var(--color-accent);margin-bottom:8px;">⌂</span>
+                <div style="font-size:19px;font-weight:700;letter-spacing:-0.02em;">你好，林阿姨</div>
+                <div style="font-size:12.5px;color:var(--color-ink-soft);margin-top:2px;">我们家 邀请你来做客</div>
+              </div>
+              <div class="card" style="padding:13px 14px;">
+                <div style="font-size:15px;font-weight:700;">周六晚小聚家宴</div>
+                <div style="font-size:12px;color:var(--color-ink-soft);margin-top:4px;">12月12日 星期六 18:00</div>
+                <div style="font-size:12.5px;color:var(--color-ink-soft);margin-top:6px;">家里提前炖好了冬瓜排骨汤，来看看你想再添哪道菜～</div>
+              </div>
+              <button type="button" class="btn-primary" style="height:38px;width:100%;">我会参加</button>
+              <button type="button" class="btn-outline" style="height:36px;width:100%;">这次来不了</button>
+              <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--color-surface);border:1px solid var(--color-border);font-size:12px;">
+                <span class="badge-soft badge-accent">访客 Wi-Fi</span>
+                <span style="color:var(--color-ink-soft);">Home-Guest · 一键连网</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. 家庭成员插画头像选择器 -->
+      <section id="sec-avatars">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">06 · FAMILY AVATAR PACK</span>
+            <h2 class="section-title">家庭成员绘本头像包（试点一下，上方首页侧边栏会跟着切换）</h2>
+            <p class="section-desc">
+              兼容现有 16 字符 <code style="font-size:12px;background:var(--color-muted);padding:1px 6px;border-radius:6px;">avatarEmoji</code> 契约，零后端改动即可支持一套统一画风的家庭人物与宠物头像，仍保留手动输入 emoji 兜底。
+            </p>
+          </div>
+        </div>
+
+        <div class="card" style="padding:18px;">
+          <div class="avatar-picker-grid">
+            <button type="button" class="avatar-pick-btn" data-member="爸爸" data-avatar="./assets/avatar-dad.jpg" aria-pressed="true">
+              <div class="avatar-pick-img"><img src="./assets/avatar-dad.jpg" alt="爸爸头像" /></div>
+              <strong style="font-size:13.5px;">爸爸</strong>
+              <span style="font-size:11.5px;color:var(--color-ink-soft);">松绿针织 · 温厚</span>
+            </button>
+            <button type="button" class="avatar-pick-btn" data-member="妈妈" data-avatar="./assets/avatar-mom.jpg" aria-pressed="false">
+              <div class="avatar-pick-img"><img src="./assets/avatar-mom.jpg" alt="妈妈头像" /></div>
+              <strong style="font-size:13.5px;">妈妈</strong>
+              <span style="font-size:11.5px;color:var(--color-ink-soft);">陶土开衫 · 主厨</span>
+            </button>
+            <button type="button" class="avatar-pick-btn" data-member="乐乐" data-avatar="./assets/avatar-kid.jpg" aria-pressed="false">
+              <div class="avatar-pick-img"><img src="./assets/avatar-kid.jpg" alt="小朋友头像" /></div>
+              <strong style="font-size:13.5px;">乐乐</strong>
+              <span style="font-size:11.5px;color:var(--color-ink-soft);">暖黄毛衣 · 积分达人</span>
+            </button>
+            <button type="button" class="avatar-pick-btn" data-member="橘座" data-avatar="./assets/avatar-cat.jpg" aria-pressed="false">
+              <div class="avatar-pick-img"><img src="./assets/avatar-cat.jpg" alt="橘猫头像" /></div>
+              <strong style="font-size:13.5px;">橘座</strong>
+              <span style="font-size:11.5px;color:var(--color-ink-soft);">松绿领巾 · 家里毛孩</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const state = { compare: 'after', style: 'hybrid', theme: 'light', tasks: 'empty' };
+
+      function applyStyle() {
+        const mascotSrc = state.style === 'a' ? './assets/style-a-mascot.jpg' : './assets/style-b-mascot.jpg';
+        const meatSrc = state.style === 'b' ? './assets/style-b-dish-meat.jpg' : './assets/style-a-dish-meat.jpg';
+        const emptyTasksSrc = state.style === 'b' ? './assets/style-b-empty-tasks.jpg' : './assets/style-a-empty-tasks.jpg';
+
+        document.getElementById('topbar-mascot').src = mascotSrc;
+        document.querySelectorAll('.dyn-mascot').forEach((el) => { el.src = mascotSrc; });
+        document.querySelectorAll('.dyn-meat').forEach((el) => { el.src = meatSrc; });
+        document.querySelectorAll('.dyn-empty-tasks').forEach((el) => { el.src = emptyTasksSrc; });
+
+        document.getElementById('card-style-a').classList.toggle('is-active', state.style === 'a' || state.style === 'hybrid');
+        document.getElementById('card-style-b').classList.toggle('is-active', state.style === 'b' || state.style === 'hybrid');
+      }
+
+      document.querySelectorAll('[data-compare]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.compare = btn.dataset.compare;
+          document.body.classList.toggle('mode-after', state.compare === 'after');
+          document.body.classList.toggle('mode-before', state.compare === 'before');
+          document.querySelectorAll('[data-compare]').forEach((b) =>
+            b.setAttribute('aria-pressed', String(b === btn)),
+          );
+        });
+      });
+
+      document.querySelectorAll('[data-style]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.style = btn.dataset.style;
+          document.querySelectorAll('[data-style]').forEach((b) =>
+            b.setAttribute('aria-pressed', String(b === btn)),
+          );
+          applyStyle();
+        });
+      });
+
+      document.getElementById('theme-toggle').addEventListener('click', (e) => {
+        const btn = e.currentTarget;
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        if (state.theme === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+          document.getElementById('theme-icon').textContent = '☀️';
+          document.getElementById('theme-label').textContent = '暖白浅色';
+          btn.setAttribute('aria-pressed', 'true');
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+          document.getElementById('theme-icon').textContent = '🌙';
+          document.getElementById('theme-label').textContent = '暖可可深色';
+          btn.setAttribute('aria-pressed', 'false');
+        }
+      });
+
+      document.querySelectorAll('[data-tasks]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.tasks = btn.dataset.tasks;
+          document.getElementById('today-tasks-empty').style.display = state.tasks === 'empty' ? 'flex' : 'none';
+          document.getElementById('today-tasks-list').style.display = state.tasks === 'list' ? 'block' : 'none';
+          document.querySelectorAll('[data-tasks]').forEach((b) =>
+            b.setAttribute('aria-pressed', String(b === btn)),
+          );
+        });
+      });
+
+      document.querySelectorAll('.avatar-pick-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.avatar-pick-btn').forEach((b) =>
+            b.setAttribute('aria-pressed', String(b === btn)),
+          );
+          document.getElementById('sidebar-avatar').src = btn.dataset.avatar;
+          document.getElementById('sidebar-name').textContent = btn.dataset.member;
+        });
+      });
+
+      applyStyle();
+    </script>
+  </body>
+</html>

@@ -3,6 +3,7 @@ import type { TaskOccurrence, TaskRecurrence } from '@family/contracts';
 import { useAuth } from '../lib/auth';
 import { useArchiveTask, useMembers, useUpdateOccurrence, useUpdateTask } from '../lib/queries';
 import { pushToast } from '../lib/toast';
+import { avatarText } from '../lib/visuals';
 import { Button, Dialog, Input, selectClass } from './ui';
 
 const RECURRENCE_LABELS: Record<TaskRecurrence, string> = {
@@ -175,7 +176,7 @@ export function TaskDetail({ item, onClose }: { item: TaskOccurrence; onClose: (
               <option value="">先不指派，谁有空谁认领</option>
               {(members.data ?? []).map((member) => (
                 <option key={member.id} value={member.id}>
-                  {member.avatarEmoji} {member.name}
+                  {avatarText(member.avatarEmoji)} {member.name}
                 </option>
               ))}
             </select>
@@ -210,7 +211,7 @@ export function TaskDetail({ item, onClose }: { item: TaskOccurrence; onClose: (
           <dt className="text-ink-soft">重复</dt>
           <dd>{recurrenceText(item)}</dd>
           <dt className="text-ink-soft">谁来做</dt>
-          <dd>{item.assignee ? `${item.assignee.avatarEmoji} ${item.assignee.name}` : '还没人认领'}</dd>
+          <dd>{item.assignee ? `${avatarText(item.assignee.avatarEmoji)} ${item.assignee.name}` : '还没人认领'}</dd>
           {item.task.rewardPoints > 0 ? (
             <>
               <dt className="text-ink-soft">积分</dt>

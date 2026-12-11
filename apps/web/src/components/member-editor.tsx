@@ -4,7 +4,9 @@ import type { CreatedHouseholdInvitation, ManagedMember, MemberRole } from '@fam
 import { useCreateInvitation, useUpdateManagedMember } from '../lib/queries';
 import { pushToast } from '../lib/toast';
 import { copyText, selectText } from '../lib/clipboard';
+import { avatarText } from '../lib/visuals';
 import { Button, Checkbox, Dialog, Input } from './ui';
+import { AvatarPicker, MemberAvatar } from './visuals';
 
 export function memberRoleLabel(role: MemberRole) {
   if (role === 'owner') return '家庭管理员';
@@ -82,16 +84,23 @@ export function MemberEditor({
       }
     >
       <div className="flex flex-col gap-3">
-        <div className="grid grid-cols-[84px_1fr] gap-3">
+        <div>
+          <span className={label}>家庭绘本头像（点选或下方自填 emoji）</span>
+          <AvatarPicker value={avatarEmoji} onChange={setAvatarEmoji} />
+        </div>
+        <div className="grid grid-cols-[112px_1fr] gap-3">
           <label className="block">
-            <span className={label}>头像</span>
-            <Input
-              value={avatarEmoji}
-              maxLength={4}
-              aria-label="头像"
-              className="text-center text-xl"
-              onChange={(event) => setAvatarEmoji(event.target.value)}
-            />
+            <span className={label}>当前头像</span>
+            <div className="flex items-center gap-2">
+              <MemberAvatar avatar={avatarEmoji} fallback={name.slice(0, 1) || '家'} size="md" />
+              <Input
+                value={avatarEmoji}
+                maxLength={16}
+                aria-label="头像"
+                className="min-w-0 flex-1 px-2 text-center text-sm"
+                onChange={(event) => setAvatarEmoji(event.target.value)}
+              />
+            </div>
           </label>
           <label className="block">
             <span className={label}>成员名称</span>
@@ -219,7 +228,7 @@ export function InviteForm({ onClose }: { onClose: () => void }) {
       {created ? (
         <div className="flex flex-col gap-3">
           <p className="text-[13px] leading-relaxed text-ink-soft">
-            把链接发给 {created.avatarEmoji} <b>{created.memberName}</b>，或者让 TA 用手机扫下面的码，打开后设登录名和密码就进来了。
+            把链接发给 {avatarText(created.avatarEmoji)} <b>{created.memberName}</b>，或者让 TA 用手机扫下面的码，打开后设登录名和密码就进来了。
             <b>只显示这一次</b>，关掉就看不到了（服务端只存哈希）。
           </p>
           <div className="self-center rounded-xl bg-white p-3" data-join-qr>
@@ -235,16 +244,23 @@ export function InviteForm({ onClose }: { onClose: () => void }) {
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-[84px_1fr] gap-3">
+          <div>
+            <span className={label}>家庭绘本头像（点选或下方自填 emoji）</span>
+            <AvatarPicker value={avatarEmoji} onChange={setAvatarEmoji} />
+          </div>
+          <div className="grid grid-cols-[112px_1fr] gap-3">
             <label className="block">
-              <span className={label}>头像</span>
-              <Input
-                value={avatarEmoji}
-                maxLength={4}
-                aria-label="头像"
-                className="text-center text-xl"
-                onChange={(event) => setAvatarEmoji(event.target.value)}
-              />
+              <span className={label}>当前头像</span>
+              <div className="flex items-center gap-2">
+                <MemberAvatar avatar={avatarEmoji} fallback={name.slice(0, 1) || '家'} size="md" />
+                <Input
+                  value={avatarEmoji}
+                  maxLength={16}
+                  aria-label="头像"
+                  className="min-w-0 flex-1 px-2 text-center text-sm"
+                  onChange={(event) => setAvatarEmoji(event.target.value)}
+                />
+              </div>
             </label>
             <label className="block">
               <span className={label}>邀请谁</span>

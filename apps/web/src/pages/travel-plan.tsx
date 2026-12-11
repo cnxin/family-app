@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import type { TravelChecklistItem } from '@family/contracts';
+import { avatarText } from '../lib/visuals';
 import {
   TRAVEL_CATEGORY_EMOJI,
   travelDateRange,
@@ -229,7 +230,7 @@ export function TravelPlanPage() {
                 </p>
                 <p className="truncate text-[12px] text-ink-soft">
                   {item.assignedMember
-                    ? `${item.assignedMember.avatarEmoji} ${item.assignedMember.name}`
+                    ? `${avatarText(item.assignedMember.avatarEmoji)} ${item.assignedMember.name}`
                     : '没指定谁'}
                   {item.note ? ` · ${item.note}` : ''}
                 </p>

@@ -4,9 +4,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { AuthSetupStatus } from '@family/contracts';
 import { useAuth } from '../lib/auth';
 import { api, ApiError } from '../lib/api';
-import { NavIcon } from '../components/nav-icon';
 import { Button, Card, Input } from '../components/ui';
+import { BrandMark } from '../components/visuals';
 import { applyTheme, readTheme } from '../lib/theme';
+import { LOGIN_SCENE_URL } from '../lib/visuals';
 
 const MIN_PASSWORD = 8;
 
@@ -79,14 +80,17 @@ export function SetupPage() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_60%_70%_at_50%_0%,var(--color-accent-soft),transparent)] opacity-75"
       />
-      <Card className="relative w-full max-w-[408px] rounded-2xl p-6 sm:p-8">
-        <div className="flex items-center gap-3">
-          <span
+      <Card className="relative w-full max-w-[420px] overflow-hidden rounded-2xl">
+        <div className="relative h-36 overflow-hidden bg-accent-soft/40">
+          <img src={LOGIN_SCENE_URL} alt="" className="visual-art size-full object-cover" />
+          <div
             aria-hidden="true"
-            className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-on-accent shadow-[0_4px_12px_oklch(0.25_0.06_158/0.25),inset_0_1px_0_oklch(1_0_0/0.2)]"
-          >
-            <NavIcon name="brand" size={22} strokeWidth={1.85} />
-          </span>
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-surface to-transparent"
+          />
+        </div>
+        <div className="p-6 pt-3 sm:px-8 sm:pb-8">
+        <div className="flex items-center gap-3">
+          <BrandMark size="md" />
           <div>
             <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink">建立家庭空间</h1>
             <p className="mt-0.5 text-[13px] text-ink-soft">第一次使用：建好家庭和第一位管理员</p>
@@ -157,6 +161,7 @@ export function SetupPage() {
             </Button>
           </form>
         ) : null}
+        </div>
       </Card>
     </div>
   );

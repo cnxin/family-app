@@ -25,10 +25,10 @@ import {
 import { ProposalGroupCard } from '../components/agent-memory-ui';
 import { AssistantSettings } from '../components/agent-settings-ui';
 import { SoftLink } from '../components/soft-link';
-import { NavIcon } from '../components/nav-icon';
 import { QueryFailure, QueryFrame, StaleNotice } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { Button, EmptyState, Input, Page, Panel } from '../components/ui';
+import { BrandMark } from '../components/visuals';
 
 const SUGGESTIONS = [
   '今天三餐吃什么？',
@@ -188,9 +188,7 @@ export function AssistantPage() {
             <QueryFailure onRetry={() => void conversation.refetch()} />
           ) : messages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 py-10 text-center">
-              <span aria-hidden="true" className="tint-jade grid size-13 place-items-center rounded-2xl">
-                <NavIcon name="assistant" size={24} strokeWidth={1.85} />
-              </span>
+              <BrandMark size="lg" />
               <p className="text-[17.5px] font-semibold tracking-[-0.015em] text-ink">想了解家里的什么？</p>
               <p className="max-w-[420px] text-[13px] leading-relaxed text-ink-soft">
                 可以问安排、库存、片单，也可以让它先拟一条待确认的事项——写库之前一定会先问你。

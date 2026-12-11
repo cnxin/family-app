@@ -8,6 +8,7 @@ import {
 import { toNewRoute } from '../lib/routes';
 import { NavIcon, domainTint } from '../components/nav-icon';
 import { SoftLink } from '../components/soft-link';
+import { MemberAvatar } from '../components/visuals';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { EmptyState, Page, Panel, Segmented } from '../components/ui';
@@ -98,8 +99,9 @@ function Row({ activity }: { activity: HouseholdActivity }) {
         {activity.detail ? (
           <p className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-ink-soft">{activity.detail}</p>
         ) : null}
-        <p className="mt-1 text-[12px] text-ink-soft">
-          {activity.actor.avatarEmoji} {activity.actor.name} · {activityTimeLabel(activity.occurredAt)}
+        <p className="mt-1 flex items-center gap-1.5 text-[12px] text-ink-soft">
+          <MemberAvatar avatar={activity.actor.avatarEmoji} size="xs" />
+          <span>{activity.actor.name} · {activityTimeLabel(activity.occurredAt)}</span>
         </p>
       </div>
     </>

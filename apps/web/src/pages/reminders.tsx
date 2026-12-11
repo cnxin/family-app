@@ -8,6 +8,7 @@ import {
   formatSourceSchedule,
 } from '../components/reminder-form';
 import { NavIcon, domainTint } from '../components/nav-icon';
+import { MemberAvatar } from '../components/visuals';
 import {
   useCancelReminder,
   useMembers,
@@ -111,9 +112,9 @@ function ReminderRow({
               <span
                 key={one.id}
                 style={{ marginLeft: index ? -6 : 0 }}
-                className="flex size-5 items-center justify-center rounded-full bg-warm-soft text-[11px] ring-2 ring-surface"
+                className="inline-flex rounded-full ring-2 ring-surface"
               >
-                {one.member.avatarEmoji}
+                <MemberAvatar avatar={one.member.avatarEmoji} fallback={one.member.name.slice(0, 1)} size="xs" />
               </span>
             ))}
           </span>
