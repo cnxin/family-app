@@ -21,8 +21,13 @@ export const menusManifest = {
   legacyPaths: [['/order', '/eat/order'], ['/kitchen', '/eat/kitchen']],
   module: { overridable: false, hasData: { kind: 'always' } },
   events: {
-    routes: [{ prefix: '/menus' }, { prefix: '/menu-items' }],
-    queryKeys: ['menus-of-date', 'menu', 'menu-dates', 'menu-events', 'menu-inventory-preview'],
+    routes: [
+      { prefix: '/menus' },
+      { prefix: '/menu-items' },
+      { prefix: '/menu-share-requests' },
+      { prefix: '/menu-shares', emit: 'explicit' },
+    ],
+    queryKeys: ['menus-of-date', 'menu', 'menu-dates', 'menu-events', 'menu-inventory-preview', 'menu-shares'],
   },
   proposals: [{ actionType: 'menu', label: '菜单点菜' }],
   queries: [

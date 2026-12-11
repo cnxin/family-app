@@ -60,6 +60,8 @@ export function useAddMenuItems(date: string, mealType: MealType) {
       api<Menu>(`/menus/${input.menuId}/items`, { method: 'POST', body: { items: input.items } }),
     onSuccess: (menu) => {
       client.setQueryData(['menu', date, mealType], menu);
+      void client.invalidateQueries({ queryKey: ['menus-of-date', date] });
+      void client.invalidateQueries({ queryKey: ['menu-dates'] });
       void invalidateAttention(client);
     },
   });

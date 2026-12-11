@@ -254,5 +254,52 @@ export function EventLine({ event }: { event: MenuEvent }) {
   );
 }
 
+export function KitchenRejectBar({
+  item,
+  reason,
+  pending,
+  onChangeReason,
+  onConfirm,
+  onCancel,
+}: {
+  item: MenuItem;
+  reason: string;
+  pending: boolean;
+  onChangeReason: (reason: string) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const reasonRequired = item.status === 'accepted' || item.status === 'cooking';
+  return (
+    <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-30 border-t border-border bg-bg/95 backdrop-blur-xl lg:bottom-0">
+      <div className="mx-auto w-full max-w-[1160px] px-4 py-3 lg:mx-0 lg:px-8">
+        <p className="text-[13px] text-ink-soft">
+          {reasonRequired
+            ? '这道菜已经有人准备，请填写原因。'
+            : '划掉后会移出有效菜单，之后仍可恢复。'}
+        </p>
+        <div className="mt-2 flex gap-2">
+          <Input
+            autoFocus
+            value={reason}
+            placeholder={reasonRequired ? '划掉原因' : '原因（选填）'}
+            onChange={(event) => onChangeReason(event.target.value)}
+          />
+          <Button
+            className="shrink-0"
+            disabled={(reasonRequired && !reason.trim()) || pending}
+            onClick={onConfirm}
+          >
+            划掉
+          </Button>
+          <Button variant="ghost" className="shrink-0" onClick={onCancel}>
+            取消
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 
 /** 一餐一块：主厨、菜品、结束与扣库、操作历史。三餐并列，不用切换。 */

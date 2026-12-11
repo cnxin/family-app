@@ -173,6 +173,7 @@ const BUSINESS_SCRIPTS = [
   'observability',
   'smoke',
   'recipes',
+  'menu-shares',
   'calendar',
   'guests',
   'tasks',

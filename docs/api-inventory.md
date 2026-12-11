@@ -4,7 +4,7 @@
 > 用途：重构迁移时逐条对照；`--check` 模式在 CI 里保证清单与代码一致。
 > 权限列只反映装饰器（`@Public` / `@RequireCapabilities`）；标"登录"的端点仍可能在 Service 内部用 `assertCapability` 或角色判断做二次校验。
 
-共 351 个端点（POST 138 / GET 117 / PATCH 50 / DELETE 34 / PUT 12），公开端点 28 个，已定义契约 351 个。
+共 359 个端点（POST 142 / GET 119 / PATCH 50 / DELETE 36 / PUT 12），公开端点 31 个，已定义契约 359 个。
 
 | 模块 | 端点数 | 已有契约 |
 | --- | ---: | ---: |
@@ -25,7 +25,7 @@
 | locations | 17 | 17 |
 | media | 32 | 32 |
 | memories | 8 | 8 |
-| menus | 7 | 7 |
+| menus | 15 | 15 |
 | notifications | 11 | 11 |
 | points | 12 | 12 |
 | polls | 8 | 8 |
@@ -358,17 +358,25 @@
 | POST | `/memories/:id/restore` | `MemoriesController.restore` | 登录 | ✓ | `apps/api/src/memories/memories.controller.ts` |
 | GET | `/memories/:memoryId/photos/:photoId/content` | `MemoriesController.photoContent` | 公开 | ✓ | `apps/api/src/memories/memories.controller.ts` |
 
-## menus（7）
+## menus（15）
 
 | 方法 | 路径 | 处理函数 | 权限 | 契约 | 文件 |
 | --- | --- | --- | --- | :-: | --- |
 | GET | `/menu-dates` | `MenusController.dateCounts` | 登录 | ✓ | `apps/api/src/menus/menus.controller.ts` |
 | PATCH | `/menu-items/:id` | `MenusController.updateItem` | 登录 | ✓ | `apps/api/src/menus/menus.controller.ts` |
+| POST | `/menu-share-requests/:id/review` | `MenuSharesController.reviewRequest` | `place_meal_order` | ✓ | `apps/api/src/menus/menu-shares.controller.ts` |
+| GET | `/menu-shares/:token` | `MenuSharesController.publicGet` | 公开 | ✓ | `apps/api/src/menus/menu-shares.controller.ts` |
+| POST | `/menu-shares/:token/requests` | `MenuSharesController.publicSubmit` | 公开 | ✓ | `apps/api/src/menus/menu-shares.controller.ts` |
+| DELETE | `/menu-shares/:token/requests/:requestId` | `MenuSharesController.publicWithdraw` | 公开 | ✓ | `apps/api/src/menus/menu-shares.controller.ts` |
 | GET | `/menus` | `MenusController.get` | 登录 | ✓ | `apps/api/src/menus/menus.controller.ts` |
 | PATCH | `/menus/:id/chef` | `MenusController.assignChef` | `update_meal_status` | ✓ | `apps/api/src/menus/menus.controller.ts` |
 | POST | `/menus/:id/complete` | `MenusController.complete` | `update_meal_status` | ✓ | `apps/api/src/menus/menus.controller.ts` |
 | GET | `/menus/:id/events` | `MenusController.events` | 登录 | ✓ | `apps/api/src/menus/menus.controller.ts` |
 | POST | `/menus/:id/items` | `MenusController.addItems` | `place_meal_order` | ✓ | `apps/api/src/menus/menus.controller.ts` |
+| GET | `/menus/shares` | `MenuSharesController.list` | 登录 | ✓ | `apps/api/src/menus/menu-shares.controller.ts` |
+| POST | `/menus/shares` | `MenuSharesController.create` | `place_meal_order` | ✓ | `apps/api/src/menus/menu-shares.controller.ts` |
+| DELETE | `/menus/shares/:id` | `MenuSharesController.revoke` | `place_meal_order` | ✓ | `apps/api/src/menus/menu-shares.controller.ts` |
+| POST | `/menus/shares/:id/accept-all` | `MenuSharesController.acceptAll` | `place_meal_order` | ✓ | `apps/api/src/menus/menu-shares.controller.ts` |
 
 ## notifications（11）
 

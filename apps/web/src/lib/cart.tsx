@@ -9,6 +9,7 @@ import { defaultMealType, todayISO } from './queries';
 export interface CartEntry {
   dish: Dish;
   note: string;
+  recipeVariantId?: string;
 }
 
 interface Cart {
@@ -16,8 +17,9 @@ interface Cart {
   mealType: MealType;
   entries: CartEntry[];
   setTarget: (date: string, mealType: MealType) => void;
-  add: (dish: Dish, note?: string) => void;
+  add: (dish: Dish, note?: string, recipeVariantId?: string) => void;
   setNote: (dishId: string, note: string) => void;
+  setVariant: (dishId: string, recipeVariantId: string | undefined) => void;
   remove: (dishId: string) => void;
   clear: () => void;
   has: (dishId: string) => boolean;
@@ -35,17 +37,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setMealType(nextMeal);
   }, []);
 
-  const add = useCallback((dish: Dish, note = '') => {
+  const add = useCallback((dish: Dish, note = '', recipeVariantId?: string) => {
     setEntries((current) =>
       current.some((entry) => entry.dish.id === dish.id)
         ? current
-        : [...current, { dish, note }],
+        : [...current, { dish, note, recipeVariantId }],
     );
   }, []);
 
   const setNote = useCallback((dishId: string, note: string) => {
     setEntries((current) =>
       current.map((entry) => (entry.dish.id === dishId ? { ...entry, note } : entry)),
+    );
+  }, []);
+
+  const setVariant = useCallback((dishId: string, recipeVariantId: string | undefined) => {
+    setEntries((current) =>
+      current.map((entry) =>
+        entry.dish.id === dishId ? { ...entry, recipeVariantId } : entry,
+      ),
     );
   }, []);
 
@@ -60,8 +70,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ date, mealType, entries, setTarget, add, setNote, remove, clear, has }),
-    [date, mealType, entries, setTarget, add, setNote, remove, clear, has],
+    () => ({ date, mealType, entries, setTarget, add, setNote, setVariant, remove, clear, has }),
+    [date, mealType, entries, setTarget, add, setNote, setVariant, remove, clear, has],
   );
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

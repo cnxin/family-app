@@ -3,6 +3,7 @@ export * from './household';
 export * from './assistant';
 export * from './recipes';
 export * from './menus';
+export * from './menu-shares';
 export * from './inventory';
 export * from './inventory-ledger';
 export * from './points';
@@ -53,6 +54,7 @@ import {
   MemberDishSkill,
 } from './recipes';
 import { Menu, MenuItem, MenuEvent, SmartMenuPlan, SmartMenuCandidate } from './menus';
+import { MenuShareLink, MenuShareRequest } from './menu-shares';
 import { InventoryItem, InventoryBatch } from './inventory';
 import { InventoryTransaction, InventoryBatchMovement } from './inventory-ledger';
 import { PointsAccount, PointsLedger, Reward, RewardRedemption } from './points';
@@ -249,4 +251,6 @@ export const ALL_ENTITIES = [
   AgentActionProposal,
   SmartMenuPlan,
   SmartMenuCandidate,
+  MenuShareLink,
+  MenuShareRequest,
 ];

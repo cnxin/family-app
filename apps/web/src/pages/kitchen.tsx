@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { MemberProfile, Menu, MenuItem } from '@family/contracts';
 import { Link } from 'react-router-dom';
+import { MemberAvatar } from '../components/visuals';
 import {
   MEAL_LABELS,
   todayISO,
@@ -17,9 +18,18 @@ import { pushToast } from '../lib/toast';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { useAuth } from '../lib/auth';
-import { Button, Card, EmptyState, Input, Page, Panel } from '../components/ui';
+import { Button, Card, EmptyState, Page, Panel } from '../components/ui';
+import { MenuPosterDialog } from '../components/menu-poster-dialog';
+import { MenuShareDialog } from '../components/menu-share-dialog';
+import { PendingShareRequests } from '../components/pending-share-requests';
 import type { ItemAction } from '../components/kitchen-item';
-import { actionsFor, StatusChip, ItemDetail, EventLine } from '../components/kitchen-item';
+import {
+  actionsFor,
+  StatusChip,
+  ItemDetail,
+  EventLine,
+  KitchenRejectBar,
+} from '../components/kitchen-item';
 
 const MEAL_DOT = { breakfast: 'bg-warm/80', lunch: 'bg-accent/85', dinner: 'bg-ink-soft/70' } as const;
 
@@ -77,8 +87,8 @@ function MealSection({
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/70 bg-muted/20 px-4 py-3">
           <span className="text-[12px] font-medium text-ink-soft">本餐主厨</span>
-          <span className="rounded-full bg-surface px-2.5 py-0.5 text-[13px] font-medium ring-1 ring-inset ring-border/75">
-            {menu.chef ? `${menu.chef.avatarEmoji} ${menu.chef.name}` : '未指定'}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-surface py-0.5 pl-1.5 pr-2.5 text-[13px] font-medium ring-1 ring-inset ring-border/75">
+            {menu.chef ? <><MemberAvatar avatar={menu.chef.avatarEmoji} size="xs" /><span>{menu.chef.name}</span></> : <span className="px-1">未指定</span>}
           </span>
           {!locked ? (
             <div className="ml-auto flex flex-wrap gap-1.5">
@@ -103,7 +113,7 @@ function MealSection({
                         : 'border-border/85 bg-surface text-ink-soft hover:bg-muted')
                     }
                   >
-                    <span>{member.avatarEmoji}</span>
+                    <MemberAvatar avatar={member.avatarEmoji} size="xs" />
                     {member.name}
                   </button>
                 );
@@ -258,6 +268,8 @@ export function KitchenPage() {
   const today = todayISO();
   const { date, setDate, locate } = useMealDeepLink(today);
   const [rejecting, setRejecting] = useState<{ item: MenuItem; reason: string } | null>(null);
+  const [posterOpen, setPosterOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const menus = useMenusOfDate(date);
   useEffect(() => {
@@ -269,9 +281,6 @@ export function KitchenPage() {
 
   const memberId = session?.member.id ?? '';
   const anyItems = (menus.data ?? []).some((menu) => menu.items.length > 0);
-  // 已有人准备的菜，后端要求填原因；待认领的菜原因选填
-  const reasonRequired =
-    rejecting?.item.status === 'accepted' || rejecting?.item.status === 'cooking';
 
   return (
     <Page
@@ -279,6 +288,21 @@ export function KitchenPage() {
       subtitle="分配主厨、认领菜品并查看进度"
       actions={
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            className="h-9 px-3 text-[13px]"
+            onClick={() => setShareOpen(true)}
+          >
+            分享点菜
+          </Button>
+          <Button
+            variant="outline"
+            className="h-9 px-3 text-[13px]"
+            disabled={!anyItems}
+            onClick={() => setPosterOpen(true)}
+          >
+            导出菜单图
+          </Button>
           <Button
             variant="outline"
             className="h-9 px-3 text-[13px]"
@@ -305,20 +329,23 @@ export function KitchenPage() {
         </div>
       }
       toolbar={
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
-            aria-label="选择日期"
-            value={date}
-            onChange={(event) => event.target.value && setDate(event.target.value)}
-            className="h-9 rounded-lg border border-border bg-surface px-2 text-[13px] text-ink hover:border-ink-soft/40 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
-          />
-          {date === today ? null : (
-            <Button variant="ghost" className="h-9 px-2 text-[13px]" onClick={() => setDate(today)}>
-              回今天
-            </Button>
-          )}
-        </div>
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              aria-label="选择日期"
+              value={date}
+              onChange={(event) => event.target.value && setDate(event.target.value)}
+              className="h-9 rounded-lg border border-border bg-surface px-2 text-[13px] text-ink hover:border-ink-soft/40 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+            />
+            {date === today ? null : (
+              <Button variant="ghost" className="h-9 px-2 text-[13px]" onClick={() => setDate(today)}>
+                回今天
+              </Button>
+            )}
+          </div>
+          <PendingShareRequests date={date} />
+        </>
       }
     >
       <Panel className="bg-muted/20 p-3.5 sm:p-4">
@@ -344,44 +371,37 @@ export function KitchenPage() {
       </Panel>
 
       {rejecting ? (
-        <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-30 border-t border-border bg-bg/95 backdrop-blur-xl lg:bottom-0">
-          <div className="mx-auto w-full max-w-[1160px] px-4 lg:mx-0 lg:px-8 py-3">
-            <p className="text-[13px] text-ink-soft">
-              {reasonRequired
-                ? '这道菜已经有人准备，请填写原因。'
-                : '划掉后会移出有效菜单，之后仍可恢复。'}
-            </p>
-            <div className="mt-2 flex gap-2">
-              <Input
-                autoFocus
-                value={rejecting.reason}
-                placeholder={reasonRequired ? '划掉原因' : '原因（选填）'}
-                onChange={(event) => setRejecting({ ...rejecting, reason: event.target.value })}
-              />
-              <Button
-                className="shrink-0"
-                disabled={(reasonRequired && !rejecting.reason.trim()) || updateItem.isPending}
-                onClick={() =>
-                  updateItem.mutate(
-                    {
-                      id: rejecting.item.id,
-                      body: {
-                        status: 'rejected',
-                        ...(rejecting.reason.trim() ? { reason: rejecting.reason.trim() } : {}),
-                      },
-                    },
-                    { onSuccess: () => setRejecting(null) },
-                  )
-                }
-              >
-                划掉
-              </Button>
-              <Button variant="ghost" className="shrink-0" onClick={() => setRejecting(null)}>
-                取消
-              </Button>
-            </div>
-          </div>
-        </div>
+        <KitchenRejectBar
+          item={rejecting.item}
+          reason={rejecting.reason}
+          pending={updateItem.isPending}
+          onChangeReason={(reason) => setRejecting({ ...rejecting, reason })}
+          onConfirm={() =>
+            updateItem.mutate(
+              {
+                id: rejecting.item.id,
+                body: {
+                  status: 'rejected',
+                  ...(rejecting.reason.trim() ? { reason: rejecting.reason.trim() } : {}),
+                },
+              },
+              { onSuccess: () => setRejecting(null) },
+            )
+          }
+          onCancel={() => setRejecting(null)}
+        />
+      ) : null}
+
+      {posterOpen ? (
+        <MenuPosterDialog
+          date={date}
+          initialScope="day"
+          dayMenus={menus.data ?? []}
+          onClose={() => setPosterOpen(false)}
+        />
+      ) : null}
+      {shareOpen ? (
+        <MenuShareDialog date={date} onClose={() => setShareOpen(false)} />
       ) : null}
     </Page>
   );

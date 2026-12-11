@@ -2,6 +2,7 @@
 export * from './tasks';
 export * from './households';
 export * from './menus';
+export * from './menu-shares';
 export * from './shopping';
 export * from './inventory';
 export * from './calendar';

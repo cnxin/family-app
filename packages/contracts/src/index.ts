@@ -14,6 +14,7 @@ export * from './recipes';
 export * from './shopping';
 export * from './inventory';
 export * from './menus';
+export * from './menu-shares';
 export * from './notifications';
 export * from './activities';
 export * from './auth';
@@ -62,6 +63,7 @@ import { calendar } from './calendar';
 import { dishes } from './dishes';
 import { inventory } from './inventory';
 import { menus } from './menus';
+import { menuShares } from './menu-shares';
 import { notifications } from './notifications';
 import { points } from './points';
 import { polls } from './polls';
@@ -82,6 +84,7 @@ export const contracts = {
   shopping,
   inventory,
   menus,
+  menuShares,
   notifications,
   activities,
   auth,

@@ -47,3 +47,49 @@ export function selectText(element: Element | null) {
   selection?.removeAllRanges();
   selection?.addRange(range);
 }
+
+export function canCopyImage(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.isSecureContext &&
+    typeof navigator !== 'undefined' &&
+    Boolean(navigator.clipboard?.write) &&
+    typeof ClipboardItem !== 'undefined'
+  );
+}
+
+export async function copyImageBlob(blob: Blob): Promise<boolean> {
+  if (!canCopyImage()) return false;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function canShareFiles(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.isSecureContext) return false;
+    if (typeof navigator === 'undefined' || !navigator.canShare || !navigator.share) return false;
+    const probe = new File([new Uint8Array([1])], 'probe.png', { type: 'image/png' });
+    return navigator.canShare({ files: [probe] });
+  } catch {
+    return false;
+  }
+}
+
+export async function shareImageFile(
+  file: File,
+  title: string,
+  text: string,
+): Promise<'shared' | 'cancelled' | 'failed'> {
+  if (!canShareFiles()) return 'failed';
+  try {
+    await navigator.share({ title, text, files: [file] });
+    return 'shared';
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled';
+    return 'failed';
+  }
+}

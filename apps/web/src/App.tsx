@@ -47,6 +47,7 @@ const MediaSettingsPage = lazyPage(() => import('./pages/media-settings'), 'Medi
 const TravelPlanPage = lazyPage(() => import('./pages/travel-plan'), 'TravelPlanPage');
 const AssetDetailPage = lazyPage(() => import('./pages/asset-detail'), 'AssetDetailPage');
 const GuestInvitationPage = lazyPage(() => import('./pages/guest-invitation'), 'GuestInvitationPage');
+const MenuSharePage = lazyPage(() => import('./pages/menu-share'), 'MenuSharePage');
 const ProfilePage = lazyPage(() => import('./pages/profile'), 'ProfilePage');
 const AssistantPage = lazyPage(() => import('./pages/assistant'), 'AssistantPage');
 const AgentMemoriesPage = lazyPage(() => import('./pages/agent-memories'), 'AgentMemoriesPage');
@@ -102,12 +103,13 @@ export function App() {
   const { session, ready } = useAuth();
   const { pathname } = useLocation();
 
-  // 公开邀请页在登录闸门之前：访客没有家庭账号，既不该被弹到登录页，也不用等鉴权就绪。
-  if (pathname.startsWith('/guest/')) {
+  // 公开邀请页与点菜分享页在登录闸门之前：亲友没有家庭账号，既不该被弹到登录页，也不用等鉴权就绪。
+  if (pathname.startsWith('/guest/') || pathname.startsWith('/share/menu/')) {
     return (
       <Suspense fallback={<PageFallback />}>
         <Routes>
           <Route path="/guest/:token" element={<GuestInvitationPage />} />
+          <Route path="/share/menu/:token" element={<MenuSharePage />} />
         </Routes>
       </Suspense>
     );
