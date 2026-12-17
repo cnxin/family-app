@@ -46,6 +46,7 @@ describe('attentionCopy', () => {
     ['inventory', 'expiry', '/house/inventory', '看库存'],
     ['polls', 'vote', '/schedule/polls?pollId=00000000-0000-4000-8000-000000000001', '去投票'],
     ['points', 'redemption', '/house/points?redemptionId=00000000-0000-4000-8000-000000000001', '去审批'],
+    ['points', 'task-approval', '/house/points?taskApprovalId=00000000-0000-4000-8000-000000000001', '去确认'],
     ['finance', 'budget', '/house/finance', '看预算'],
     ['backups', 'backup', '/house/backups', '看备份'],
   ])('maps %s/%s to an actionable route', (domain, kind, path, actionLabel) => {
@@ -68,11 +69,12 @@ const cases: Case[] = [
   { domain: 'inventory', kind: 'expiry', name: '牛奶', single: '牛奶 3 天后过期', plural: '3 样快过期' },
   { domain: 'polls', kind: 'vote', name: '周末去哪', single: '「周末去哪」还没投，3 天后截止', plural: '3 个投票等你' },
   { domain: 'points', kind: 'redemption', name: '妈妈', single: '妈妈的兑换等你审批', plural: '3 个兑换等你审批' },
+  { domain: 'points', kind: 'task-approval', name: '洗碗', single: '「洗碗」的任务积分等你确认', plural: '3 个任务积分等你确认' },
   { domain: 'finance', kind: 'budget', name: '餐饮', single: '餐饮本月预算超了', plural: '3 个分类超预算了' },
   { domain: 'backups', kind: 'backup', name: '备份', single: '备份需要看一下', plural: '备份有 3 件事要看一下' },
 ];
 
-const noDueKinds = new Set(['meal-request', 'redemption', 'budget', 'backup']);
+const noDueKinds = new Set(['meal-request', 'redemption', 'task-approval', 'budget', 'backup']);
 
 describe('attentionCopy：逐域的单件与合并说法', () => {
   for (const c of cases) {
@@ -107,6 +109,9 @@ describe('attentionCopy：逐域的单件与合并说法', () => {
     expect(
       attentionCopy(item({ domain: 'guests', kind: 'menu', kinds: ['menu', 'meal-request'], count: 2, entity: undefined })).title,
     ).toBe('2 件访客的事要处理');
+    expect(
+      attentionCopy(item({ domain: 'points', kind: 'redemption', kinds: ['redemption', 'task-approval'], count: 2, entity: undefined })).title,
+    ).toBe('2 笔积分审批等你处理');
   });
 
   it('智能家居三条：按 kind 说人话，按钮一步到位（H3 E5）', () => {

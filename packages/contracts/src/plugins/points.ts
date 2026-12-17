@@ -16,8 +16,13 @@ export const pointsManifest = {
     hasData: { kind: 'tables', tables: [{ table: 'points_ledger' }, { table: 'rewards' }] },
   },
   events: {
-    routes: [{ prefix: '/points' }, { prefix: '/rewards' }, { prefix: '/reward-redemptions' }],
-    queryKeys: ['rewards', 'reward-redemptions', 'points-accounts', 'points-ledger'],
+    routes: [
+      { prefix: '/points' },
+      { prefix: '/rewards' },
+      { prefix: '/reward-redemptions' },
+      { prefix: '/task-points-approvals', domains: ['points', 'tasks', 'calendar'] },
+    ],
+    queryKeys: ['rewards', 'reward-redemptions', 'task-points-approvals', 'points-accounts', 'points-ledger'],
   },
   attention: {
     label: '积分',
@@ -26,6 +31,7 @@ export const pointsManifest = {
     path: '/house/points',
     order: 6,
     mergedTitle: '{n} 个兑换等你审批',
+    mixedTitle: '{n} 笔积分审批等你处理',
     kinds: [
       {
         kind: 'redemption',
@@ -34,6 +40,15 @@ export const pointsManifest = {
         path: '/house/points?redemptionId={id}',
         capability: 'manage_points',
         title: '{name}的兑换等你审批',
+      },
+      {
+        kind: 'task-approval',
+        server: 'points.task-approval',
+        actionLabel: '去确认',
+        path: '/house/points?taskApprovalId={id}',
+        capability: 'manage_points',
+        title: '「{name}」的任务积分等你确认',
+        mergedTitle: '{n} 个任务积分等你确认',
       },
     ],
   },

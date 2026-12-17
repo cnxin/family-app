@@ -212,6 +212,7 @@ try {
     recurrence: 'once',
     defaultAssigneeId: helperSession.member.id,
     rewardPoints: 10,
+    requiresPointsApproval: false,
   });
   const pointDone = await request(`/tasks/${pointTask.body.data.id}/instances/${today}`, helperSession.accessToken, 'PATCH', {
     status: 'done',

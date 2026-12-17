@@ -83,6 +83,7 @@ export function presentOccurrence(
     canUpdate:
       canManageTask || assigneeId == null || assigneeId === user.memberId,
     pointsAwarded: Boolean(instance?.pointsLedgerId),
+    pointsApprovalStatus: instance?.pointsApprovalStatus ?? null,
     task: {
       id: task.id,
       title: task.title,
@@ -96,6 +97,7 @@ export function presentOccurrence(
       defaultAssigneeId: task.defaultAssigneeId,
       defaultAssignee: task.defaultAssignee,
       rewardPoints: task.rewardPoints,
+      requiresPointsApproval: task.requiresPointsApproval,
       isArchived: task.isArchived,
       createdAt: task.createdAt,
       updatedAt: task.updatedAt,

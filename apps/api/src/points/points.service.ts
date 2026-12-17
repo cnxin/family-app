@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
 import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
 import {
@@ -10,7 +10,14 @@ import {
   type TaskCompletedHookPayload,
   type TaskUncompletedHookPayload,
 } from '@family/contracts';
-import { HouseholdTaskInstance, Member, PointsAccount, PointsLedger } from '../entities';
+import {
+  HouseholdTaskInstance,
+  Member,
+  Notification,
+  PointsAccount,
+  PointsLedger,
+  TaskPointsApproval,
+} from '../entities';
 import { normalizedText } from '@family/shared';
 import { applyDelta, reverseEntry, lockedTaskInstance } from './points.ledger';
 
@@ -128,7 +135,7 @@ export class PointsService {
     return this.findLedger(entry.id, user.householdId);
   }
 
-  /** 订阅 tasks.completed（J1b）：在任务的事务里记积分，并把积分版本 / 流水 id 记回任务实例。 */
+  /** 订阅 tasks.completed（J1b）：需审批时记入待确认列表，免审时直接发积分。 */
   async awardTaskCompletion(manager: EntityManager, payload: TaskCompletedHookPayload) {
     if (payload.rewardPoints <= 0) return null;
     const user = payload.actor as JwtUser;
@@ -136,6 +143,72 @@ export class PointsService {
     const task = { id: payload.taskId, title: payload.title, rewardPoints: payload.rewardPoints };
     const instance = await lockedTaskInstance(manager, payload);
     const version = instance.pointsAwardVersion + 1;
+
+    if (payload.requiresPointsApproval !== false) {
+      const approvals = manager.getRepository(TaskPointsApproval);
+      const approval = await approvals.save(
+        approvals.create({
+          householdId: user.householdId,
+          taskId: task.id,
+          instanceId: instance.id,
+          dueDate: instance.dueDate,
+          taskTitle: task.title,
+          rewardPoints: task.rewardPoints,
+          memberId,
+          completedById: user.memberId,
+          status: 'pending',
+          submissionIdempotencyKey: `task:${instance.id}:submit:${version}`,
+          creditLedgerId: null,
+          handledById: null,
+          handledAt: null,
+          decisionNote: null,
+          resolutionIdempotencyKey: null,
+          restoreLedgerId: null,
+        }),
+      );
+      instance.pointsAwardVersion = version;
+      instance.pointsLedgerId = null;
+      instance.pointsApprovalStatus = 'pending';
+      await manager.getRepository(HouseholdTaskInstance).save(instance);
+
+      const member = await manager.getRepository(Member).findOneBy({
+        id: memberId,
+        householdId: user.householdId,
+      });
+      const managers = await manager.getRepository(Member).find({
+        where: {
+          householdId: user.householdId,
+          role: In(['owner', 'admin']),
+          disabledAt: IsNull(),
+        },
+      });
+      const notifications = manager.getRepository(Notification);
+      for (const recipient of managers) {
+        if (recipient.id === user.memberId) continue;
+        await notifications.save(
+          notifications.create({
+            householdId: user.householdId,
+            recipientId: recipient.id,
+            module: 'points',
+            type: 'task_points_pending',
+            sourceId: approval.id,
+            title: `${member?.name ?? user.name}完成了「${task.title}」，待确认 +${task.rewardPoints} 分`.slice(0, 160),
+            body: instance.dueDate,
+            targetPath: `/house/points?taskApprovalId=${approval.id}`,
+          }),
+        );
+      }
+      await recordActivity(manager, user, {
+        module: 'points',
+        action: 'task_points_submitted',
+        summary: `完成「${task.title}」，待管理员确认 ${task.rewardPoints} 积分`,
+        subjectMemberId: memberId,
+        targetPath: `/house/points?taskApprovalId=${approval.id}`,
+        metadata: { taskId: task.id, approvalId: approval.id, rewardPoints: task.rewardPoints },
+      });
+      return null;
+    }
+
     const result = await applyDelta(manager, {
       householdId: user.householdId,
       memberId,
@@ -149,6 +222,7 @@ export class PointsService {
     });
     instance.pointsAwardVersion = version;
     instance.pointsLedgerId = result.entry.id;
+    instance.pointsApprovalStatus = 'approved';
     await manager.getRepository(HouseholdTaskInstance).save(instance);
     await recordActivity(manager, user, {
       module: 'points',
@@ -161,12 +235,39 @@ export class PointsService {
     return result.entry;
   }
 
-  /** 订阅 tasks.uncompleted（J1b）：在任务的事务里冲销这次完成记的积分。 */
+  /** 订阅 tasks.uncompleted（J1b）：取消待确认审批单，或冲销已发积分。 */
   async reverseTaskAward(manager: EntityManager, payload: TaskUncompletedHookPayload) {
     const user = payload.actor as JwtUser;
     const task = { id: payload.taskId, title: payload.title, rewardPoints: payload.rewardPoints };
     const instance = await lockedTaskInstance(manager, payload);
-    if (!instance.pointsLedgerId) return null;
+    const approvals = manager.getRepository(TaskPointsApproval);
+
+    if (instance.pointsApprovalStatus === 'pending' && !instance.pointsLedgerId) {
+      const pending = await approvals.findOneBy({
+        householdId: user.householdId,
+        instanceId: instance.id,
+        status: 'pending',
+      });
+      if (pending) {
+        pending.status = 'cancelled';
+        pending.handledById = user.memberId;
+        pending.handledAt = new Date();
+        pending.resolutionIdempotencyKey = `task:${instance.id}:cancel:${instance.pointsAwardVersion}`;
+        await approvals.save(pending);
+      }
+      instance.pointsApprovalStatus = null;
+      await manager.getRepository(HouseholdTaskInstance).save(instance);
+      return null;
+    }
+
+    if (!instance.pointsLedgerId) {
+      if (instance.pointsApprovalStatus !== null) {
+        instance.pointsApprovalStatus = null;
+        await manager.getRepository(HouseholdTaskInstance).save(instance);
+      }
+      return null;
+    }
+
     const original = await manager.getRepository(PointsLedger).findOneByOrFail({
       id: instance.pointsLedgerId,
       householdId: user.householdId,
@@ -178,7 +279,17 @@ export class PointsService {
       `task:${instance.id}:reverse:${instance.pointsAwardVersion}`,
       `恢复任务「${task.title}」并撤销积分`,
     );
+    const approved = await approvals.findOneBy({
+      householdId: user.householdId,
+      creditLedgerId: original.id,
+    });
+    if (approved && approved.status === 'approved') {
+      approved.status = 'reversed';
+      approved.restoreLedgerId = result.entry.id;
+      await approvals.save(approved);
+    }
     instance.pointsLedgerId = null;
+    instance.pointsApprovalStatus = null;
     await manager.getRepository(HouseholdTaskInstance).save(instance);
     await recordActivity(manager, user, {
       module: 'points',

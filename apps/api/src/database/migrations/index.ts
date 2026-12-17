@@ -85,6 +85,7 @@ import { AddSubscriptionRenewalCycle1785232300000 } from './1785232300000-add-su
 import { AddFinanceBalanceAdjustments1785234800000 } from './1785234800000-add-finance-balance-adjustments';
 import { AddAgentVisionModel1785234900000 } from './1785234900000-add-agent-vision-model';
 import { AddMenuShares1785235000000 } from './1785235000000-add-menu-shares';
+import { AddRewardImageAndTaskPointsApprovals1785235100000 } from './1785235100000-add-reward-image-and-task-points-approvals';
 
 export const ALL_MIGRATIONS = [
   InitialSchema1785226400000,
@@ -174,4 +175,5 @@ export const ALL_MIGRATIONS = [
   AddFinanceBalanceAdjustments1785234800000,
   AddAgentVisionModel1785234900000,
   AddMenuShares1785235000000,
+  AddRewardImageAndTaskPointsApprovals1785235100000,
 ];

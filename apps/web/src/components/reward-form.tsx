@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { PointsAccount, Reward } from '@family/contracts';
+import { uploadErrorMessage, uploadPhoto } from '../lib/api';
 import { idempotencyKey, useAdjustPoints, useUpsertReward } from '../lib/queries';
 import { pushToast } from '../lib/toast';
 import { avatarText } from '../lib/visuals';
@@ -10,13 +11,29 @@ const label = 'mb-1 block text-[12px] text-ink-soft';
 /** 新建 / 编辑家庭奖励。规则照旧客户端：积分是 1～1000000 的整数，停用只在编辑时能改。 */
 export function RewardForm({ editing, onClose }: { editing: Reward | null; onClose: () => void }) {
   const save = useUpsertReward();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(editing?.name ?? '');
   const [description, setDescription] = useState(editing?.description ?? '');
+  const [imageUrl, setImageUrl] = useState(editing?.imageUrl ?? '');
+  const [uploading, setUploading] = useState(false);
   const [cost, setCost] = useState(String(editing?.cost ?? 20));
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
   const [message, setMessage] = useState<string | null>(null);
 
+  async function pickImage(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    try {
+      setImageUrl(await uploadPhoto(file));
+    } catch (error) {
+      pushToast(uploadErrorMessage(error, '图片没传上去，再试一次'), undefined, 'error');
+    } finally {
+      setUploading(false);
+    }
+  }
+
   function submit() {
+    if (uploading) return;
     const points = Number(cost);
     if (!name.trim()) return setMessage('先给奖励起个名字');
     if (!Number.isInteger(points) || points < 1 || points > 1_000_000) {
@@ -29,6 +46,7 @@ export function RewardForm({ editing, onClose }: { editing: Reward | null; onClo
         body: {
           name: name.trim(),
           description: description.trim() || null,
+          imageUrl: imageUrl.trim() || null,
           cost: points,
           ...(editing ? { isActive } : {}),
         },
@@ -50,7 +68,7 @@ export function RewardForm({ editing, onClose }: { editing: Reward | null; onClo
       footer={
         <div className="flex flex-col gap-2">
           {message ? <p className="text-[13px] text-danger">{message}</p> : null}
-          <Button className="w-full" disabled={save.isPending} onClick={submit}>
+          <Button className="w-full" disabled={save.isPending || uploading} onClick={submit}>
             {save.isPending ? '保存中…' : '保存奖励'}
           </Button>
         </div>
@@ -91,6 +109,42 @@ export function RewardForm({ editing, onClose }: { editing: Reward | null; onClo
             className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-soft/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
           />
         </label>
+        <div>
+          <span className={label}>奖励图片（选填）</span>
+          <div className="flex items-center gap-3">
+            <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted text-xl ring-1 ring-inset ring-border/60">
+              {imageUrl ? (
+                <img src={imageUrl} alt={name || '奖励图片'} className="size-full object-cover" />
+              ) : (
+                <span aria-hidden="true">🎁</span>
+              )}
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              aria-label="选择奖励图片"
+              className="hidden"
+              onChange={(event) => {
+                void pickImage(event.target.files?.[0]);
+                event.target.value = '';
+              }}
+            />
+            <Button
+              variant="outline"
+              className="h-9 px-3 text-[13px]"
+              disabled={uploading}
+              onClick={() => fileRef.current?.click()}
+            >
+              {uploading ? '上传中…' : imageUrl ? '换一张' : '选图片'}
+            </Button>
+            {imageUrl ? (
+              <Button variant="ghost" className="h-9 px-2 text-[13px]" onClick={() => setImageUrl('')}>
+                去掉
+              </Button>
+            ) : null}
+          </div>
+        </div>
         {editing ? (
           <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5">
             <Checkbox

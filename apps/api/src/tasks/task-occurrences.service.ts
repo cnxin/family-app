@@ -120,6 +120,7 @@ export class TaskOccurrencesService {
             dueDate: instance.dueDate,
             title: task.title,
             rewardPoints: task.rewardPoints,
+            requiresPointsApproval: task.requiresPointsApproval,
             memberId: instance.assigneeId ?? user.memberId,
             completedAt: instance.resolvedAt!,
             actor: user,

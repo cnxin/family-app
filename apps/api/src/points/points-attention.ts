@@ -13,17 +13,24 @@ import {
 @Injectable()
 export class PointsRedemptionAttentionRule implements AttentionSource {
   readonly domain = 'points' as const;
-  readonly kinds = ['redemption'] as const;
+  readonly kinds = ['redemption', 'task-approval'] as const;
 
   constructor(private readonly db: DataSource) {}
 
   run({ householdId }: AttentionRuleContext) {
-    return this.db.query<AttentionCandidate[]>(`
+    return this.db.query<AttentionCandidate[]>(
+      `
       SELECT 'points' AS domain, 'redemption' AS kind,
              r.id, r."rewardName" AS name, NULL::text AS "dueOn", false AS overdue
         FROM reward_redemptions r
        WHERE r."householdId" = $1
-         AND r.status = 'pending'`,
+         AND r.status = 'pending'
+      UNION ALL
+      SELECT 'points' AS domain, 'task-approval' AS kind,
+             a.id, a."taskTitle" AS name, NULL::text AS "dueOn", false AS overdue
+        FROM task_points_approvals a
+       WHERE a."householdId" = $1
+         AND a.status = 'pending'`,
       [householdId],
     );
   }

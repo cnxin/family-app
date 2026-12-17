@@ -97,6 +97,7 @@ try {
     recurrence: 'once',
     defaultAssigneeId: helperId,
     rewardPoints: 20,
+    requiresPointsApproval: false,
   });
   assert(task.status === 201, '管理员建了一个 20 分、分给妈妈的任务');
   const taskId = task.data.id;

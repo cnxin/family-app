@@ -142,15 +142,44 @@ try {
   const reward = await request('/rewards', owner.accessToken, 'POST', {
     name: `积分回归奖励-${randomUUID().slice(0, 8)}`,
     description: '用于验证兑换完整状态机',
+    imageUrl: '/uploads/reward-cover-demo.png',
     cost: 40,
+  });
+  const badImageReward = await request('/rewards', owner.accessToken, 'POST', {
+    name: `非法图片奖励-${randomUUID().slice(0, 8)}`,
+    imageUrl: 'javascript:alert(1)',
+    cost: 10,
   });
   const expensive = await request('/rewards', owner.accessToken, 'POST', {
     name: `高积分奖励-${randomUUID().slice(0, 8)}`,
     cost: 1000,
   });
   assert(
-    reward.status === 201 && expensive.status === 201,
-    '管理员可以创建家庭奖励并设置兑换积分',
+    reward.status === 201 &&
+      reward.data.imageUrl === '/uploads/reward-cover-demo.png' &&
+      badImageReward.status === 400 &&
+      expensive.status === 201 &&
+      expensive.data.imageUrl === null,
+    '管理员可以创建带图片的家庭奖励且非法图片链接被拒绝',
+  );
+  const clearedImage = await request(
+    `/rewards/${expensive.data.id}`,
+    owner.accessToken,
+    'PATCH',
+    { imageUrl: '/uploads/temp-reward.jpg' },
+  );
+  const removedImage = await request(
+    `/rewards/${expensive.data.id}`,
+    owner.accessToken,
+    'PATCH',
+    { imageUrl: null },
+  );
+  assert(
+    clearedImage.status === 200 &&
+      clearedImage.data.imageUrl === '/uploads/temp-reward.jpg' &&
+      removedImage.status === 200 &&
+      removedImage.data.imageUrl === null,
+    '管理员可以更换或清空家庭奖励图片',
   );
 
   // 以下三条守的是请求校验管道（points 已从 class-validator DTO 换成契约 schema）。
@@ -301,11 +330,12 @@ try {
     rewardPoints: 10,
   });
   const task = await request('/tasks', owner.accessToken, 'POST', {
-    title: '积分回归任务',
+    title: '积分免审回归任务',
     startsOn: TASK_DATE,
     recurrence: 'once',
     defaultAssigneeId: member.member.id,
     rewardPoints: 30,
+    requiresPointsApproval: false,
   });
   const completed = await request(
     `/tasks/${task.data.id}/instances/${TASK_DATE}`,
@@ -322,10 +352,11 @@ try {
   assert(
     forbiddenPointTask.status === 403 &&
       task.status === 201 &&
+      task.data.requiresPointsApproval === false &&
       completed.data.pointsAwarded === true &&
       duplicateComplete.data.pointsAwarded === true &&
       (await balance(member.accessToken, member.member.id)) === 160,
-    '只有管理员可配置任务积分且重复完成不会重复发放',
+    '只有管理员可配置任务积分且免审任务重复完成不会重复发放',
   );
   const restored = await request(
     `/tasks/${task.data.id}/instances/${TASK_DATE}`,
@@ -346,6 +377,144 @@ try {
       completedAgain.data.pointsAwarded === true &&
       (await balance(member.accessToken, member.member.id)) === 160,
     '恢复任务冲销积分，再次真实完成产生新版本流水',
+  );
+
+  const APPROVAL_TASK_DATE = '2199-12-19';
+  const approvalTask = await request('/tasks', owner.accessToken, 'POST', {
+    title: '需确认积分任务',
+    startsOn: APPROVAL_TASK_DATE,
+    recurrence: 'once',
+    defaultAssigneeId: member.member.id,
+    rewardPoints: 25,
+  });
+  const submittedOnce = await request(
+    `/tasks/${approvalTask.data.id}/instances/${APPROVAL_TASK_DATE}`,
+    member.accessToken,
+    'PATCH',
+    { status: 'done' },
+  );
+  const pendingApprovals1 = await request(
+    '/task-points-approvals?status=pending',
+    owner.accessToken,
+  );
+  const firstApproval = pendingApprovals1.data.find(
+    (item) => item.taskId === approvalTask.data.id,
+  );
+  const forbiddenApprove = await request(
+    `/task-points-approvals/${firstApproval.id}/decision`,
+    member.accessToken,
+    'POST',
+    { decision: 'approve', idempotencyKey: randomUUID() },
+  );
+  assert(
+    approvalTask.status === 201 &&
+      approvalTask.data.requiresPointsApproval === true &&
+      submittedOnce.data.pointsAwarded === false &&
+      submittedOnce.data.pointsApprovalStatus === 'pending' &&
+      Boolean(firstApproval) &&
+      forbiddenApprove.status === 403 &&
+      (await balance(member.accessToken, member.member.id)) === 160,
+    '默认积分任务打卡后进入待确认且不直接加分，普通成员不能自行审批',
+  );
+
+  // 审批前成员取消打卡 -> 审批单变为 cancelled，余额不变
+  const uncheckedPending = await request(
+    `/tasks/${approvalTask.data.id}/instances/${APPROVAL_TASK_DATE}`,
+    member.accessToken,
+    'PATCH',
+    { status: 'pending' },
+  );
+  const cancelledApprovals = await request(
+    '/task-points-approvals?status=cancelled',
+    member.accessToken,
+  );
+  assert(
+    uncheckedPending.status === 200 &&
+      uncheckedPending.data.pointsApprovalStatus === null &&
+      cancelledApprovals.data.some((item) => item.id === firstApproval.id) &&
+      (await balance(member.accessToken, member.member.id)) === 160,
+    '成员在管理员确认前取消打卡会将待确认记录取消',
+  );
+
+  // 重新打卡后管理员退回 -> 任务实例退回 pending 以便重做
+  await request(
+    `/tasks/${approvalTask.data.id}/instances/${APPROVAL_TASK_DATE}`,
+    member.accessToken,
+    'PATCH',
+    { status: 'done' },
+  );
+  const secondApproval = (
+    await request('/task-points-approvals?status=pending', owner.accessToken)
+  ).data.find((item) => item.taskId === approvalTask.data.id);
+  const rejectedTask = await request(
+    `/task-points-approvals/${secondApproval.id}/decision`,
+    owner.accessToken,
+    'POST',
+    { decision: 'reject', note: '垃圾袋还没换新', idempotencyKey: randomUUID() },
+  );
+  const listedAfterReject = await request(
+    `/tasks?start=${APPROVAL_TASK_DATE}&end=${APPROVAL_TASK_DATE}`,
+    member.accessToken,
+  );
+  const rejectedOccurrence = listedAfterReject.data.find(
+    (item) => item.taskId === approvalTask.data.id,
+  );
+  assert(
+    rejectedTask.status === 201 &&
+      rejectedTask.data.status === 'rejected' &&
+      rejectedOccurrence?.status === 'pending' &&
+      rejectedOccurrence?.pointsApprovalStatus === 'rejected' &&
+      (await balance(member.accessToken, member.member.id)) === 160,
+    '管理员退回任务积分后任务自动回到待办且不发分',
+  );
+
+  // 重做后再次打卡 -> 管理员幂等确认发放 -> 取消完成时冲销并标为 reversed
+  await request(
+    `/tasks/${approvalTask.data.id}/instances/${APPROVAL_TASK_DATE}`,
+    member.accessToken,
+    'PATCH',
+    { status: 'done' },
+  );
+  const thirdApproval = (
+    await request('/task-points-approvals?status=pending', owner.accessToken)
+  ).data.find((item) => item.taskId === approvalTask.data.id);
+  const approveTaskKey = randomUUID();
+  const approvedTask = await request(
+    `/task-points-approvals/${thirdApproval.id}/decision`,
+    owner.accessToken,
+    'POST',
+    { decision: 'approve', note: '干净利落', idempotencyKey: approveTaskKey },
+  );
+  const duplicateApproveTask = await request(
+    `/task-points-approvals/${thirdApproval.id}/decision`,
+    owner.accessToken,
+    'POST',
+    { decision: 'approve', note: '干净利落', idempotencyKey: approveTaskKey },
+  );
+  assert(
+    approvedTask.status === 201 &&
+      approvedTask.data.status === 'approved' &&
+      duplicateApproveTask.status === 201 &&
+      duplicateApproveTask.data.creditLedgerId === approvedTask.data.creditLedgerId &&
+      (await balance(member.accessToken, member.member.id)) === 185,
+    '管理员确认后才真正发放任务积分且重复幂等键不重复发分',
+  );
+  const reversedApprovedTask = await request(
+    `/tasks/${approvalTask.data.id}/instances/${APPROVAL_TASK_DATE}`,
+    owner.accessToken,
+    'PATCH',
+    { status: 'pending' },
+  );
+  const reversedApprovals = await request(
+    '/task-points-approvals?status=reversed',
+    owner.accessToken,
+  );
+  assert(
+    reversedApprovedTask.status === 200 &&
+      reversedApprovedTask.data.pointsAwarded === false &&
+      reversedApprovals.data.some((item) => item.id === thirdApproval.id) &&
+      (await balance(member.accessToken, member.member.id)) === 160,
+    '已确认发分的任务被恢复待办时写反向流水冲销积分并标为已撤销',
   );
 
   console.log('4. 家庭隔离、手工撤销与数据库不可变保护');

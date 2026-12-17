@@ -4,7 +4,7 @@
 > 用途：重构迁移时逐条对照；`--check` 模式在 CI 里保证清单与代码一致。
 > 权限列只反映装饰器（`@Public` / `@RequireCapabilities`）；标"登录"的端点仍可能在 Service 内部用 `assertCapability` 或角色判断做二次校验。
 
-共 359 个端点（POST 142 / GET 119 / PATCH 50 / DELETE 36 / PUT 12），公开端点 31 个，已定义契约 359 个。
+共 361 个端点（POST 143 / GET 120 / PATCH 50 / DELETE 36 / PUT 12），公开端点 31 个，已定义契约 361 个。
 
 | 模块 | 端点数 | 已有契约 |
 | --- | ---: | ---: |
@@ -27,7 +27,7 @@
 | memories | 8 | 8 |
 | menus | 15 | 15 |
 | notifications | 11 | 11 |
-| points | 12 | 12 |
+| points | 14 | 14 |
 | polls | 8 | 8 |
 | recipes | 7 | 7 |
 | reminders | 5 | 5 |
@@ -394,7 +394,7 @@
 | PATCH | `/notifications/:id/read` | `NotificationsController.markRead` | 登录 | ✓ | `apps/api/src/notifications/notifications.module.ts` |
 | PATCH | `/notifications/read-all` | `NotificationsController.markAllRead` | 登录 | ✓ | `apps/api/src/notifications/notifications.module.ts` |
 
-## points（12）
+## points（14）
 
 | 方法 | 路径 | 处理函数 | 权限 | 契约 | 文件 |
 | --- | --- | --- | --- | :-: | --- |
@@ -410,6 +410,8 @@
 | POST | `/rewards` | `PointsController.createReward` | `manage_points` | ✓ | `apps/api/src/points/points.controller.ts` |
 | PATCH | `/rewards/:id` | `PointsController.updateReward` | `manage_points` | ✓ | `apps/api/src/points/points.controller.ts` |
 | POST | `/rewards/:id/redemptions` | `PointsController.redeem` | 登录 | ✓ | `apps/api/src/points/points.controller.ts` |
+| GET | `/task-points-approvals` | `PointsController.taskApprovals` | 登录 | ✓ | `apps/api/src/points/points.controller.ts` |
+| POST | `/task-points-approvals/:id/decision` | `PointsController.decideTaskApproval` | `manage_points` | ✓ | `apps/api/src/points/points.controller.ts` |
 
 ## polls（8）
 

@@ -1,9 +1,18 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { PointsLedger, Reward, RewardRedemption, RewardRedemptionStatus } from '@family/contracts';
+import type {
+  HouseholdTask,
+  PointsLedger,
+  Reward,
+  RewardRedemption,
+  RewardRedemptionStatus,
+  TaskPointsApproval,
+} from '@family/contracts';
 import {
+  shiftDays,
   useCancelRedemption,
   useDecideRedemption,
+  useDecideTaskPointsApproval,
   usePointsAccounts,
   usePointsLedger,
   useRedeemReward,
@@ -11,10 +20,15 @@ import {
   useReverseRedemption,
   useRewardRedemptions,
   useRewards,
+  useTaskPointsApprovals,
+  useTaskRange,
 } from '../lib/queries';
 import { useAuth } from '../lib/auth';
+import { useHouseholdToday } from '../lib/use-household-today';
 import { pushToast } from '../lib/toast';
 import { AdjustmentForm, RewardForm } from '../components/reward-form';
+import { PointsTaskForm } from '../components/points-task-form';
+import { PointsTasksSection } from '../components/points-tasks';
 import {
   BalanceBand,
   LedgerList,
@@ -25,11 +39,13 @@ import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { Button, Dialog, Page, Panel, Segmented } from '../components/ui';
 
-type Mode = 'rewards' | 'redemptions' | 'ledger';
+type Mode = 'rewards' | 'tasks' | 'redemptions' | 'ledger';
 type RedemptionFilter = 'all' | RewardRedemptionStatus;
 type Ask =
   | { kind: 'redeem'; reward: Reward }
   | { kind: 'approve' | 'reject' | 'cancel' | 'reverse-redemption'; redemption: RewardRedemption }
+  | { kind: 'approve-task'; approval: TaskPointsApproval }
+  | { kind: 'reject-task'; approval: TaskPointsApproval }
   | { kind: 'reverse-ledger'; entry: PointsLedger };
 
 const NO_REWARDS: Reward[] = [];
@@ -38,39 +54,55 @@ const NO_LEDGER: PointsLedger[] = [];
 
 export function PointsPage() {
   const { session } = useAuth();
+  const today = useHouseholdToday();
+  const tomorrow = shiftDays(today, 1);
   const manager = session?.member.role !== 'member';
   const meId = session?.member.id;
 
   const accounts = usePointsAccounts();
   const rewards = useRewards(manager);
   const redemptions = useRewardRedemptions();
+  const taskApprovals = useTaskPointsApprovals();
+  const taskRange = useTaskRange(today, shiftDays(today, 13));
   const ledger = usePointsLedger();
   const redeem = useRedeemReward();
   const decide = useDecideRedemption();
+  const decideTaskApproval = useDecideTaskPointsApproval();
   const cancel = useCancelRedemption();
   const reverseRedemption = useReverseRedemption();
   const reverseLedger = useReversePointsLedger();
 
   const [params] = useSearchParams();
   const focusedId = params.get('redemptionId');
-  const [mode, setMode] = useState<Mode>(focusedId ? 'redemptions' : 'rewards');
+  const focusedTaskApprovalId = params.get('taskApprovalId');
+  const [mode, setMode] = useState<Mode>(
+    focusedTaskApprovalId ? 'tasks' : focusedId ? 'redemptions' : 'rewards',
+  );
   const [filter, setFilter] = useState<RedemptionFilter>('all');
   const [rewardForm, setRewardForm] = useState<Reward | 'new' | null>(null);
+  const [taskForm, setTaskForm] = useState<HouseholdTask | 'new' | null>(null);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [consumed, setConsumed] = useState<string | null>(null);
 
-  // 通知里带 ?redemptionId= 过来，直接切到兑换记录
-  if (focusedId && consumed !== focusedId) {
-    setConsumed(focusedId);
-    setMode('redemptions');
+  // 通知或留意卡带 ?redemptionId= 或 ?taskApprovalId= 过来，直接切到对应标签页
+  const focusToken = focusedTaskApprovalId
+    ? `task:${focusedTaskApprovalId}`
+    : focusedId
+      ? `redemption:${focusedId}`
+      : null;
+  if (focusToken && consumed !== focusToken) {
+    setConsumed(focusToken);
+    setMode(focusedTaskApprovalId ? 'tasks' : 'redemptions');
   }
 
   const accountRows = accounts.data ?? [];
   const balance = accountRows.find((one) => one.memberId === meId)?.balance ?? 0;
   const rewardRows = rewards.data ?? NO_REWARDS;
   const redemptionRows = redemptions.data ?? NO_REDEMPTIONS;
+  const taskApprovalRows = taskApprovals.data ?? [];
   const pendingCount = redemptionRows.filter((one) => one.status === 'pending').length;
+  const pendingTaskCount = taskApprovalRows.filter((one) => one.status === 'pending').length;
   const visibleRedemptions = useMemo(
     () => (filter === 'all' ? redemptionRows : redemptionRows.filter((one) => one.status === filter)),
     [redemptionRows, filter],
@@ -79,6 +111,7 @@ export function PointsPage() {
   const busy =
     redeem.isPending ||
     decide.isPending ||
+    decideTaskApproval.isPending ||
     cancel.isPending ||
     reverseRedemption.isPending ||
     reverseLedger.isPending;
@@ -98,6 +131,20 @@ export function PointsPage() {
         { id: ask.redemption.id, decision: ask.kind === 'approve' ? 'approve' : 'reject' },
         { onSuccess: done(ask.kind === 'approve' ? '兑换已确认' : '已拒绝并退回积分') },
       );
+    } else if (ask.kind === 'approve-task' || ask.kind === 'reject-task') {
+      decideTaskApproval.mutate(
+        {
+          id: ask.approval.id,
+          decision: ask.kind === 'approve-task' ? 'approve' : 'reject',
+        },
+        {
+          onSuccess: done(
+            ask.kind === 'approve-task'
+              ? `已发放 +${ask.approval.rewardPoints} 分`
+              : '已退回任务，成员重做后可再次打卡',
+          ),
+        },
+      );
     } else if (ask.kind === 'cancel') {
       cancel.mutate({ id: ask.redemption.id }, { onSuccess: done('兑换已取消，积分退回') });
     } else if (ask.kind === 'reverse-redemption') {
@@ -107,7 +154,14 @@ export function PointsPage() {
     }
   }
 
-  const activeQuery = mode === 'rewards' ? rewards : mode === 'redemptions' ? redemptions : ledger;
+  const activeQuery =
+    mode === 'rewards'
+      ? rewards
+      : mode === 'tasks'
+        ? taskRange
+        : mode === 'redemptions'
+          ? redemptions
+          : ledger;
 
   return (
     <Page
@@ -115,7 +169,7 @@ export function PointsPage() {
       subtitle="家庭贡献、兑换和审批都记在这儿"
       actions={
         manager ? (
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             <Button
               variant="outline"
               className="h-9 rounded-full px-3.5 text-[13px]"
@@ -123,6 +177,13 @@ export function PointsPage() {
               onClick={() => setAdjustOpen(true)}
             >
               调整积分
+            </Button>
+            <Button
+              variant="outline"
+              className="h-9 rounded-full px-3.5 text-[13px]"
+              onClick={() => setTaskForm('new')}
+            >
+              + 新增积分任务
             </Button>
             <Button className="h-9 rounded-full px-3.5 text-[13px]" onClick={() => setRewardForm('new')}>
               + 新增奖励
@@ -143,6 +204,10 @@ export function PointsPage() {
             options={[
               { value: 'rewards', label: '家庭奖励' },
               {
+                value: 'tasks',
+                label: `积分任务${pendingTaskCount ? ` ${pendingTaskCount}` : ''}`,
+              },
+              {
                 value: 'redemptions',
                 label: `${manager ? '兑换审批' : '我的兑换'}${pendingCount ? ` ${pendingCount}` : ''}`,
               },
@@ -161,6 +226,19 @@ export function PointsPage() {
             manager={manager}
             onRedeem={(reward) => setAsk({ kind: 'redeem', reward })}
             onEdit={(reward) => setRewardForm(reward)}
+          />
+        ) : mode === 'tasks' ? (
+          <PointsTasksSection
+            occurrences={taskRange.data ?? []}
+            approvals={taskApprovalRows}
+            today={today}
+            tomorrow={tomorrow}
+            manager={manager}
+            member={session?.member}
+            focusedApprovalId={focusedTaskApprovalId}
+            onEditTask={(task) => setTaskForm(task)}
+            onApprove={(approval) => setAsk({ kind: 'approve-task', approval })}
+            onReject={(approval) => setAsk({ kind: 'reject-task', approval })}
           />
         ) : mode === 'redemptions' ? (
           <div className="flex flex-col gap-3">
@@ -199,6 +277,14 @@ export function PointsPage() {
           key={rewardForm === 'new' ? 'new' : rewardForm.id}
           editing={rewardForm === 'new' ? null : rewardForm}
           onClose={() => setRewardForm(null)}
+        />
+      ) : null}
+
+      {taskForm ? (
+        <PointsTaskForm
+          key={taskForm === 'new' ? 'new-task' : taskForm.id}
+          editing={taskForm === 'new' ? null : taskForm}
+          onClose={() => setTaskForm(null)}
         />
       ) : null}
 
@@ -254,6 +340,23 @@ function askCopy(
       message: `「${ask.redemption.rewardName}」在申请时已经扣了 ${ask.redemption.cost} 分，确认后进入已完成，不会再扣。`,
       confirmLabel: '确认通过',
       destructive: false,
+    };
+  }
+  if (ask.kind === 'approve-task') {
+    const before = accounts.find((one) => one.memberId === ask.approval.memberId)?.balance ?? 0;
+    return {
+      title: '确认发放任务积分？',
+      message: `确认 ${ask.approval.member.name} 已完成「${ask.approval.taskTitle}」？预计积分变化：${before} + ${ask.approval.rewardPoints} = ${before + ask.approval.rewardPoints}。`,
+      confirmLabel: '确认发放',
+      destructive: false,
+    };
+  }
+  if (ask.kind === 'reject-task') {
+    return {
+      title: '退回这笔任务积分？',
+      message: `「${ask.approval.taskTitle}」会退回待办状态且暂不发分，${ask.approval.member.name} 完成后可以再次打卡提交。`,
+      confirmLabel: '退回重做',
+      destructive: true,
     };
   }
   if (ask.kind === 'reverse-ledger') {

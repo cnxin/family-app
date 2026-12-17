@@ -62,6 +62,9 @@ export function useUpdateOccurrence() {
     },
     onSuccess: () => {
       void invalidateModules(client);
+      void client.invalidateQueries({ queryKey: ['task-points-approvals'] });
+      void client.invalidateQueries({ queryKey: ['points-accounts'] });
+      void client.invalidateQueries({ queryKey: ['points-ledger'] });
       return client.invalidateQueries({ queryKey: ['tasks'] });
     },
   });
@@ -74,6 +77,9 @@ export function useCreateTask() {
       api<HouseholdTask>('/tasks', { method: 'POST', body }),
     onSuccess: () => {
       void invalidateModules(client);
+      void client.invalidateQueries({ queryKey: ['task-points-approvals'] });
+      void client.invalidateQueries({ queryKey: ['points-accounts'] });
+      void client.invalidateQueries({ queryKey: ['points-ledger'] });
       return client.invalidateQueries({ queryKey: ['tasks'] });
     },
   });

@@ -143,15 +143,36 @@ export function RewardGrid({
             aria-label={reward.name}
             className="surface-card flex flex-col rounded-card border border-border bg-surface p-4"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl tint-plum">
-                <GiftGlyph size={19} />
-              </span>
-              <span className="rounded-full bg-warm-soft px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-warm">
-                {reward.cost} 分
-              </span>
-            </div>
-            <h3 className="mt-3 text-[15px] font-semibold tracking-[-0.01em]">{reward.name}</h3>
+            {reward.imageUrl ? (
+              <>
+                <div className="mb-3 aspect-[16/10] w-full overflow-hidden rounded-xl bg-muted ring-1 ring-inset ring-border/60">
+                  <img
+                    src={reward.imageUrl}
+                    alt={reward.name}
+                    loading="lazy"
+                    className="size-full object-cover"
+                  />
+                </div>
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-[15px] font-semibold tracking-[-0.01em]">{reward.name}</h3>
+                  <span className="shrink-0 rounded-full bg-warm-soft px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-warm">
+                    {reward.cost} 分
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl tint-plum">
+                    <GiftGlyph size={19} />
+                  </span>
+                  <span className="rounded-full bg-warm-soft px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-warm">
+                    {reward.cost} 分
+                  </span>
+                </div>
+                <h3 className="mt-3 text-[15px] font-semibold tracking-[-0.01em]">{reward.name}</h3>
+              </>
+            )}
             <p className="mt-1 line-clamp-3 flex-1 text-[13px] leading-relaxed text-ink-soft">
               {reward.description ?? '管理员确认后履约'}
             </p>
@@ -218,9 +239,18 @@ export function RedemptionList({
             (one.id === focusedId ? 'bg-accent-soft/40' : '')
           }
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl tint-plum">
-            <GiftGlyph size={17} />
-          </span>
+          {one.reward?.imageUrl ? (
+            <img
+              src={one.reward.imageUrl}
+              alt={one.rewardName}
+              loading="lazy"
+              className="size-9 shrink-0 rounded-xl object-cover ring-1 ring-inset ring-border/60"
+            />
+          ) : (
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl tint-plum">
+              <GiftGlyph size={17} />
+            </span>
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="truncate text-[14px] font-medium">{one.rewardName}</span>
