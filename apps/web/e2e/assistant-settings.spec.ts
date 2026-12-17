@@ -105,9 +105,16 @@ test('⌘K 没点就关：有候选记 candidates、没候选记 no_match、删�
   test.skip(info.project.name !== 'desktop-chrome', '记录规则在桌面项目验一次');
   const api = apiClient(request);
   const key = process.platform === 'darwin' ? 'Meta+k' : 'Control+k';
+  const isUtterancePost = (url: string, method: string) =>
+    method === 'POST' && new URL(url).pathname.endsWith('/assistant/utterances');
   const posts: { text: string; outcome: string }[] = [];
+  const statuses: number[] = [];
+  // 按发送顺序记 payload，同时等全部 201 响应回来后再直连 GET，避免越过 Vite 代理抢跑在落库前
   page.on('request', (sent) => {
-    if (sent.method() === 'POST' && new URL(sent.url()).pathname.endsWith('/assistant/utterances')) posts.push(sent.postDataJSON());
+    if (isUtterancePost(sent.url(), sent.method())) posts.push(sent.postDataJSON());
+  });
+  page.on('response', (response) => {
+    if (isUtterancePost(response.url(), response.request().method())) statuses.push(response.status());
   });
   await page.goto('/');
   // 「记录原话」开关跟着 /agent/status 来（缓存 60 秒）：第一次打开时等它读到，后面几次直接用
@@ -130,7 +137,8 @@ test('⌘K 没点就关：有候选记 candidates、没候选记 no_match、删�
     await input.fill('');
   });
   await session(async () => undefined);
-  await expect.poll(() => posts.length).toBe(3);
+  await expect.poll(() => statuses.length).toBe(3);
+  expect(statuses).toEqual([201, 201, 201]);
   expect(posts.map(({ text, outcome }) => `${text}:${outcome}`)).toEqual(['记一:candidates', '呜啦啦不存在的东西:no_match', '买菜:dismissed']);
   const page1 = await api.get<{ items: { text: string; outcome: string }[] }>('/assistant/utterances?limit=5');
   expect(page1.items.map((one) => one.text)).toEqual(expect.arrayContaining(['记一', '呜啦啦不存在的东西', '买菜']));
