@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth';
 import { useArchiveTask, useMembers, useUpdateOccurrence, useUpdateTask } from '../lib/queries';
 import { pushToast } from '../lib/toast';
 import { avatarText } from '../lib/visuals';
-import { Button, Dialog, Input, selectClass } from './ui';
+import { Button, Checkbox, Dialog, Input, selectClass } from './ui';
 
 const RECURRENCE_LABELS: Record<TaskRecurrence, string> = {
   once: '只做一次',
@@ -36,6 +36,7 @@ export function TaskDetail({ item, onClose }: { item: TaskOccurrence; onClose: (
   const [startsOn, setStartsOn] = useState(item.task.startsOn);
   const [assigneeId, setAssigneeId] = useState(item.assigneeId ?? '');
   const [points, setPoints] = useState(String(item.task.rewardPoints));
+  const [requiresApproval, setRequiresApproval] = useState(item.task.requiresPointsApproval);
   const [message, setMessage] = useState<string | null>(null);
   const repeating = item.task.recurrence !== 'once';
   const busy = updateTask.isPending || updateOccurrence.isPending || archive.isPending;
@@ -56,7 +57,7 @@ export function TaskDetail({ item, onClose }: { item: TaskOccurrence; onClose: (
           title: trimmed,
           startsOn,
           defaultAssigneeId: nextAssignee,
-          ...(manager ? { rewardPoints } : {}),
+          ...(manager ? { rewardPoints, requiresPointsApproval: requiresApproval } : {}),
         },
       });
       // 默认指派人只会带走「还是原默认人」的待办；这一次若已被别人认领，单独改过去。
@@ -182,17 +183,29 @@ export function TaskDetail({ item, onClose }: { item: TaskOccurrence; onClose: (
             </select>
           </label>
           {manager ? (
-            <label className="block">
-              <span className={label}>做完给多少积分</span>
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={10000}
-                value={points}
-                onChange={(event) => setPoints(event.target.value)}
-              />
-            </label>
+            <>
+              <label className="block">
+                <span className={label}>做完给多少积分</span>
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={10000}
+                  value={points}
+                  onChange={(event) => setPoints(event.target.value)}
+                />
+              </label>
+              {Number(points) > 0 ? (
+                <div className="flex items-center gap-2.5 rounded-lg border border-border px-3 py-2">
+                  <Checkbox
+                    label="需管理员确认后发积分"
+                    checked={requiresApproval}
+                    onChange={() => setRequiresApproval((value) => !value)}
+                  />
+                  <span className="text-[13px]">需管理员确认后才发放积分</span>
+                </div>
+              ) : null}
+            </>
           ) : null}
           {repeating && startsOn !== item.task.startsOn ? (
             <p className="text-[12px] text-ink-soft">改开始日期后，还没做的那几次会按新日期重新排。</p>
@@ -215,7 +228,16 @@ export function TaskDetail({ item, onClose }: { item: TaskOccurrence; onClose: (
           {item.task.rewardPoints > 0 ? (
             <>
               <dt className="text-ink-soft">积分</dt>
-              <dd>做完 +{item.task.rewardPoints}</dd>
+              <dd>
+                做完 +{item.task.rewardPoints}
+                {item.pointsAwarded
+                  ? '（已发放）'
+                  : item.pointsApprovalStatus === 'pending'
+                    ? '（待管理员确认）'
+                    : item.task.requiresPointsApproval
+                      ? '（打卡后需确认）'
+                      : ''}
+              </dd>
             </>
           ) : null}
           {item.task.note ? (

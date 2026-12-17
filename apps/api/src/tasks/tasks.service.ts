@@ -115,7 +115,10 @@ export class TasksService {
     manager: EntityManager,
     id?: string,
   ) {
-    if ((dto.rewardPoints ?? 0) > 0 && !isHouseholdManager(user)) {
+    if (
+      ((dto.rewardPoints ?? 0) > 0 || dto.requiresPointsApproval !== undefined) &&
+      !isHouseholdManager(user)
+    ) {
       throw new ForbiddenException('只有家庭管理员可以设置任务积分');
     }
     const input = normalizeTaskInput(dto);
@@ -132,6 +135,7 @@ export class TasksService {
         createdById: user.memberId,
         defaultAssigneeId: assignee?.id ?? null,
         rewardPoints: dto.rewardPoints ?? 0,
+        requiresPointsApproval: dto.requiresPointsApproval ?? true,
       }),
     );
     if (assignee && assignee.id !== user.memberId) {
@@ -169,7 +173,10 @@ export class TasksService {
         .getOne();
       if (!task) throw new NotFoundException('家庭任务不存在');
       this.assertTaskManageable(task, user);
-      if (dto.rewardPoints !== undefined && !isHouseholdManager(user)) {
+      if (
+        (dto.rewardPoints !== undefined || dto.requiresPointsApproval !== undefined) &&
+        !isHouseholdManager(user)
+      ) {
         throw new ForbiddenException('只有家庭管理员可以修改任务积分');
       }
 
@@ -191,6 +198,9 @@ export class TasksService {
       Object.assign(task, input);
       if (assignmentProvided) task.defaultAssigneeId = assignee?.id ?? null;
       if (dto.rewardPoints !== undefined) task.rewardPoints = dto.rewardPoints;
+      if (dto.requiresPointsApproval !== undefined) {
+        task.requiresPointsApproval = dto.requiresPointsApproval;
+      }
       if (dto.isArchived !== undefined) task.isArchived = dto.isArchived;
       await tasks.save(task);
 

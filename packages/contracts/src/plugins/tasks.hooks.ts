@@ -11,6 +11,7 @@ export interface TaskCompletedHookPayload {
   dueDate: string;
   title: string;
   rewardPoints: number;
+  requiresPointsApproval: boolean;
   /** 记到谁头上：实例的负责人，没人认领时是打勾的人 */
   memberId: string;
   completedAt: Date;

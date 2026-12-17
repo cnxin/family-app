@@ -5,24 +5,29 @@ import {
   adjustmentBody,
   createRewardBody,
   decideRedemptionBody,
+  decideTaskPointsApprovalBody,
   ledgerOperationBody,
   ledgerQuery,
   redemptionQuery,
   rewardsQuery,
+  taskPointsApprovalQuery,
   updateRewardBody,
   type AdjustmentBody,
   type CreateRewardBody,
   type DecideRedemptionBody,
+  type DecideTaskPointsApprovalBody,
   type LedgerOperationBody,
   type LedgerQuery,
   type RedemptionQuery,
   type RewardsQuery,
+  type TaskPointsApprovalQuery,
   type UpdateRewardBody,
 } from '@family/contracts';
 import { ZodBody, ZodQuery } from '../common/zod';
 import { PointsService } from './points.service';
 import { PointsRewardsService } from './points-rewards.service';
 import { PointsRedemptionsService } from './points-redemptions.service';
+import { PointsTaskApprovalsService } from './points-task-approvals.service';
 
 @Controller()
 export class PointsController {
@@ -30,6 +35,7 @@ export class PointsController {
     private readonly service: PointsService,
     private readonly rewardsService: PointsRewardsService,
     private readonly redemptionsService: PointsRedemptionsService,
+    private readonly taskApprovalsService: PointsTaskApprovalsService,
   ) {}
 
   @Get('points/accounts')
@@ -126,5 +132,23 @@ export class PointsController {
     @CurrentUser() user: JwtUser,
   ) {
     return this.redemptionsService.reverseRedemption(id, dto, user);
+  }
+
+  @Get('task-points-approvals')
+  taskApprovals(
+    @ZodQuery(taskPointsApprovalQuery) query: TaskPointsApprovalQuery,
+    @CurrentUser() user: JwtUser,
+  ) {
+    return this.taskApprovalsService.listApprovals(query, user);
+  }
+
+  @Post('task-points-approvals/:id/decision')
+  @RequireCapabilities('manage_points')
+  decideTaskApproval(
+    @Param('id') id: string,
+    @ZodBody(decideTaskPointsApprovalBody) dto: DecideTaskPointsApprovalBody,
+    @CurrentUser() user: JwtUser,
+  ) {
+    return this.taskApprovalsService.decide(id, dto, user);
   }
 }

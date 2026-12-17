@@ -46,6 +46,7 @@ export class PointsRewardsService {
           householdId: user.householdId,
           name,
           description: normalizedText(dto.description),
+          imageUrl: normalizedText(dto.imageUrl),
           cost: dto.cost,
           isActive: true,
           createdById: user.memberId,
@@ -95,6 +96,9 @@ export class PointsRewardsService {
       }
       if (Object.prototype.hasOwnProperty.call(dto, 'description')) {
         reward.description = normalizedText(dto.description);
+      }
+      if (Object.prototype.hasOwnProperty.call(dto, 'imageUrl')) {
+        reward.imageUrl = normalizedText(dto.imageUrl);
       }
       if (dto.cost !== undefined) reward.cost = dto.cost;
       if (dto.isActive !== undefined) reward.isActive = dto.isActive;

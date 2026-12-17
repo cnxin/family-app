@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  dateOnly,
   idParams,
   isoDateTime,
   memberSchema,
@@ -38,6 +39,16 @@ export const REWARD_REDEMPTION_STATUSES = [
 ] as const;
 export const rewardRedemptionStatus = z.enum(REWARD_REDEMPTION_STATUSES);
 export type RewardRedemptionStatus = z.infer<typeof rewardRedemptionStatus>;
+
+export const TASK_POINTS_APPROVAL_STATUSES = [
+  'pending',
+  'approved',
+  'rejected',
+  'cancelled',
+  'reversed',
+] as const;
+export const taskPointsApprovalStatus = z.enum(TASK_POINTS_APPROVAL_STATUSES);
+export type TaskPointsApprovalStatus = z.infer<typeof taskPointsApprovalStatus>;
 
 /** 幂等键：客户端生成，服务端按 (household, key) 去重。 */
 export const idempotencyKey = z.string().min(1).max(180);
@@ -82,6 +93,7 @@ export const rewardSchema = z
     householdId: uuid,
     name: z.string(),
     description: z.string().nullable(),
+    imageUrl: z.string().nullable(),
     cost: z.number().int(),
     isActive: z.boolean(),
     createdById: uuid,
@@ -90,6 +102,30 @@ export const rewardSchema = z
     updatedAt: isoDateTime,
   });
 export type Reward = z.infer<typeof rewardSchema>;
+
+export const taskPointsApprovalSchema = z.object({
+  id: uuid,
+  householdId: uuid,
+  taskId: uuid,
+  instanceId: uuid,
+  dueDate: dateOnly,
+  taskTitle: z.string(),
+  rewardPoints: z.number().int(),
+  memberId: uuid,
+  member: memberSchema,
+  completedById: uuid,
+  completedBy: memberSchema,
+  status: taskPointsApprovalStatus,
+  creditLedgerId: uuid.nullable(),
+  handledById: uuid.nullable(),
+  handledBy: memberSchema.nullable(),
+  handledAt: nullableDateTime,
+  decisionNote: z.string().nullable(),
+  restoreLedgerId: uuid.nullable(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime,
+});
+export type TaskPointsApproval = z.infer<typeof taskPointsApprovalSchema>;
 
 export const rewardRedemptionSchema = z
   .object({
@@ -139,9 +175,19 @@ export const ledgerOperationBody = z.object({
 });
 export type LedgerOperationBody = z.infer<typeof ledgerOperationBody>;
 
+export const rewardImageUrl = z
+  .string()
+  .max(2000)
+  .refine(
+    (value) =>
+      !value.trim() || /^(\/uploads\/[A-Za-z0-9._-]+|https?:\/\/\S+)$/i.test(value.trim()),
+    { message: '图片地址必须是上传图片或 HTTP/HTTPS 链接' },
+  );
+
 export const createRewardBody = z.object({
   name: z.string().max(120),
   description: z.string().max(1000).nullish(),
+  imageUrl: rewardImageUrl.nullish(),
   cost: z.number().int().min(1).max(1_000_000),
 });
 export type CreateRewardBody = z.infer<typeof createRewardBody>;
@@ -168,6 +214,15 @@ export const decideRedemptionBody = ledgerOperationBody.extend({
   decision: z.enum(['approve', 'reject']),
 });
 export type DecideRedemptionBody = z.infer<typeof decideRedemptionBody>;
+
+export const taskPointsApprovalQuery = z.object({
+  status: taskPointsApprovalStatus.optional(),
+  memberId: uuid.optional(),
+});
+export type TaskPointsApprovalQuery = z.infer<typeof taskPointsApprovalQuery>;
+
+export const decideTaskPointsApprovalBody = decideRedemptionBody;
+export type DecideTaskPointsApprovalBody = z.infer<typeof decideTaskPointsApprovalBody>;
 
 export const points = {
   accounts: defineEndpoint({
@@ -258,5 +313,20 @@ export const points = {
     params: idParams,
     body: ledgerOperationBody,
     response: rewardRedemptionSchema,
+  }),
+  taskApprovals: defineEndpoint({
+    method: 'GET',
+    path: '/task-points-approvals',
+    summary: '任务完成待发放积分审批列表',
+    query: taskPointsApprovalQuery,
+    response: z.array(taskPointsApprovalSchema),
+  }),
+  decideTaskApproval: defineEndpoint({
+    method: 'POST',
+    path: '/task-points-approvals/:id/decision',
+    summary: '管理员确认发放或退回任务积分',
+    params: idParams,
+    body: decideTaskPointsApprovalBody,
+    response: taskPointsApprovalSchema,
   }),
 };

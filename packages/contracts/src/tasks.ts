@@ -19,6 +19,10 @@ export const TASK_INSTANCE_STATUSES = ['pending', 'done', 'skipped'] as const;
 export const taskInstanceStatus = z.enum(TASK_INSTANCE_STATUSES);
 export type TaskInstanceStatus = z.infer<typeof taskInstanceStatus>;
 
+export const TASK_POINTS_APPROVAL_STATES = ['pending', 'approved', 'rejected'] as const;
+export const taskPointsApprovalState = z.enum(TASK_POINTS_APPROVAL_STATES);
+export type TaskPointsApprovalState = z.infer<typeof taskPointsApprovalState>;
+
 export const householdTaskSchema = z
   .object({
     id: uuid,
@@ -33,6 +37,7 @@ export const householdTaskSchema = z
     defaultAssigneeId: uuid.nullable(),
     defaultAssignee: memberSchema.nullable(),
     rewardPoints: z.number().int(),
+    requiresPointsApproval: z.boolean(),
     isArchived: z.boolean(),
     createdAt: isoDateTime,
     updatedAt: isoDateTime,
@@ -53,6 +58,7 @@ export const taskOccurrenceSchema = z
     canManageTask: z.boolean(),
     canUpdate: z.boolean(),
     pointsAwarded: z.boolean(),
+    pointsApprovalStatus: taskPointsApprovalState.nullable(),
     task: householdTaskSchema,
   });
 export type TaskOccurrence = z.infer<typeof taskOccurrenceSchema>;
@@ -72,6 +78,7 @@ export const createTaskBody = z.object({
   endsOn: dateOnly.nullish(),
   defaultAssigneeId: uuid.nullish(),
   rewardPoints: z.number().int().min(0).max(10000).optional(),
+  requiresPointsApproval: z.boolean().optional(),
 });
 export type CreateTaskBody = z.infer<typeof createTaskBody>;
 

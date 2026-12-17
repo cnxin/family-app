@@ -18,6 +18,8 @@ export type TaskRecurrence = 'once' | 'daily' | 'weekly' | 'monthly';
 
 export type TaskInstanceStatus = 'pending' | 'done' | 'skipped';
 
+export type TaskPointsApprovalState = 'pending' | 'approved' | 'rejected';
+
 @Entity('household_tasks')
 @Check(
   'CHK_household_tasks_recurrence',
@@ -95,6 +97,9 @@ export class HouseholdTask {
   @Column({ type: 'int', default: 0 })
   rewardPoints: number;
 
+  @Column({ default: true })
+  requiresPointsApproval: boolean;
+
   @Column({ default: false })
   isArchived: boolean;
 
@@ -116,6 +121,10 @@ export class HouseholdTask {
 @Check(
   'CHK_household_task_instances_points_version',
   `"pointsAwardVersion" >= 0`,
+)
+@Check(
+  'CHK_household_task_instances_points_approval_status',
+  `"pointsApprovalStatus" IS NULL OR "pointsApprovalStatus" IN ('pending', 'approved', 'rejected')`,
 )
 @Unique('UQ_household_task_instances_task_date', ['taskId', 'dueDate'])
 @Index('IDX_household_task_instances_household_date', [
@@ -190,6 +199,9 @@ export class HouseholdTaskInstance {
 
   @Column({ type: 'int', default: 0 })
   pointsAwardVersion: number;
+
+  @Column({ type: 'varchar', length: 24, nullable: true })
+  pointsApprovalStatus: TaskPointsApprovalState | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

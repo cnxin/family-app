@@ -7,6 +7,7 @@ import type {
   PointsLedger,
   Reward,
   RewardRedemption,
+  TaskPointsApproval,
   UpdateRewardBody,
 } from '@family/contracts';
 import { api } from '../api';
@@ -23,6 +24,8 @@ function invalidatePoints(client: ReturnType<typeof useQueryClient>) {
     'points-ledger',
     'rewards',
     'reward-redemptions',
+    'task-points-approvals',
+    'tasks',
     'notifications',
   ]) {
     void client.invalidateQueries({ queryKey: [key] });
@@ -135,6 +138,25 @@ export function useReverseRedemption() {
       api<RewardRedemption>(`/reward-redemptions/${input.id}/reverse`, {
         method: 'POST',
         body: { note: input.note ?? null, idempotencyKey: idempotencyKey() },
+      }),
+    onSuccess: () => invalidatePoints(client),
+  });
+}
+
+export function useTaskPointsApprovals() {
+  return useQuery({
+    queryKey: ['task-points-approvals'],
+    queryFn: () => api<TaskPointsApproval[]>('/task-points-approvals'),
+  });
+}
+
+export function useDecideTaskPointsApproval() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: string; decision: 'approve' | 'reject'; note?: string | null }) =>
+      api<TaskPointsApproval>(`/task-points-approvals/${input.id}/decision`, {
+        method: 'POST',
+        body: { decision: input.decision, note: input.note ?? null, idempotencyKey: idempotencyKey() },
       }),
     onSuccess: () => invalidatePoints(client),
   });

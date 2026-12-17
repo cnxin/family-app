@@ -144,8 +144,19 @@ export function TasksPage() {
                     {item.task.title}
                   </button>
                   {item.task.rewardPoints > 0 ? (
-                    <span className="shrink-0 rounded-full bg-warm-soft/80 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-warm">
-                      +{item.task.rewardPoints}
+                    <span
+                      className={
+                        'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ' +
+                        (item.pointsAwarded
+                          ? 'bg-accent-soft text-accent'
+                          : 'bg-warm-soft/80 text-warm')
+                      }
+                    >
+                      {item.pointsAwarded
+                        ? `已发 +${item.task.rewardPoints}`
+                        : item.status === 'done' && item.pointsApprovalStatus === 'pending'
+                          ? `待确认 +${item.task.rewardPoints}`
+                          : `+${item.task.rewardPoints}`}
                     </span>
                   ) : null}
                   {session ? <TaskAssignee item={item} member={session.member} /> : null}

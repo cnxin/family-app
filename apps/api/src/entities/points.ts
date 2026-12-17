@@ -212,6 +212,9 @@ export class Reward {
   @Column({ type: 'varchar', length: 1000, nullable: true })
   description: string | null;
 
+  @Column({ type: 'varchar', length: 2000, nullable: true })
+  imageUrl: string | null;
+
   @Column({ type: 'int' })
   cost: number;
 

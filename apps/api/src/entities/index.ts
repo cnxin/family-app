@@ -7,6 +7,7 @@ export * from './menu-shares';
 export * from './inventory';
 export * from './inventory-ledger';
 export * from './points';
+export * from './points-approvals';
 export * from './finance';
 export * from './finance-plans';
 export * from './knowledge';
@@ -58,6 +59,7 @@ import { MenuShareLink, MenuShareRequest } from './menu-shares';
 import { InventoryItem, InventoryBatch } from './inventory';
 import { InventoryTransaction, InventoryBatchMovement } from './inventory-ledger';
 import { PointsAccount, PointsLedger, Reward, RewardRedemption } from './points';
+import { TaskPointsApproval } from './points-approvals';
 import { FinanceAccount, FinanceCategory, FinanceTransaction, FinancePosting } from './finance';
 import {
   FinanceBudget,
@@ -221,6 +223,7 @@ export const ALL_ENTITIES = [
   FinanceMerchantRule,
   Reward,
   RewardRedemption,
+  TaskPointsApproval,
   TravelPlan,
   TravelChecklistItem,
   TravelPackingTemplate,
