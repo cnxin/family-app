@@ -64,6 +64,7 @@ const PAIRS = [
   ['on-accent', 'accent'],
   ['on-warm', 'warm'],
   ['on-danger', 'danger'],
+  ['on-cta', 'cta'],
 ] as const;
 
 for (const [label, theme] of [['浅色', light], ['深色', dark]] as const) {

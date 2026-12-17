@@ -34,12 +34,13 @@ const TOOL_LABEL: Record<string, string> = {
 export function MessageBubble({ message }: { message: AgentMessage }) {
   const mine = message.role === 'user';
   return (
-    <div className={'flex gap-2 ' + (mine ? 'justify-end' : 'items-start')}>
+    <div className={'flex gap-2.5 ' + (mine ? 'justify-end' : 'items-start')}>
       {mine ? null : <BrandMark size="sm" className="mt-0.5" />}
       <div
         className={
-          'max-w-[min(680px,84%)] whitespace-pre-wrap rounded-card px-3.5 py-2.5 text-[14px] leading-relaxed ' +
-          (mine ? 'bg-accent text-on-accent' : 'border border-border bg-surface')
+          mine
+            ? 'tint-sky max-w-[min(640px,84%)] whitespace-pre-wrap rounded-[20px] rounded-br-[6px] px-4 py-2.5 text-[14px] font-medium leading-relaxed text-ink'
+            : 'max-w-[min(680px,90%)] whitespace-pre-wrap pt-0.5 text-[14.5px] leading-[1.7] text-ink'
         }
       >
         {message.content}
@@ -50,16 +51,15 @@ export function MessageBubble({ message }: { message: AgentMessage }) {
 
 /**
  * 回答还在路上（J4.4）：流式拼出来的字先显示在这里，落库后换成正式的消息气泡。
- * 出现时 ease-out 淡入；不设 aria-live（逐字播报太吵），回答落库后的正式气泡由读屏正常读到。
  */
 export function StreamingBubble({ text }: { text: string }) {
   return (
-    <div className="flex items-start gap-2 motion-safe:animate-[float-in_180ms_cubic-bezier(0,0,0.2,1)]">
+    <div className="flex items-start gap-2.5 motion-safe:animate-[float-in_180ms_cubic-bezier(0,0,0.2,1)]">
       <BrandMark size="sm" className="mt-0.5" />
       <article
         aria-label="小管家正在回答"
         aria-busy="true"
-        className="max-w-[min(680px,84%)] whitespace-pre-wrap rounded-card border border-border bg-surface px-3.5 py-2.5 text-[14px] leading-relaxed"
+        className="max-w-[min(680px,90%)] whitespace-pre-wrap pt-0.5 text-[14.5px] leading-[1.7] text-ink"
       >
         {text}
         <span
@@ -76,7 +76,7 @@ export function ToolProgress({ events, queued }: { events: AgentToolEvent[]; que
   return (
     <div
       aria-live="polite"
-      className="flex items-center gap-2.5 rounded-card border border-border bg-muted/50 px-3.5 py-2.5"
+      className="flex items-center gap-2.5 rounded-2xl border border-border/55 bg-surface/80 px-4 py-2.5 backdrop-blur-md"
     >
       <span className="size-3 shrink-0 animate-pulse rounded-full bg-accent" />
       <div className="min-w-0">
@@ -110,28 +110,28 @@ function useOpenTarget() {
 function ToolResultCard({ presentation }: { presentation: AgentToolPresentation }) {
   const open = useOpenTarget();
   return (
-    <div className="overflow-hidden rounded-card border border-border bg-surface">
+    <div className="surface-card overflow-hidden rounded-[20px] border border-border/55 bg-surface">
       <button
         type="button"
         onClick={() => open(presentation.targetPath)}
         aria-label={`打开${presentation.title}`}
-        className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left transition-colors duration-150 hover:bg-muted"
+        className="flex w-full items-center gap-2 px-4 py-3 text-left transition-colors duration-150 hover:bg-muted/45"
       >
         <span className="min-w-0 flex-1">
           <span className="block text-[14px] font-semibold">{presentation.title}</span>
           <span className="mt-0.5 block text-[12px] text-ink-soft">来自家里的实时数据</span>
         </span>
-        <span className="shrink-0 text-ink-soft">›</span>
+        <span className="shrink-0 text-ink-soft">↗</span>
       </button>
       {presentation.items.length ? (
-        <div className="border-t border-border">
+        <div className="border-t border-border/45">
           {presentation.items.map((item) => (
             <button
               key={`${presentation.kind}:${item.id}`}
               type="button"
               onClick={() => open(item.targetPath)}
               aria-label={`打开${item.title}`}
-              className="flex w-full items-center gap-2 border-b border-border px-3.5 py-2 text-left transition-colors duration-150 last:border-b-0 hover:bg-muted"
+              className="flex w-full items-center gap-2 border-b border-border/45 px-4 py-2.5 text-left transition-colors duration-150 last:border-b-0 hover:bg-muted/45"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium">{item.title}</span>
@@ -204,13 +204,16 @@ export function ProposalCard({
   return (
     <article
       aria-label={`${proposal.actionLabel}操作提案`}
-      className="rounded-card border border-border bg-surface p-3.5"
+      className="surface-card rounded-card border border-border/55 bg-surface p-4"
     >
-      <p className={'text-[12px] font-medium ' + state.tone}>操作提案 · {state.label}</p>
-      <h3 className="mt-1 text-[15px] font-semibold">{proposal.preview.title}</h3>
+      <div className="flex items-center justify-between gap-2">
+        <p className={'text-[12px] font-semibold ' + state.tone}>操作提案 · {state.label}</p>
+        <span className="rounded-full bg-muted/80 px-2 py-0.5 text-[11px] font-medium text-ink-soft">安全确认</span>
+      </div>
+      <h3 className="mt-1.5 text-[15.5px] font-bold tracking-[-0.01em]">{proposal.preview.title}</h3>
       <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">{proposal.preview.summary}</p>
 
-      <dl className="mt-2.5 flex flex-col gap-1 rounded-lg bg-muted/50 px-3 py-2.5">
+      <dl className="mt-3 flex flex-col gap-1.5 rounded-2xl bg-muted/45 px-3.5 py-3">
         {proposal.preview.changes.map((change) => (
           <div key={`${change.label}:${change.value}`} className="flex gap-2 text-[13px]">
             <dt className="w-[70px] shrink-0 text-ink-soft">{change.label}</dt>
@@ -236,7 +239,7 @@ export function ProposalCard({
       {proposal.status === 'pending' ? (
         <div className="mt-3 flex gap-2">
           <Button
-            className="h-9 flex-1 px-3 text-[13px]"
+            className="h-10 flex-1 px-4 text-[13px] font-semibold"
             disabled={busy}
             aria-label={`确认${proposal.preview.title}`}
             onClick={() => act('confirm')}
@@ -245,7 +248,7 @@ export function ProposalCard({
           </Button>
           <Button
             variant="outline"
-            className="h-9 flex-1 px-3 text-[13px]"
+            className="h-10 flex-[0.7] px-4 text-[13px]"
             disabled={busy}
             aria-label={`放弃${proposal.preview.title}`}
             onClick={() => act('reject')}

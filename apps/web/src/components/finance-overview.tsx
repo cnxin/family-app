@@ -8,32 +8,6 @@ const COLLAPSE_THRESHOLD = 7;
 const COLLAPSED_COUNT = 6;
 const FALLBACK_COLOR = '#69736D';
 
-function Tile({
-  label,
-  value,
-  tone,
-  featured = false,
-}: {
-  label: string;
-  value: string;
-  tone?: string;
-  featured?: boolean;
-}) {
-  return (
-    <div
-      className={
-        'surface-card rounded-card border border-border/80 px-4 py-3.5 ' +
-        (featured ? 'bg-gradient-to-br from-accent-soft/45 via-surface to-surface' : 'bg-surface')
-      }
-    >
-      <p className="text-[12px] font-medium text-ink-soft">{label}</p>
-      <p className={'mt-1.5 text-[21px] font-semibold tracking-[-0.025em] tabular-nums ' + (tone ?? 'text-ink')}>
-        {value}
-      </p>
-    </div>
-  );
-}
-
 /**
  * 本月花销构成：横向分段比例条 + 各支出分类占比。点某一行直接切到「流水」并筛出该分类的支出。
  * 不超 7 项时全展开（不为省 1 行多放一个「展开」按钮）。
@@ -60,9 +34,9 @@ function SpendingBreakdown({
       <h2 className="mb-2 px-1 text-[13px] font-semibold tracking-[0.015em] text-ink-soft">
         本月花销构成 · {items.length} 个分类
       </h2>
-      <div className="surface-card overflow-hidden rounded-card border border-border/80 bg-surface">
-        <div className="px-4 pt-3.5 pb-3">
-          <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted p-0.5" aria-hidden>
+      <div className="surface-card overflow-hidden rounded-card border border-border/55 bg-surface">
+        <div className="px-5 pb-3 pt-4">
+          <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted p-0.5" aria-hidden>
             {items.map((item, index) => {
               const pct = total > 0 ? (item.amount / total) * 100 : 0;
               return (
@@ -104,7 +78,7 @@ function SpendingBreakdown({
             return (
               <div
                 key={`row-${index}`}
-                className="flex items-center gap-2.5 border-t border-border/70 px-4 py-2.5"
+                className="flex items-center gap-2.5 border-t border-border/45 px-5 py-3"
               >
                 {content}
               </div>
@@ -115,7 +89,7 @@ function SpendingBreakdown({
               key={categoryId}
               type="button"
               aria-label={`查看${name}流水`}
-              className="flex w-full items-center gap-2.5 border-t border-border/70 px-4 py-2.5 text-left transition-[background-color,transform] duration-150 ease-out hover:bg-muted/45 active:scale-[0.995]"
+              className="flex w-full items-center gap-2.5 border-t border-border/45 px-5 py-3 text-left transition-[background-color,transform] duration-150 ease-out hover:bg-muted/45 active:scale-[0.995]"
               onClick={() => onSelectCategory(categoryId)}
             >
               {content}
@@ -171,18 +145,61 @@ export function OverviewContent({
   const net = summary?.net ?? 0;
   const fixed = summary?.fixedCosts;
   const copyable = summary?.copyableBudgets ?? null;
+  const budgetTotal = summary?.budgets.reduce((sum, item) => sum + item.amount, 0) ?? 0;
+  const budgetSpent = summary?.budgets.reduce((sum, item) => sum + item.spent, 0) ?? 0;
+  const budgetRatio = budgetTotal > 0 ? Math.min(100, Math.round((budgetSpent / budgetTotal) * 100)) : 0;
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="家里总余额" value={yuan(summary?.totalBalance ?? 0)} featured />
-        <Tile label="本月收入" value={yuan(summary?.income ?? 0)} tone="text-accent" />
-        <Tile label="本月支出" value={yuan(summary?.expense ?? 0)} tone="text-danger" />
-        <Tile
-          label="本月结余"
-          value={yuan(net, true)}
-          tone={net < 0 ? 'text-danger' : 'text-accent'}
-        />
+      <div className="grid gap-3.5 lg:grid-cols-[1.35fr_1fr]">
+        <div className="finance-hero-card surface-card flex flex-col justify-between rounded-card border border-border/55 p-5 sm:p-6">
+          <div>
+            <p className="text-[12.5px] font-semibold text-ink-soft">家里总余额</p>
+            <p className="mt-1.5 text-[32px] font-bold leading-none tracking-[-0.04em] tabular-nums text-ink sm:text-[36px]">
+              {yuan(summary?.totalBalance ?? 0)}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1.5 text-[13px] text-ink-soft">
+              <span>
+                本月收入 <strong className="ml-1 font-semibold tabular-nums text-accent">{yuan(summary?.income ?? 0)}</strong>
+              </span>
+              <span>
+                本月结余{' '}
+                <strong className={'ml-1 font-semibold tabular-nums ' + (net < 0 ? 'text-danger' : 'text-ink')}>
+                  {yuan(net, true)}
+                </strong>
+              </span>
+            </div>
+          </div>
+          {budgetTotal > 0 ? (
+            <div className="mt-5">
+              <div className="mb-1.5 flex items-center justify-between text-[12px] text-ink-soft">
+                <span>本月预算进度</span>
+                <span className="tabular-nums">
+                  {yuan(budgetSpent)} / {yuan(budgetTotal)}（{budgetRatio}%）
+                </span>
+              </div>
+              <div className="h-[7px] overflow-hidden rounded-full bg-ink/[0.08]">
+                <div
+                  className={`h-full rounded-full transition-[width] duration-200 ease-out ${budgetSpent > budgetTotal ? 'bg-danger' : 'bg-accent'}`}
+                  style={{ width: `${Math.max(budgetRatio, 2)}%` }}
+                />
+              </div>
+            </div>
+          ) : null}
+        </div>
+        <div className="surface-card flex flex-col justify-between rounded-card border border-border/55 bg-surface p-5 sm:p-6">
+          <div>
+            <p className="text-[12.5px] font-semibold text-ink-soft">本月支出</p>
+            <p className="mt-1.5 text-[30px] font-bold leading-none tracking-[-0.04em] tabular-nums text-ink">
+              {yuan(summary?.expense ?? 0)}
+            </p>
+          </div>
+          <p className="mt-4 text-[12.5px] text-ink-soft">
+            {summary?.categorySpending.length
+              ? `共分布在 ${summary.categorySpending.filter((item) => item.amount > 0).length} 个支出分类`
+              : '本月还没有支出记录'}
+          </p>
+        </div>
       </div>
 
       {summary ? (
@@ -194,7 +211,7 @@ export function OverviewContent({
           账户余额 · {usable.length} 个在用，总余额按全部账户算
         </h2>
         {/* 停用的账户也列出来：总余额是按全部账户算的，只显示在用的会对不上账 */}
-        <div className="surface-card overflow-hidden rounded-card border border-border/80 bg-surface">
+        <div className="surface-card overflow-hidden rounded-card border border-border/55 bg-surface">
           {usable.length === 0 ? (
             <p className="px-4 py-6 text-center text-[13px] text-ink-soft">
               账户都停用了。去「账户」里启用一个，才能继续记账。
@@ -204,8 +221,8 @@ export function OverviewContent({
             <div
               key={one.id}
               className={
-                'flex items-center gap-2.5 px-4 py-3 transition-colors duration-150 hover:bg-muted/25 ' +
-                (index || usable.length === 0 ? 'border-t border-border/70' : '')
+                'flex items-center gap-3 px-5 py-3.5 transition-colors duration-150 hover:bg-muted/25 ' +
+                (index || usable.length === 0 ? 'border-t border-border/45' : '')
               }
             >
               <span
@@ -254,7 +271,7 @@ export function OverviewContent({
       {fixed && fixed.total > 0 ? (
         <div>
           <h2 className="mb-2 px-1 text-[13px] font-semibold tracking-[0.015em] text-ink-soft">固定支出</h2>
-          <div className="surface-card flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-border/80 bg-surface px-4 py-3">
+          <div className="surface-card flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-border/55 bg-surface px-5 py-3.5">
             <div className="min-w-0 flex-1">
               <p className="text-[14px]">
                 每月约 <span className="font-semibold tabular-nums">{yuan(fixed.total)}</span>
@@ -273,7 +290,7 @@ export function OverviewContent({
       {summary?.budgets.length ? (
         <div>
           <h2 className="mb-2 px-1 text-[13px] font-semibold tracking-[0.015em] text-ink-soft">本月预算</h2>
-          <div className="surface-card overflow-hidden rounded-card border border-border/80 bg-surface">
+          <div className="surface-card overflow-hidden rounded-card border border-border/55 bg-surface">
             {summary.budgets.map((budget, index) => (
               <div
                 key={budget.id}
@@ -304,7 +321,7 @@ export function OverviewContent({
       ) : canManage && copyable && onOpenBudgets ? (
         <div>
           <h2 className="mb-2 px-1 text-[13px] font-semibold tracking-[0.015em] text-ink-soft">本月预算</h2>
-          <div className="surface-card flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-border/80 bg-surface px-4 py-3">
+          <div className="surface-card flex flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-border/55 bg-surface px-5 py-3.5">
             <p className="min-w-0 flex-1 text-[13px] text-ink-soft">
               这个月还没设预算，可以一键沿用之前设过的 {copyable.count} 项分类预算。
             </p>

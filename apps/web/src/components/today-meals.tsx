@@ -8,96 +8,147 @@ import { DishVisual, MemberAvatar } from './visuals';
 
 const ORDER: Menu['mealType'][] = ['breakfast', 'lunch', 'dinner'];
 
-const MEAL_DOT: Record<Menu['mealType'], string> = {
-  breakfast: 'bg-warm/75',
-  lunch: 'bg-accent/80',
-  dinner: 'bg-ink-soft/65',
-};
-
-/** 一道菜的小方块：有照片用照片，没有就用暖纸水粉菜类插画兜底，别留空洞。 */
-function DishTile({ item }: { item: MenuItem }) {
-  return (
-    <span
-      title={item.dish.name}
-      className={
-        // 格子跟着卡片宽度缩，不能 shrink-0：四个 48px 的方块加间距是 210px，
-        // 比卡片里能用的宽度还宽，实测撑出去 11px。max-w 是另一头的保险——
-        // 只有一道菜的时候别把这一格拉成一条横幅
-        'grid h-12 min-w-0 max-w-[56px] flex-1 place-items-center overflow-hidden rounded-[10px] ' +
-        'bg-muted/75 text-[19px] ring-1 ring-inset ring-border/60 ' +
-        (item.status === 'done' ? 'opacity-55' : '')
-      }
-    >
-      <DishVisual photoUrl={item.dish.photoUrl} category={item.dish.category} />
-    </span>
-  );
+function liveItems(menu: Menu): MenuItem[] {
+  return menu.items.filter((item) => item.status !== 'rejected');
 }
 
-function MealCard({ menu, date }: { menu: Menu; date: string }) {
-  const live = menu.items.filter((item) => item.status !== 'rejected');
-  const done = live.filter((item) => item.status === 'done').length;
-  const names = live.map((item) => item.dish.name).join('、');
-
+function mealHref(menu: Menu, date: string, count: number) {
   const query = `date=${encodeURIComponent(date)}&meal=${menu.mealType}`;
+  return count ? `/eat/kitchen?${query}` : `/eat/order?${query}`;
+}
+
+function mealStatus(live: MenuItem[]) {
+  if (!live.length) return '还没点';
+  const done = live.filter((item) => item.status === 'done').length;
+  if (done === live.length) return '已上桌';
+  return done ? `已好 ${done}/${live.length}` : `${live.length} 道`;
+}
+
+/** 选出主角餐：优先展示有菜的最近一顿（晚 → 午 → 早），都没点时默认展示晚餐位。 */
+function pickFeatured(byMeal: Menu[]): Menu {
+  for (const key of ['dinner', 'lunch', 'breakfast'] as const) {
+    const found = byMeal.find((menu) => menu.mealType === key);
+    if (found && liveItems(found).length > 0) return found;
+  }
+  return byMeal[2]!;
+}
+
+function FeaturedMealPoster({ menu, date }: { menu: Menu; date: string }) {
+  const live = liveItems(menu);
+  const label = MEAL_LABELS[menu.mealType];
+  const names = live.map((item) => item.dish.name).join(' · ');
+  const status = mealStatus(live);
+  const href = mealHref(menu, date, live.length);
+
   return (
     <SoftLink
-      to={live.length ? `/eat/kitchen?${query}` : `/eat/order?${query}`}
-      className="group surface-card flex min-w-0 flex-col overflow-hidden rounded-card border border-border/80 bg-surface p-3.5 transition-[border-color,background-color,transform] duration-150 hover:border-accent/40 hover:bg-surface active:scale-[.99]"
+      to={href}
+      className="group surface-card flex min-w-0 flex-col overflow-hidden rounded-card border border-border/55 bg-surface transition-[transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[.99]"
     >
-      <div className="flex items-center gap-2">
-        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${MEAL_DOT[menu.mealType]}`} />
-        <span className="text-[13.5px] font-semibold text-ink">{MEAL_LABELS[menu.mealType]}</span>
-        {live.length ? (
-          <span
-            className={
-              'rounded-full px-2 py-0.5 text-[11px] font-medium ' +
-              (done === live.length
-                ? 'bg-accent-soft text-accent'
-                : done
-                  ? 'bg-warm-soft text-warm'
-                  : 'bg-muted text-ink-soft')
-            }
-          >
-            {done === live.length ? '已上桌' : done ? `${done}/${live.length}` : `${live.length} 道`}
+      <div className="relative h-[154px] w-full overflow-hidden bg-muted/70 sm:h-[172px]">
+        {live.length >= 2 ? (
+          <div className="grid h-full w-full grid-cols-[1.38fr_1fr] grid-rows-[100%] gap-0.5 overflow-hidden">
+            <div className="grid min-h-0 place-items-center overflow-hidden bg-muted/60">
+              <DishVisual photoUrl={live[0]!.dish.photoUrl} category={live[0]!.dish.category} alt={live[0]!.dish.name} hoverZoom />
+            </div>
+            {live.length >= 3 ? (
+              <div className="grid h-full min-h-0 grid-rows-[repeat(2,minmax(0,1fr))] gap-0.5 overflow-hidden">
+                <div className="grid min-h-0 place-items-center overflow-hidden bg-muted/60">
+                  <DishVisual photoUrl={live[1]!.dish.photoUrl} category={live[1]!.dish.category} alt={live[1]!.dish.name} hoverZoom />
+                </div>
+                <div className="grid min-h-0 place-items-center overflow-hidden bg-muted/60">
+                  <DishVisual photoUrl={live[2]!.dish.photoUrl} category={live[2]!.dish.category} alt={live[2]!.dish.name} hoverZoom />
+                </div>
+              </div>
+            ) : (
+              <div className="grid min-h-0 place-items-center overflow-hidden bg-muted/60">
+                <DishVisual photoUrl={live[1]!.dish.photoUrl} category={live[1]!.dish.category} alt={live[1]!.dish.name} hoverZoom />
+              </div>
+            )}
+          </div>
+        ) : live.length === 1 ? (
+          <div className="grid h-full w-full place-items-center overflow-hidden bg-muted/60">
+            <DishVisual photoUrl={live[0]!.dish.photoUrl} category={live[0]!.dish.category} alt={live[0]!.dish.name} hoverZoom />
+          </div>
+        ) : (
+          <div className="flex h-full items-center justify-center gap-3.5 bg-muted/35 px-6">
+            <span aria-hidden="true" className="empty-spot size-20 shrink-0">
+              <img src={EMPTY_SCENE_ART.kitchen} alt="" loading="lazy" className="empty-spot-img" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[14.5px] font-semibold text-ink">{label}还没安排</p>
+              <p className="mt-0.5 text-[12.5px] text-ink-soft">挑几道家常菜，或点小管家推荐</p>
+            </div>
+          </div>
+        )}
+
+        <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between gap-2">
+          <span className="rounded-full bg-surface/88 px-2.5 py-1 text-[11.5px] font-semibold text-ink shadow-xs backdrop-blur-md">
+            {label} · {status}
           </span>
-        ) : null}
-        {menu.chef ? (
-          <span className="ml-auto inline-flex shrink-0 items-center gap-1 truncate rounded-full bg-muted/70 py-0.5 pl-1 pr-2 text-[11.5px] text-ink-soft">
-            <MemberAvatar avatar={menu.chef.avatarEmoji} size="xs" />
-            <span className="truncate">{menu.chef.name}</span>
-          </span>
-        ) : null}
+          {menu.chef ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-surface/88 py-0.5 pl-1 pr-2.5 text-[11.5px] font-medium text-ink shadow-xs backdrop-blur-md">
+              <MemberAvatar avatar={menu.chef.avatarEmoji} size="xs" />
+              <span className="truncate">{menu.chef.name}</span>
+            </span>
+          ) : null}
+        </div>
       </div>
 
-      {live.length ? (
-        <>
-          <div className="mt-3 flex gap-1.5">
-            {live.slice(0, 3).map((item) => (
-              <DishTile key={item.id} item={item} />
-            ))}
-            {live.length > 3 ? (
-              <span className="grid h-12 min-w-0 max-w-[56px] flex-1 place-items-center rounded-[10px] bg-muted/75 text-[12px] font-medium text-ink-soft ring-1 ring-inset ring-border/60">
-                +{live.length - 3}
-              </span>
-            ) : null}
-          </div>
-          <p className="mt-2.5 line-clamp-2 text-[12.5px] leading-relaxed text-ink-soft">{names}</p>
-        </>
-      ) : (
-        <div className="mt-3 flex flex-1 flex-col items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-border/80 bg-muted/25 px-3 py-3 text-center transition-colors duration-150 group-hover:border-accent/35 group-hover:bg-accent-soft/30">
-          <span aria-hidden="true" className="empty-spot size-11 shrink-0">
-            <img src={EMPTY_SCENE_ART.kitchen} alt="" loading="lazy" className="empty-spot-img" />
-          </span>
-          <p className="text-[12.5px] font-medium text-ink-soft transition-colors duration-150 group-hover:text-accent">
-            还没点 · 去点一个 →
+      <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[16px] font-bold tracking-[-0.02em] text-ink">
+            {live.length ? `${label} ${live.length} 道菜` : `去点${label}`}
+          </p>
+          <p className="mt-0.5 truncate text-[12.5px] text-ink-soft">
+            {live.length ? names : '点右侧进入家庭点菜'}
           </p>
         </div>
-      )}
+        <span
+          aria-hidden="true"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-cta text-on-cta transition-transform duration-150 group-hover:translate-x-0.5"
+        >
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </span>
+      </div>
     </SoftLink>
   );
 }
 
-/** 三餐并排，一眼看见今天吃什么——首页的主角就是这一块。 */
+function CompactMealCard({ menu, date }: { menu: Menu; date: string }) {
+  const live = liveItems(menu);
+  const label = MEAL_LABELS[menu.mealType];
+  const href = mealHref(menu, date, live.length);
+  return (
+    <SoftLink
+      to={href}
+      className="group surface-card flex min-h-[70px] min-w-0 flex-1 items-center gap-3 rounded-[20px] border border-border/55 bg-surface px-3.5 py-2.5 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-surface active:scale-[.98]"
+    >
+      {live.length ? (
+        <span className="size-10 shrink-0 overflow-hidden rounded-xl bg-muted/75">
+          <DishVisual photoUrl={live[0]!.dish.photoUrl} category={live[0]!.dish.category} alt={live[0]!.dish.name} />
+        </span>
+      ) : (
+        <span aria-hidden="true" className="empty-spot size-10 shrink-0">
+          <img src={EMPTY_SCENE_ART.kitchen} alt="" loading="lazy" className="empty-spot-img" />
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[13.5px] font-semibold text-ink">{label}</p>
+        <p className="mt-0.5 truncate text-[12px] text-ink-soft">
+          {live.length ? `${mealStatus(live)}${menu.chef ? ` · ${menu.chef.name}` : ''}` : '还没点 · 去点'}
+        </p>
+      </div>
+      <span aria-hidden="true" className="shrink-0 text-[15px] text-ink-soft/75 transition-transform duration-150 group-hover:translate-x-0.5">
+        {live.length ? '›' : '+'}
+      </span>
+    </SoftLink>
+  );
+}
+
+/** 方案 B 聚焦当餐画报卡 + 另外两餐紧凑直达卡（每顿饭保持单一可见链接）。 */
 export function TodayMeals({
   menus,
   date,
@@ -115,14 +166,18 @@ export function TodayMeals({
 }) {
   if (pending) {
     return (
-      <div className="grid gap-3 sm:grid-cols-3">
-        {ORDER.map((key) => (
-          <div key={key} className="surface-card rounded-card border border-border/80 bg-surface p-3.5">
-            <Skeleton className="h-4 w-12" />
-            <Skeleton className="mt-3 h-12 w-full" />
-            <Skeleton className="mt-2 h-3 w-2/3" />
+      <div className="grid gap-3 md:grid-cols-[1.55fr_1fr]">
+        <div className="surface-card overflow-hidden rounded-card border border-border/55 bg-surface">
+          <Skeleton className="h-[154px] w-full rounded-none sm:h-[172px]" />
+          <div className="p-4">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="mt-2 h-3 w-3/4" />
           </div>
-        ))}
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 md:flex md:flex-col md:gap-3">
+          <Skeleton className="h-[70px] w-full rounded-[20px] md:flex-1" />
+          <Skeleton className="h-[70px] w-full rounded-[20px] md:flex-1" />
+        </div>
       </div>
     );
   }
@@ -138,13 +193,19 @@ export function TodayMeals({
       },
   ) as Menu[];
 
+  const featured = pickFeatured(byMeal);
+  const others = byMeal.filter((menu) => menu.mealType !== featured.mealType);
+
   return (
     <div>
       {stale ? <StaleNotice onRetry={onRetry} /> : null}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {byMeal.map((menu) => (
-          <MealCard key={menu.mealType} menu={menu} date={date} />
-        ))}
+      <div className="grid gap-3 md:grid-cols-[1.55fr_1fr]">
+        <FeaturedMealPoster menu={featured} date={date} />
+        <div className="grid grid-cols-2 gap-2.5 md:flex md:flex-col md:gap-3">
+          {others.map((menu) => (
+            <CompactMealCard key={menu.mealType} menu={menu} date={date} />
+          ))}
+        </div>
       </div>
     </div>
   );

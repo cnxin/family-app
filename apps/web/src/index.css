@@ -1,43 +1,46 @@
 @import "tailwindcss";
 
-/* shadcn 那套语义令牌：先用中性默认值把骨架立住，性格等真实用过再谈 */
+/* 方案 B「清风画册」语义令牌（UI Notes 2026 评审定稿）：
+   保持纯 oklch(L C H) 以配合 theme-contrast.test.ts 静态解析；浅深两套实底/字色均 ≥ 5.2:1。 */
 @theme {
-  /* 家里的配色：底色是带黄橙的暖白（色相 72），不是中性灰，也不是米黄；
-     强调色留深松绿——暖底配松绿是中式家居里的老搭配，配栗棕反而同色系糊在一起。 */
-  --color-bg: oklch(0.977 0.014 72);
-  --color-surface: oklch(0.995 0.007 72);
-  --color-muted: oklch(0.945 0.018 72);
-  --color-border: oklch(0.893 0.020 72);
-  --color-ink: oklch(0.232 0.018 56);
-  --color-ink-soft: oklch(0.545 0.022 58);
-  --color-accent: oklch(0.45 0.078 158);
-  --color-accent-soft: oklch(0.938 0.035 158);
-  --color-warm: oklch(0.57 0.125 52);
-  --color-warm-soft: oklch(0.948 0.038 58);
-  --color-danger: oklch(0.52 0.16 25);
+  /* 云灰白画布 + 纯白卡片 + 墨黑主锚点 + 青松绿活跃态点缀 */
+  --color-bg: oklch(0.962 0.005 215);
+  --color-surface: oklch(1 0 0);
+  --color-muted: oklch(0.934 0.007 220);
+  --color-border: oklch(0.892 0.008 225);
+  --color-ink: oklch(0.19 0.009 240);
+  --color-ink-soft: oklch(0.49 0.012 240);
+  --color-accent: oklch(0.42 0.082 162);
+  --color-accent-soft: oklch(0.935 0.038 164);
+  --color-warm: oklch(0.545 0.13 46);
+  --color-warm-soft: oklch(0.948 0.04 52);
+  --color-danger: oklch(0.515 0.175 26);
+  --color-cta: oklch(0.19 0.009 240);
+  --color-on-cta: oklch(1 0 0);
   /* 压在 accent / warm / danger 实底上的字和图标：浅色用白，深色用深底色（见下方深色块） */
   --color-on-accent: oklch(1 0 0);
   --color-on-warm: oklch(1 0 0);
   --color-on-danger: oklch(1 0 0);
-  --radius-card: 0.85rem;
+  --radius-card: 1.5rem;
 }
 
 /* 深色只在手动切换时生效（html[data-theme="dark"]），不跟随系统——
-   跟随系统会让一个「家里的」应用在晚上突然变成黑底控制台。
-   而且这套深色是暖可可色，不是纯黑。 */
+   采用静谧深石板墨色，不是纯黑；卡片靠顶边微光立住层次。 */
 html[data-theme='dark'] {
-  --color-bg: oklch(0.198 0.012 62);
-  --color-surface: oklch(0.243 0.014 62);
-  --color-muted: oklch(0.283 0.014 62);
-  --color-border: oklch(0.343 0.015 62);
-  --color-ink: oklch(0.945 0.012 72);
-  --color-ink-soft: oklch(0.715 0.016 70);
-  --color-accent: oklch(0.775 0.09 158);
-  --color-accent-soft: oklch(0.323 0.045 158);
-  --color-warm: oklch(0.775 0.10 58);
-  --color-warm-soft: oklch(0.315 0.045 58);
-  --color-danger: oklch(0.68 0.15 25);
-  /* 深色的三种实底都很亮，白字只有 2～3:1；改用页面底色那种深可可色（≥ 5.9:1） */
+  --color-bg: oklch(0.168 0.008 235);
+  --color-surface: oklch(0.222 0.009 235);
+  --color-muted: oklch(0.268 0.01 235);
+  --color-border: oklch(0.32 0.01 235);
+  --color-ink: oklch(0.955 0.006 230);
+  --color-ink-soft: oklch(0.715 0.01 230);
+  --color-accent: oklch(0.79 0.092 162);
+  --color-accent-soft: oklch(0.295 0.048 164);
+  --color-warm: oklch(0.79 0.1 56);
+  --color-warm-soft: oklch(0.3 0.048 54);
+  --color-danger: oklch(0.705 0.15 26);
+  --color-cta: oklch(0.96 0.006 230);
+  --color-on-cta: var(--color-bg);
+  /* 深色的实底都很亮，改用页面深石板底色保持高对比度（≥ 6.1:1） */
   --color-on-accent: var(--color-bg);
   --color-on-warm: var(--color-bg);
   --color-on-danger: var(--color-bg);
@@ -62,16 +65,106 @@ body {
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* 温润纸感卡片投影：用暖棕半透明投影代替生硬黑灰，暗色下靠顶边微光立住边缘 */
+/* 无框明度分层卡片投影：轻薄宽柔阴影代替生硬框线，暗色下靠顶边微光立住边缘 */
 .surface-card {
   box-shadow:
-    0 1px 2px oklch(0.25 0.02 60 / 0.04),
-    0 6px 18px -8px oklch(0.25 0.02 60 / 0.055);
+    0 1px 2px oklch(0.2 0.01 240 / 0.03),
+    0 14px 34px -16px oklch(0.2 0.02 240 / 0.095);
 }
 html[data-theme='dark'] .surface-card {
   box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.045),
-    0 8px 22px -8px oklch(0 0 0 / 0.38);
+    inset 0 1px 0 oklch(1 0 0 / 0.075),
+    0 16px 34px -16px oklch(0 0 0 / 0.62);
+}
+
+/* 方案 B 顶部鼠尾草晴空环境微光：铺在应用外壳底层，无硬分割顶栏 */
+.ambient-canvas {
+  background:
+    radial-gradient(115% 420px at 14% 0%, oklch(0.922 0.034 168 / 0.68), transparent 64%),
+    radial-gradient(100% 380px at 92% 0%, oklch(0.926 0.03 238 / 0.62), transparent 60%),
+    var(--color-bg);
+  background-attachment: fixed;
+}
+html[data-theme='dark'] .ambient-canvas {
+  background:
+    radial-gradient(110% 380px at 16% 0%, oklch(0.285 0.038 168 / 0.48), transparent 62%),
+    radial-gradient(95% 340px at 90% 0%, oklch(0.265 0.034 242 / 0.46), transparent 60%),
+    var(--color-bg);
+  background-attachment: fixed;
+}
+
+/* 悬浮毛玻璃导航胶囊与底部渐隐遮罩（替代满宽 border-t 硬底栏） */
+.glass-dock-scrim {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in oklch, var(--color-bg) 82%, transparent) 56%,
+    color-mix(in oklch, var(--color-bg) 97%, transparent) 100%
+  );
+}
+.glass-dock {
+  background: color-mix(in oklch, var(--color-surface) 80%, transparent);
+  backdrop-filter: blur(28px) saturate(200%);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  border: 1px solid color-mix(in oklch, var(--color-ink) 7%, transparent);
+  box-shadow:
+    0 6px 16px oklch(0.18 0.02 240 / 0.09),
+    0 20px 40px -16px oklch(0.18 0.02 240 / 0.2),
+    inset 0 1px 0 oklch(1 0 0 / 0.9);
+}
+html[data-theme='dark'] .glass-dock {
+  border-color: oklch(1 0 0 / 0.09);
+  box-shadow:
+    0 16px 36px -12px oklch(0 0 0 / 0.72),
+    inset 0 1px 0 oklch(1 0 0 / 0.14);
+}
+.glass-circle {
+  background: color-mix(in oklch, var(--color-surface) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid color-mix(in oklch, var(--color-ink) 7%, transparent);
+  box-shadow: 0 2px 8px oklch(0.2 0.01 240 / 0.04);
+}
+html[data-theme='dark'] .glass-circle {
+  border-color: oklch(1 0 0 / 0.09);
+}
+
+/* 活跃设备柔和青松渐变与财务总览晴空微渐变 */
+.active-device-card {
+  background: linear-gradient(150deg, oklch(0.922 0.046 165), oklch(0.962 0.018 175));
+}
+html[data-theme='dark'] .active-device-card {
+  background: linear-gradient(150deg, oklch(0.285 0.05 165), oklch(0.238 0.028 178));
+}
+.finance-hero-card {
+  background: linear-gradient(
+    155deg,
+    color-mix(in oklch, oklch(0.92 0.032 240) 58%, var(--color-surface)),
+    var(--color-surface) 68%
+  );
+}
+html[data-theme='dark'] .finance-hero-card {
+  background: linear-gradient(
+    155deg,
+    color-mix(in oklch, oklch(0.32 0.045 240) 52%, var(--color-surface)),
+    var(--color-surface) 68%
+  );
+}
+
+/* 压在深色照片遮罩上的浅色文字（浅深模式始终对比清晰，避免源码写裸 text-white） */
+.on-scrim {
+  color: oklch(0.99 0 0);
+}
+.on-scrim-soft {
+  color: oklch(0.94 0 0 / 0.86);
+}
+
+/* 隐藏横向滑动条（筛选条 / 卡片条） */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* 六组生活领域微色板：食（烟火橙）、序（松林绿）、家（琥珀棕）、知（晴空蓝）、悦（梅子紫）、智（翡翠青） */
@@ -264,7 +357,9 @@ html[data-theme='dark'] .tint-jade {
 /* 关掉透明度偏好时，玻璃变实心，不然文字压在花背景上读不清 */
 @media (prefers-reduced-transparency: reduce) {
   .pop-material,
-  .pop-caret {
+  .pop-caret,
+  .glass-dock,
+  .glass-circle {
     background: var(--color-surface);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;

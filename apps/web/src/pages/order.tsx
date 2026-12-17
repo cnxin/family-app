@@ -25,7 +25,7 @@ import { OrderCartPanel } from '../components/order-cart-panel';
 import { OrderDishCard, OrderToolbar, upcomingSaturday } from '../components/order-dish-card';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
-import { Button, Input, Page, Panel, buttonClass, selectClass } from '../components/ui';
+import { Button, Input, Page, buttonClass, selectClass } from '../components/ui';
 
 export function OrderPage() {
   const { session } = useAuth();
@@ -186,7 +186,7 @@ export function OrderPage() {
           </Button>
           <Link
             to={`/eat/kitchen?date=${cart.date}&meal=${cart.mealType}`}
-            className="rounded-lg border border-border bg-surface px-3 py-2 text-[13px] text-accent transition-colors duration-150 hover:bg-muted"
+            className="inline-flex h-9 items-center rounded-full border border-border/75 bg-surface px-3.5 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-muted/65"
           >
             去厨房看这一餐 →
           </Link>
@@ -207,13 +207,14 @@ export function OrderPage() {
         />
       }
     >
-      <Panel className="p-3">
+      <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-[180px] flex-1">
               <Input
                 value={keyword}
                 placeholder="搜菜名"
+                className="rounded-full"
                 onChange={(e) => setKeyword(e.target.value)}
               />
             </div>
@@ -222,10 +223,10 @@ export function OrderPage() {
               aria-pressed={quickOnly}
               onClick={() => setQuickOnly((v) => !v)}
               className={
-                'h-10 rounded-[10px] border px-3 text-[13px] transition-colors duration-150 ' +
+                'h-10 rounded-full border px-3.5 text-[13px] font-medium transition-[background-color,color,border-color,transform] duration-150 active:scale-[.97] ' +
                 (quickOnly
-                  ? 'border-accent bg-accent-soft font-medium text-accent'
-                  : 'border-border/85 bg-surface text-ink-soft hover:bg-muted')
+                  ? 'border-transparent bg-cta text-on-cta'
+                  : 'border-border/65 bg-surface text-ink-soft hover:bg-muted/70 hover:text-ink')
               }
             >
               ⏱ 快手菜(≤20分)
@@ -235,7 +236,7 @@ export function OrderPage() {
                 aria-label="按拿手成员筛选"
                 value={cookMemberId}
                 onChange={(e) => setCookMemberId(e.target.value)}
-                className={`${selectClass} h-10`}
+                className={`${selectClass} h-10 rounded-full px-3.5`}
               >
                 <option value="">不限掌勺人</option>
                 {skilledMembers.map((m) => (
@@ -247,7 +248,7 @@ export function OrderPage() {
             ) : null}
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
             {[null, ...DISH_CATEGORIES].map((value) => (
               <button
                 key={value ?? 'all'}
@@ -255,10 +256,10 @@ export function OrderPage() {
                 aria-pressed={category === value}
                 onClick={() => setCategory(value)}
                 className={
-                  'rounded-full border px-3 py-1.5 text-[13px] transition-colors duration-150 ' +
+                  'shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-[background-color,color,border-color,transform] duration-150 active:scale-[.97] ' +
                   (category === value
-                    ? 'border-accent bg-accent-soft font-medium text-accent'
-                    : 'border-border text-ink-soft hover:bg-muted')
+                    ? 'border-transparent bg-cta text-on-cta'
+                    : 'border-border/60 bg-surface text-ink-soft hover:bg-muted/70 hover:text-ink')
                 }
               >
                 {value ? `${CATEGORY_EMOJI[value] ?? ''} ${value}` : '全部'}
@@ -330,16 +331,16 @@ export function OrderPage() {
             )}
           </QueryFrame>
         </div>
-      </Panel>
+      </div>
 
       <aside className="hidden lg:block lg:w-[330px] lg:flex-none">{cartPanelNode}</aside>
 
-      <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-20 lg:hidden">
-        {cartOpen ? <div className="px-4 pb-2">{cartPanelNode}</div> : null}
-        <div className="border-t border-border bg-bg/90 px-4 py-3 backdrop-blur-xl">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 px-4 lg:hidden">
+        {cartOpen ? <div className="pointer-events-auto pb-2.5">{cartPanelNode}</div> : null}
+        <div className="pointer-events-auto mx-auto max-w-[440px]">
           <Button
             variant={cart.entries.length > 0 ? 'primary' : 'outline'}
-            className="h-11 w-full"
+            className="h-12 w-full rounded-full shadow-[0_12px_28px_-10px_oklch(0.18_0.02_240/0.35)]"
             onClick={() => setCartOpen((open) => !open)}
           >
             {cartOpen

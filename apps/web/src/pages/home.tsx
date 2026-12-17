@@ -13,8 +13,8 @@ import { SoftLink } from '../components/soft-link';
 import { StaleNotice } from '../components/query-state';
 import { Button, Page, Panel } from '../components/ui';
 
-const gridClass =
-  'grid grid-cols-3 gap-2.5 bg-muted/25 p-3 lg:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] lg:gap-3 lg:p-4';
+const GRID_CLASS =
+  'grid grid-cols-3 gap-x-2 gap-y-4 bg-surface p-3.5 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(128px,1fr))] lg:gap-4 lg:p-5';
 
 export default function HomePage() {
   const { session } = useAuth();
@@ -81,7 +81,7 @@ export default function HomePage() {
         <button
           type="button"
           onClick={openPalette}
-          className="surface-card flex min-h-11 w-full items-center gap-2.5 rounded-card border border-border/80 bg-surface px-4 py-3 text-left text-sm text-ink-soft transition-[border-color,background-color,transform] duration-150 hover:border-border hover:bg-muted/45 active:scale-[.995] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="surface-card flex min-h-11 w-full items-center gap-2.5 rounded-full border border-border/55 bg-surface px-4 py-3 text-left text-sm text-ink-soft transition-[border-color,background-color,transform] duration-150 hover:border-border active:scale-[.995] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <NavIcon name="search" size={16} className="text-ink-soft" />
           <span className="flex-1">搜索功能</span>
@@ -101,7 +101,7 @@ export default function HomePage() {
         ) : null}
         {modules.initialLoading ? (
           <Panel title="家里在用的">
-            <div role="status" aria-label="正在加载家里的功能" className={gridClass}>
+            <div role="status" aria-label="正在加载家里的功能" className={GRID_CLASS}>
               {Array.from({ length: 6 }, (_, i) => (
                 <div key={i} className="h-28 rounded-2xl bg-muted" aria-hidden="true" />
               ))}
@@ -113,14 +113,14 @@ export default function HomePage() {
             {pinned.length ? (
               <div className="lg:hidden">
                 <Panel title="我钉住的 · 只有你看得到" grow={false}>
-                  <div data-home-pins className={gridClass}>
+                  <div data-home-pins className={GRID_CLASS}>
                     {pinned.map(tile)}
                   </div>
                 </Panel>
               </div>
             ) : null}
             <Panel title="家里在用的" grow={false}>
-              <div data-home-grid className={gridClass}>
+              <div data-home-grid className={GRID_CLASS}>
                 {active.map(tile)}
               </div>
               {!active.length ? (
@@ -129,7 +129,7 @@ export default function HomePage() {
             </Panel>
             {available.length ? (
               <Panel title="还可以开启" grow={false}>
-                <div className="divide-y divide-border/70">
+                <div className="divide-y divide-border/45">
                   {available.map((segment) => (
                     <HomeAvailable
                       key={segment.key}
@@ -149,7 +149,7 @@ export default function HomePage() {
         )}
         <SoftLink
           to={manager ? '/settings' : '/me/profile'}
-          className="surface-card flex min-h-11 items-center gap-3 rounded-card border border-border/80 bg-surface px-4 py-3 text-sm font-medium text-ink-soft transition-[background-color,color,transform] duration-150 hover:bg-muted/55 hover:text-ink active:scale-[.995] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+          className="surface-card flex min-h-12 items-center gap-3 rounded-card border border-border/55 bg-surface px-4 py-3 text-sm font-medium text-ink transition-[background-color,transform] duration-150 hover:bg-surface/90 active:scale-[.995] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-[8px] bg-muted/80 text-ink-soft">
             <NavIcon name={manager ? 'settings' : 'profile'} size={15} />

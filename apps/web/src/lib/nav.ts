@@ -153,13 +153,14 @@ export function matchesPath(pathname: string, path: string) {
   return pathname === path || (path !== '/' && pathname.startsWith(path + '/'));
 }
 
-/** 购物路径留在 /house 下，但交互上属于「吃饭」；只展示三项 core。 */
+/** 购物路径留在 /house 下，但交互上属于「吃饭」；中间 C 位常驻「小管家」一键直达入口。 */
 export function mobileTabs(): NavScene[] {
   const core = coreSegments();
   const pick = (keys: string[]) => keys.map((key) => core.find((segment) => segment.key === key)!);
   return [
     sceneByKey('today'),
     { ...sceneByKey('eat'), segments: pick(['order', 'kitchen', 'shopping']) },
+    { key: 'assistant', label: '小管家', icon: '💬', path: '/me/assistant', segments: [] },
     { ...sceneByKey('schedule'), segments: pick(['calendar', 'tasks', 'notifications']) },
     { key: 'home', label: '家里', icon: '🧰', path: '/home', segments: [] },
   ];
@@ -167,6 +168,7 @@ export function mobileTabs(): NavScene[] {
 
 export function mobileTabOf(pathname: string) {
   if (pathname === '/') return 'today';
+  if (matchesPath(pathname, '/me/assistant')) return 'assistant';
   const tab = mobileTabs().find((one) =>
     one.segments.some((segment) => segment.path && matchesPath(pathname, segment.path)),
   );

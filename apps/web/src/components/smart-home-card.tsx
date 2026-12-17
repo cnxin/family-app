@@ -8,10 +8,10 @@ import { SmartHomeIcon } from './smart-home-icon';
 // 点主按钮直接执行；点卡片其余任何地方打开详情。卡片不是「按钮里套按钮」：铺满整卡的详情按钮垫底，主按钮叠在上面。
 
 const CARD = {
-  on: 'bg-accent-soft border-accent/20 shadow-xs',
-  off: 'surface-card bg-surface border-border',
-  warn: 'surface-card bg-surface border-warm/30',
-  muted: 'bg-surface border-border opacity-50',
+  on: 'active-device-card surface-card border-accent/15',
+  off: 'surface-card bg-surface border-border/55',
+  warn: 'surface-card bg-surface border-warm/25',
+  muted: 'bg-surface/80 border-border/50 opacity-50',
 } as const;
 const TILE = {
   on: 'bg-accent text-on-accent',
@@ -26,6 +26,13 @@ function confirmHaptic() {
   navigator.vibrate?.(10);
 }
 
+function extractPercent(text: string): number | null {
+  const match = /(\d{1,3})\s*%/.exec(text);
+  if (!match) return null;
+  const value = Number(match[1]);
+  return value >= 0 && value <= 100 ? value : null;
+}
+
 export function DeviceCard({
   device,
   live,
@@ -38,6 +45,7 @@ export function DeviceCard({
 }) {
   const command = useSmartHomeCommand();
   const line = deviceStatusLine(device);
+  const percent = live && (line.tone === 'on' || line.tone === 'warn') ? extractPercent(line.text) : null;
   const button = device.canControl && live && device.online ? primaryButton(device.primaryDomain, device.primary) : null;
   const usable = button && smartHomeActionsFor(device.primaryDomain).includes(button.action) ? button : null;
   const pending = command.isPending;
@@ -46,7 +54,7 @@ export function DeviceCard({
       data-smart-home-device={device.primaryEntityId}
       data-tone={line.tone}
       className={
-        'relative flex min-h-[112px] flex-col rounded-[18px] border p-3 transition-[transform,background-color] duration-150 ease-out ' +
+        'relative flex min-h-[118px] flex-col rounded-[22px] border p-3.5 transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ' +
         'has-[[data-card-open]:active]:scale-[.98] ' +
         CARD[line.tone] +
         (live ? '' : ' grayscale opacity-55')
@@ -56,11 +64,11 @@ export function DeviceCard({
         type="button"
         data-card-open
         aria-label={`打开${device.displayName}的详情`}
-        className="absolute inset-0 rounded-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        className="absolute inset-0 rounded-[22px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
         onClick={onOpen}
       />
-      <div className="pointer-events-none relative mb-2.5 flex items-start justify-between gap-2">
-        <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${TILE[line.tone]}`}>
+      <div className="pointer-events-none relative mb-3 flex items-start justify-between gap-2">
+        <span className={`flex size-10 shrink-0 items-center justify-center rounded-[13px] ${TILE[line.tone]}`}>
           <SmartHomeIcon kind={device.icon} />
         </span>
         {usable ? (
@@ -70,9 +78,11 @@ export function DeviceCard({
             aria-busy={pending || undefined}
             disabled={pending}
             className={
-              'pointer-events-auto min-h-11 min-w-14 rounded-full px-3.5 text-sm font-medium shadow-2xs transition-transform duration-150 active:scale-[.97] ' +
+              'pointer-events-auto min-h-11 min-w-14 rounded-full px-3.5 text-[13px] font-semibold shadow-2xs transition-transform duration-150 active:scale-[.96] ' +
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60 ' +
-              (line.tone === 'on' ? 'bg-surface text-ink' : 'border border-border bg-surface text-ink hover:bg-muted/60')
+              (line.tone === 'on'
+                ? 'bg-surface/90 text-ink backdrop-blur-xs hover:bg-surface'
+                : 'border border-border/75 bg-surface text-ink hover:bg-muted/60')
             }
             onClick={() => command.mutate({ deviceId: device.id, action: usable.action }, { onSuccess: confirmHaptic })}
           >
@@ -80,8 +90,8 @@ export function DeviceCard({
           </button>
         ) : null}
       </div>
-      <p className="pointer-events-none relative truncate text-[15px] font-semibold">{device.displayName}</p>
-      <p className={`pointer-events-none relative truncate text-[13px] ${STATUS[line.tone]}`}>
+      <p className="pointer-events-none relative truncate text-[14.5px] font-semibold tracking-[-0.01em]">{device.displayName}</p>
+      <p className={`pointer-events-none relative mt-0.5 truncate text-[12.5px] ${STATUS[line.tone]}`}>
         {line.text}
         {device.primary?.assumed && device.primary.state !== 'unavailable' ? (
           <span data-smart-home-assumed title="红外遥控：按上次操作显示" className="ml-1 text-ink-soft">
@@ -89,6 +99,16 @@ export function DeviceCard({
           </span>
         ) : null}
       </p>
+      {percent !== null ? (
+        <div aria-hidden="true" className="pointer-events-none relative mt-auto pt-2.5">
+          <div className="h-[3.5px] overflow-hidden rounded-full bg-ink/[0.08]">
+            <div
+              className={`h-full rounded-full transition-[width] duration-200 ease-out ${line.tone === 'warn' ? 'bg-warm' : 'bg-accent'}`}
+              style={{ width: `${Math.max(percent, 4)}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -105,8 +125,8 @@ export function SceneChip({ device, live }: { device: SmartHomeDeviceWithState; 
       aria-busy={command.isPending || undefined}
       disabled={!usable || command.isPending}
       className={
-        'surface-card flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-surface py-0 pl-3 pr-4 text-sm font-medium ' +
-        'transition-all duration-150 hover:border-accent/40 hover:bg-accent-soft/30 active:scale-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ' +
+        'surface-card flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-border/55 bg-surface py-0 pl-3.5 pr-4 text-[13px] font-semibold ' +
+        'transition-[background-color,border-color,transform] duration-150 hover:border-border hover:bg-muted/45 active:scale-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ' +
         'disabled:opacity-50'
       }
       onClick={() => command.mutate({ deviceId: device.id, action: 'activate' }, { onSuccess: confirmHaptic })}

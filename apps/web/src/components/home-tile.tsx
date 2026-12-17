@@ -69,18 +69,18 @@ export function HomeTile({
         {...prefetch.bind(segment.path)}
         aria-label={segment.label}
         className={
-          'group surface-card flex h-full min-h-[112px] min-w-0 flex-col items-center justify-center gap-2.5 rounded-2xl border bg-surface p-4 text-center ' +
-          'transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ' +
-          'hover:border-accent/35 active:scale-[.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 lg:min-h-[120px] ' +
-          (editing && pinned ? 'border-accent/55 ring-1 ring-accent/25' : 'border-border/80')
+          'group flex h-full min-h-[88px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl px-1.5 py-2.5 text-center ' +
+          'transition-[background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ' +
+          'hover:bg-muted/55 active:scale-[.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 lg:min-h-[104px] lg:p-3 ' +
+          (editing && pinned ? 'bg-accent-soft/55 ring-1 ring-accent/30' : '')
         }
       >
         <span className="relative flex h-12 w-12 shrink-0 items-center justify-center transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:-translate-y-0.5">
           <span
             aria-hidden="true"
-            className={`flex h-12 w-12 items-center justify-center rounded-[14px] ${domainTint(segment.key)}`}
+            className={`flex h-12 w-12 items-center justify-center rounded-[16px] ${domainTint(segment.key)}`}
           >
-            <NavIcon name={segment.key} size={22} strokeWidth={1.8} />
+            <NavIcon name={segment.key} size={21} strokeWidth={1.85} />
           </span>
           {badge > 0 ? (
             <span
@@ -92,7 +92,7 @@ export function HomeTile({
             </span>
           ) : null}
         </span>
-        <span className="w-full truncate text-center text-[13px] font-semibold leading-5 text-ink">{segment.label}</span>
+        <span className="w-full truncate text-center text-[12px] font-semibold leading-4 text-ink lg:text-[13px]">{segment.label}</span>
       </SoftLink>
       {editing ? (
         <button
@@ -124,15 +124,17 @@ export function HomeTile({
           aria-expanded={menu}
           onClick={() => setMenu(!menu)}
           className={
-            'absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl text-ink-soft/45 transition-[background-color,color,opacity] duration-150 hover:bg-muted/70 hover:text-ink focus-visible:opacity-100 ' +
+            'group/opt absolute right-0 top-0 flex h-11 w-11 items-start justify-end p-1 text-ink-soft/45 transition-opacity duration-150 focus-visible:opacity-100 focus-visible:outline-none ' +
             (menu ? 'opacity-100' : '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/tile:opacity-100')
           }
         >
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="block h-4 w-4" fill="currentColor">
-            <circle cx="6.5" cy="12" r="1.4" />
-            <circle cx="12" cy="12" r="1.4" />
-            <circle cx="17.5" cy="12" r="1.4" />
-          </svg>
+          <span className="grid size-6 place-items-center rounded-lg transition-colors duration-150 group-hover/opt:bg-muted/70 group-hover/opt:text-ink group-focus-visible/opt:ring-2 group-focus-visible/opt:ring-accent/60">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="block h-3.5 w-3.5" fill="currentColor">
+              <circle cx="6.5" cy="12" r="1.4" />
+              <circle cx="12" cy="12" r="1.4" />
+              <circle cx="17.5" cy="12" r="1.4" />
+            </svg>
+          </span>
         </button>
       ) : null}
       {menu && onHide ? (

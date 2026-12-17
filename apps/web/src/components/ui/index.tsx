@@ -1,24 +1,24 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from 'react';
 import { EMPTY_SCENE_ART, emptySceneForEmoji, type EmptyScene } from '../../lib/visuals';
 
 /* 控件的四个状态（悬停/按下/聚焦/禁用）在这一层一次写清楚，页面不再各写各的。
    形状和 shadcn 对齐，等接入真正的 shadcn 组件时可以平替。 */
 
 const base =
-  'inline-flex items-center justify-center gap-2 rounded-[10px] text-sm font-medium ' +
+  'inline-flex items-center justify-center gap-2 rounded-full text-sm font-medium ' +
   'transition-[background-color,border-color,color,box-shadow,transform,filter] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-offset-2 ' +
   'focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-50 active:scale-[.97]';
 
 const variants = {
   primary:
-    'bg-accent text-on-accent shadow-[0_1px_2px_oklch(0.2_0.04_158/0.2),inset_0_1px_0_oklch(1_0_0/0.14)] ' +
-    'hover:brightness-108 active:brightness-95',
+    'bg-cta text-on-cta shadow-[0_6px_18px_-8px_oklch(0.18_0.02_240/0.42),inset_0_1px_0_oklch(1_0_0/0.14)] ' +
+    'hover:opacity-92 active:opacity-86',
   ghost: 'text-ink-soft hover:bg-muted/80 hover:text-ink',
   outline:
-    'border border-border/85 bg-surface text-ink shadow-[0_1px_2px_oklch(0.25_0.02_60/0.03)] ' +
+    'border border-border/75 bg-surface text-ink shadow-[0_1px_2px_oklch(0.2_0.01_240/0.03)] ' +
     'hover:border-border hover:bg-muted/65',
 } as const;
 
@@ -34,14 +34,13 @@ export function Button({
   return <button className={buttonClass(variant, className)} {...props} />;
 }
 
-export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className = '', ...props }: ComponentProps<'input'>) {
   return (
     <input
       className={
-        'h-10 w-full rounded-[10px] border border-border/85 bg-surface px-3.5 text-sm text-ink ' +
-        'placeholder:text-ink-soft/65 shadow-[inset_0_1px_2px_oklch(0.25_0.02_60/0.025)] ' +
-        'transition-[border-color,box-shadow] duration-150 ' +
-        'hover:border-ink-soft/40 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/20 ' +
+        'h-10 w-full rounded-[14px] border border-border/75 bg-surface px-3.5 text-sm text-ink ' +
+        'placeholder:text-ink-soft/65 transition-[border-color,box-shadow] duration-150 ' +
+        'hover:border-ink-soft/35 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/18 ' +
         `disabled:opacity-50 ${className}`
       }
       {...props}
@@ -51,7 +50,7 @@ export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInpu
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`surface-card rounded-card border border-border/80 bg-surface ${className}`}>{children}</div>
+    <div className={`surface-card rounded-card border border-border/55 bg-surface ${className}`}>{children}</div>
   );
 }
 
@@ -115,9 +114,9 @@ export function Checkbox({
 }
 
 export const selectClass =
-  'h-9 rounded-[10px] border border-border/85 bg-surface px-2.5 text-[13px] text-ink ' +
-  'transition-[border-color,box-shadow] duration-150 hover:border-ink-soft/40 focus:border-accent focus:outline-none ' +
-  'focus:ring-[3px] focus:ring-accent/20 disabled:opacity-50';
+  'h-9 rounded-[14px] border border-border/75 bg-surface px-3 text-[13px] text-ink ' +
+  'transition-[border-color,box-shadow] duration-150 hover:border-ink-soft/35 focus:border-accent focus:outline-none ' +
+  'focus:ring-[3px] focus:ring-accent/18 disabled:opacity-50';
 
 /** 分段控件：同一页里切视图用，不占一个导航位。 */
 export function Segmented<T extends string>({
@@ -133,7 +132,7 @@ export function Segmented<T extends string>({
   label?: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="inline-flex rounded-[10px] border border-border/75 bg-muted/85 p-1">
+    <div role="tablist" aria-label={label} className="inline-flex rounded-full border border-border/55 bg-muted/80 p-1">
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -144,10 +143,10 @@ export function Segmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(option.value)}
             className={
-              'rounded-[7px] px-3 py-1.5 text-[13px] transition-[background-color,color,box-shadow,transform] duration-150 ' +
+              'rounded-full px-3.5 py-1.5 text-[13px] transition-[background-color,color,box-shadow,transform] duration-150 ' +
               'ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[.97] ' +
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ' +
-              (active ? 'bg-surface font-medium text-ink shadow-xs' : 'text-ink-soft hover:text-ink')
+              (active ? 'bg-surface font-semibold text-ink shadow-xs' : 'text-ink-soft hover:text-ink')
             }
           >
             {option.label}
@@ -229,10 +228,10 @@ export function Dialog({
         data-dialog-place={place}
         style={{ maxWidth, maxHeight }}
         className={
-          'flex w-full flex-col border border-border/85 bg-surface shadow-2xl ' +
+          'flex w-full flex-col border border-border/65 bg-surface shadow-2xl ' +
           (centered
-            ? 'rounded-2xl animate-[dialog-modal-in_200ms_cubic-bezier(0.23,1,0.32,1)_both]'
-            : 'rounded-t-[20px] animate-[dialog-sheet-in_240ms_cubic-bezier(0.32,0.72,0,1)_both] sm:rounded-2xl sm:animate-[dialog-modal-in_200ms_cubic-bezier(0.23,1,0.32,1)_both]')
+            ? 'rounded-[26px] animate-[dialog-modal-in_200ms_cubic-bezier(0.23,1,0.32,1)_both]'
+            : 'rounded-t-[26px] animate-[dialog-sheet-in_240ms_cubic-bezier(0.32,0.72,0,1)_both] sm:rounded-[26px] sm:animate-[dialog-modal-in_200ms_cubic-bezier(0.23,1,0.32,1)_both]')
         }
       >
         {!centered ? (
@@ -286,16 +285,16 @@ export function Page({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[1180px] flex-col px-4 pb-24 pt-6 lg:mx-0 lg:px-8 lg:pb-8 lg:pt-7">
+    <div className="mx-auto flex min-h-full w-full max-w-[1200px] flex-col px-4 pb-28 pt-4 lg:mx-0 lg:px-9 lg:pb-10 lg:pt-8">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.025em] sm:text-[26px]">{title}</h1>
+          <h1 className="text-[26px] font-bold leading-tight tracking-[-0.03em] sm:text-[31px]">{title}</h1>
           {subtitle ? <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-soft">{subtitle}</p> : null}
         </div>
         {actions}
       </header>
       {toolbar ? <div className="mt-4 shrink-0">{toolbar}</div> : null}
-      <div className="mt-5 flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:items-stretch">
+      <div className="mt-5 flex min-h-0 flex-1 flex-col gap-5 lg:flex-row lg:items-stretch">
         {children}
       </div>
     </div>
@@ -320,13 +319,13 @@ export function Panel({
   return (
     <section
       className={
-        'surface-card flex min-h-0 flex-col overflow-hidden rounded-card border border-border/80 bg-surface ' +
+        'surface-card flex min-h-0 flex-col overflow-hidden rounded-card border border-border/55 bg-surface ' +
         (grow ? 'flex-1 ' : 'flex-none ') +
         className
       }
     >
       {title ? (
-        <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-border/65 bg-muted/20 px-4 py-2.5">
+        <div className="flex shrink-0 items-baseline justify-between gap-2 border-b border-border/45 px-5 py-3">
           <h2 className="truncate text-[13px] font-semibold tracking-[0.015em] text-ink-soft">{title}</h2>
           {right}
         </div>

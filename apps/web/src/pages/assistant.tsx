@@ -27,7 +27,7 @@ import { AssistantSettings } from '../components/agent-settings-ui';
 import { SoftLink } from '../components/soft-link';
 import { QueryFailure, QueryFrame, StaleNotice } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
-import { Button, EmptyState, Input, Page, Panel } from '../components/ui';
+import { Button, EmptyState, Page, Panel } from '../components/ui';
 import { BrandMark } from '../components/visuals';
 
 const SUGGESTIONS = [
@@ -97,6 +97,13 @@ export function AssistantPage() {
   }
   const [error, setError] = useState<string | null>(null);
   const streamRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // 桌面端（精密指针）通过 ⌘J 或侧栏一键进入时自动聚焦输入框，直接开打；手机端避免突兀弹起键盘。
+  useEffect(() => {
+    if (!status.data?.enabled || typeof window === 'undefined') return;
+    if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
+  }, [status.data?.enabled]);
 
   const rows = conversations.data ?? [];
   // 会话列表回来之后落到第一个；当前这个被归档了也要跟着换
@@ -156,7 +163,7 @@ export function AssistantPage() {
         </Button>
         <SoftLink
           to="/me/assistant/memories"
-          className="rounded-lg border border-border bg-surface px-3 py-2 text-[13px] text-ink-soft transition-colors duration-150 hover:bg-muted"
+          className="inline-flex h-9 items-center rounded-full border border-border/75 bg-surface px-3.5 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-muted/65"
         >
           它记住了什么
         </SoftLink>
@@ -175,10 +182,9 @@ export function AssistantPage() {
         </div>
       }
     >
-      {/* 聊天这块不用 Panel：Panel 会把 children 塞进自己的滚动容器，
-          输入框就没法钉在底部了。这里自己排：消息流 flex-1 滚动，输入框贴着下沿。 */}
-      <section className="surface-card flex min-h-0 flex-1 flex-col overflow-hidden rounded-card border border-border/80 bg-surface">
-        <div ref={streamRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:min-h-[320px]">
+      {/* 方案 B 无框对话流：回答直接落在通透画布上，底部采用悬浮毛玻璃输入胶囊。 */}
+      <section className="flex min-h-0 flex-1 flex-col">
+        <div ref={streamRef} className="min-h-0 flex-1 overflow-y-auto px-1 pb-4 pt-1 lg:min-h-[320px] lg:pr-3">
           {conversationId && conversation.isError && conversation.data ? (
             <StaleNotice onRetry={() => void conversation.refetch()} />
           ) : null}
@@ -199,7 +205,7 @@ export function AssistantPage() {
                     key={one}
                     type="button"
                     onClick={() => setDraft(one)}
-                    className="rounded-full border border-border/85 bg-bg/55 px-3.5 py-1.5 text-[13px] text-ink-soft transition-[border-color,background-color,color,transform] duration-150 hover:border-accent/40 hover:bg-accent-soft/55 hover:text-accent active:scale-[.98]"
+                    className="surface-card rounded-full border border-border/55 bg-surface px-4 py-2 text-[13px] font-medium text-ink transition-[background-color,transform] duration-150 hover:bg-muted/65 active:scale-[.97]"
                   >
                     {one}
                   </button>
@@ -207,7 +213,7 @@ export function AssistantPage() {
               </div>
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-4">
               {messages.map((message) => (
                 <Fragment key={message.id}>
                   <MessageBubble message={message} />
@@ -289,14 +295,16 @@ export function AssistantPage() {
           )}
         </div>
 
-        <div className="shrink-0 border-t border-border p-3">
-          {error ? <p className="mb-2 text-[13px] text-danger">{error}</p> : null}
-          <div className="flex items-center gap-2">
-            <Input
+        <div className="sticky bottom-[calc(84px+env(safe-area-inset-bottom))] z-10 shrink-0 pt-2 lg:static lg:pt-3">
+          {error ? <p className="mb-2 px-2 text-[13px] text-danger">{error}</p> : null}
+          <div className="glass-dock flex items-center gap-2 rounded-full p-1.5 pl-4 transition-shadow duration-150 focus-within:ring-2 focus-within:ring-accent/35">
+            <input
+              ref={inputRef}
               value={draft}
               aria-label="问小管家"
               placeholder="问点什么，比如「今天晚饭吃什么」"
               disabled={!status.data?.enabled}
+              className="h-10 min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink-soft/65 focus:outline-none disabled:opacity-50"
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.shiftKey) {
@@ -306,7 +314,7 @@ export function AssistantPage() {
               }}
             />
             <Button
-              className="h-10 shrink-0 px-4"
+              className="h-10 shrink-0 px-4 text-[13px] font-semibold"
               disabled={!draft.trim() || busy || !status.data?.enabled}
               aria-label="发送问题"
               onClick={() => void submit()}
@@ -315,7 +323,7 @@ export function AssistantPage() {
             </Button>
           </div>
           {status.data && !status.data.enabled ? (
-            <p className="mt-2 text-[12px] text-ink-soft">小管家当前没启用，找家庭管理员在设置里打开。</p>
+            <p className="mt-2 px-2 text-[12px] text-ink-soft">小管家当前没启用，找家庭管理员在设置里打开。</p>
           ) : null}
         </div>
       </section>
@@ -330,9 +338,9 @@ export function AssistantPage() {
               <div
                 key={one.id}
                 className={
-                  'flex items-center gap-2 px-3 py-2.5 ' +
-                  (index ? 'border-t border-border ' : '') +
-                  (one.id === conversationId ? 'bg-accent-soft/50' : '')
+                  'flex items-center gap-2 px-4 py-3 transition-colors duration-150 ' +
+                  (index ? 'border-t border-border/45 ' : '') +
+                  (one.id === conversationId ? 'bg-ink/[0.05]' : 'hover:bg-muted/40')
                 }
               >
                 <button

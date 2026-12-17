@@ -69,45 +69,60 @@ export function useAttentionSnooze(items: AttentionItem[], memberId: string) {
   return { visible, snooze };
 }
 
-export function AttentionCard({ item, today, onSnooze }: { item: AttentionItem; today: string; onSnooze: () => void }) {
+export function AttentionCard({
+  item,
+  today,
+  onSnooze,
+  featured = false,
+}: {
+  item: AttentionItem;
+  today: string;
+  onSnooze: () => void;
+  featured?: boolean;
+}) {
   const copy = attentionCopy(item, today);
-  const ctaClass = item.overdue
-    ? buttonClass('primary', 'min-h-11 rounded-full px-4 text-[13px]')
-    : 'inline-flex min-h-11 items-center justify-center rounded-full bg-accent-soft px-4 text-[13px] font-semibold text-accent ' +
-      'shadow-[inset_0_0_0_1px_oklch(0.45_0.078_158/0.14)] transition-[background-color,color,transform] duration-150 ' +
-      'hover:bg-accent hover:text-on-accent active:scale-[.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60';
+  const ctaClass =
+    featured && item.overdue
+      ? buttonClass('primary', 'min-h-11 rounded-full px-4 text-[12.5px]')
+      : 'inline-flex min-h-11 items-center justify-center rounded-full bg-muted/85 px-3.5 text-[12.5px] font-semibold text-ink ' +
+        'transition-[background-color,color,transform] duration-150 hover:bg-cta hover:text-on-cta active:scale-[.97] ' +
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60';
   return (
-    <div data-attention-card className="contents">
-      <Card className="flex min-h-[124px] flex-col justify-between p-4">
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded-md ${domainTint(item.domain)}`}>
-                <NavIcon name={item.domain} size={12} strokeWidth={2} />
-              </span>
-              <p className="text-[11.5px] font-semibold tracking-wide text-ink-soft">{copy.domainLabel}</p>
-            </div>
-            <p className="mt-1.5 text-[14.5px] font-semibold leading-snug text-ink">{copy.title}</p>
+    <article
+      data-attention-card
+      className={
+        'flex flex-col gap-2.5 px-4 py-3.5 ' +
+        (featured && item.overdue ? 'bg-danger/[0.035]' : '')
+      }
+    >
+      <div className="flex items-start gap-2.5">
+        <span aria-hidden="true" className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-[9px] ${domainTint(item.domain)}`}>
+          <NavIcon name={item.domain} size={14} strokeWidth={2} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11.5px] font-semibold text-ink-soft">{copy.domainLabel}</p>
+            <span
+              className={
+                'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ' +
+                (item.overdue ? 'bg-danger/12 text-danger' : 'bg-muted text-ink-soft')
+              }
+            >
+              {copy.timeText}
+            </span>
           </div>
-          <span
-            className={
-              'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ' +
-              (item.overdue ? 'bg-danger/12 text-danger' : 'bg-muted text-ink-soft')
-            }
-          >
-            {copy.timeText}
-          </span>
+          <p className="mt-0.5 text-[14px] font-semibold leading-snug text-ink">{copy.title}</p>
         </div>
-        <div className="mt-3 flex items-center gap-1.5">
-          <SoftLink to={copy.path} className={ctaClass}>
-            {copy.actionLabel}
-          </SoftLink>
-          <Button type="button" variant="ghost" className="min-h-11 rounded-full px-3 text-[13px]" onClick={onSnooze}>
-            稍后
-          </Button>
-        </div>
-      </Card>
-    </div>
+      </div>
+      <div className="flex items-center gap-1.5 pl-9">
+        <SoftLink to={copy.path} className={ctaClass}>
+          {copy.actionLabel}
+        </SoftLink>
+        <Button type="button" variant="ghost" className="min-h-11 rounded-full px-3 text-[12.5px]" onClick={onSnooze}>
+          稍后
+        </Button>
+      </div>
+    </article>
   );
 }
 
@@ -127,12 +142,26 @@ export function AttentionSection({
     <section aria-labelledby="attention-title">
       <div className="mb-2.5 flex items-baseline justify-between px-1">
         <h2 id="attention-title" className="text-[13px] font-semibold tracking-[0.02em] text-ink-soft">需要留意</h2>
-        <span className="text-[11.5px] tabular-nums text-ink-soft">{items.length} 项</span>
+        <span className="rounded-full bg-warm-soft px-2 py-0.5 text-[11px] font-semibold tabular-nums text-warm">
+          {items.length} 项
+        </span>
       </div>
-      <div className="grid gap-2.5">
-        {shown.map((item) => <AttentionCard key={item.key} item={item} today={today} onSnooze={() => onSnooze(item.key)} />)}
-        {rest > 0 ? <p className="rounded-xl bg-muted/70 px-3.5 py-2 text-xs text-ink-soft">还有 {rest} 件需要留意</p> : null}
-      </div>
+      <Card className="divide-y divide-border/45 overflow-hidden">
+        {shown.map((item, index) => (
+          <AttentionCard
+            key={item.key}
+            item={item}
+            today={today}
+            featured={index === 0}
+            onSnooze={() => onSnooze(item.key)}
+          />
+        ))}
+        {rest > 0 ? (
+          <p className="bg-muted/25 px-4 py-2.5 text-center text-xs font-medium text-ink-soft">
+            还有 {rest} 件需要留意
+          </p>
+        ) : null}
+      </Card>
     </section>
   );
 }

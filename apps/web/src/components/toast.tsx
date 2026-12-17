@@ -16,7 +16,7 @@ export function ToastHost() {
   useEffect(() => subscribeToasts(setToasts), []);
   if (toasts.length === 0) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-4 pb-4 lg:bottom-0">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 px-4 pb-2 lg:bottom-0 lg:pb-4">
       {toasts.map((toast) => (
         <div
           key={toast.id}

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>方案 B ·「一键打开小管家」按钮位置对比</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <style>
+      .ai-grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, 390px);
+        justify-content: center;
+        gap: 24px;
+        align-items: start;
+      }
+      @media (max-width: 1680px) {
+        .ai-grid-4 { grid-template-columns: repeat(2, 390px); gap: 28px; }
+      }
+      @media (max-width: 840px) {
+        .ai-grid-4 { grid-template-columns: 1fr; }
+      }
+      /* 选项 ①：高辨识度墨黑双岛（含标签，彻底解决小屋图标像装饰的问题） */
+      .opt1-dock {
+        position: absolute; left: 0; right: 0; bottom: 0;
+        padding: 20px 14px 16px;
+        background: linear-gradient(180deg, transparent 0%, color-mix(in oklch, var(--bg) 84%, transparent) 55%, color-mix(in oklch, var(--bg) 97%, transparent) 100%);
+        display: flex; align-items: center; gap: 9px; z-index: 30;
+      }
+      .opt1-dock .glass-tabs { flex: 1; }
+      .opt1-ai {
+        width: 68px; height: 58px; border-radius: 999px; flex-shrink: 0;
+        background: var(--cta-dark); color: var(--on-cta-dark);
+        box-shadow: 0 8px 22px -6px rgba(15, 20, 30, 0.42), inset 0 1px 0 rgba(255,255,255,0.2);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+        font-size: 10px; font-weight: 650; letter-spacing: -0.01em;
+      }
+      html[data-theme="dark"] .opt1-ai {
+        box-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255,255,255,0.4);
+      }
+
+      /* 选项 ②：底栏中置 5-Tab C 位 */
+      .opt2-dock {
+        position: absolute; left: 0; right: 0; bottom: 0;
+        padding: 20px 14px 16px;
+        background: linear-gradient(180deg, transparent 0%, color-mix(in oklch, var(--bg) 84%, transparent) 55%, color-mix(in oklch, var(--bg) 97%, transparent) 100%);
+        z-index: 30;
+      }
+      .opt2-dock .glass-tabs { gap: 1px; padding: 4px 5px; }
+      .opt2-center {
+        flex: 0 0 54px; height: 48px; align-self: center; margin: 0 2px;
+        border-radius: 999px;
+        background: var(--cta-dark); color: var(--on-cta-dark);
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+        box-shadow: 0 6px 16px -4px rgba(15, 20, 30, 0.36);
+        font-size: 9.5px; font-weight: 650;
+      }
+
+      /* 选项 ③：标题同行右上墨黑胶囊 + 底部纯 4-Tab */
+      .opt3-dock {
+        position: absolute; left: 0; right: 0; bottom: 0;
+        padding: 20px 14px 16px;
+        background: linear-gradient(180deg, transparent 0%, color-mix(in oklch, var(--bg) 84%, transparent) 55%, color-mix(in oklch, var(--bg) 97%, transparent) 100%);
+        z-index: 30;
+      }
+      .opt3-btn {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 9px 14px; border-radius: 999px;
+        background: var(--cta-dark); color: var(--on-cta-dark);
+        font-size: 13px; font-weight: 650; letter-spacing: -0.01em;
+        box-shadow: 0 6px 18px -6px rgba(15, 20, 30, 0.34);
+        flex-shrink: 0;
+      }
+
+      /* 选项 ④：底栏上方居中轻量悬浮胶囊 */
+      .opt4-dock {
+        position: absolute; left: 0; right: 0; bottom: 0;
+        padding: 16px 14px 16px;
+        background: linear-gradient(180deg, transparent 0%, color-mix(in oklch, var(--bg) 80%, transparent) 48%, color-mix(in oklch, var(--bg) 97%, transparent) 100%);
+        display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 30;
+      }
+      .opt4-dock .glass-tabs { width: 100%; }
+      .opt4-fab {
+        display: inline-flex; align-items: center; gap: 7px;
+        height: 40px; padding: 0 16px 0 13px; border-radius: 999px;
+        background: var(--cta-dark); color: var(--on-cta-dark);
+        font-size: 13px; font-weight: 650;
+        box-shadow: 0 10px 24px -6px rgba(15, 20, 30, 0.42), inset 0 1px 0 rgba(255,255,255,0.18);
+      }
+
+      /* 轻微高亮焦点环，一眼看到 4 个方案差异点 */
+      .focus-halo {
+        box-shadow: 0 0 0 4px oklch(0.62 0.14 162 / 0.28), 0 8px 22px -6px rgba(15, 20, 30, 0.42) !important;
+      }
+      .focus-halo-ring {
+        position: relative;
+      }
+      .desk-ai-btn {
+        display: flex; align-items: center; gap: 8px;
+        height: 40px; padding: 0 12px; margin: 0 2px 12px; border-radius: 999px;
+        background: var(--cta-dark); color: var(--on-cta-dark);
+        font-size: 13px; font-weight: 650;
+        box-shadow: 0 6px 18px -6px rgba(15, 20, 30, 0.34);
+      }
+      .desk-ai-btn kbd {
+        margin-left: auto; font-family: inherit; font-size: 10px; font-weight: 600;
+        padding: 2px 6px; border-radius: 6px;
+        background: color-mix(in oklch, var(--on-cta-dark) 16%, transparent);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="studio-bar">
+      <div class="studio-bar-inner">
+        <div class="studio-brand">
+          <img src="./assets/mascot.jpg" alt="小管家" class="studio-logo" />
+          <div>
+            <div class="studio-title">方案 B「清风画册」· 一键打开小管家按钮位置对比</div>
+            <div class="studio-sub">保留方案 B 全部视觉体系，仅对比 4 种移动端入口 + 桌面端全局侧栏入口（绿晕仅作示意标注）</div>
+          </div>
+        </div>
+        <div class="studio-controls">
+          <div class="seg" id="view-seg">
+            <button type="button" class="seg-btn is-active" data-view="mobile">手机 4 选 1</button>
+            <button type="button" class="seg-btn" data-view="desktop">桌面端方案</button>
+          </div>
+          <button type="button" class="chip-btn" id="theme-btn">切换深色</button>
+          <a href="./index.html?mode=single&variant=b" class="chip-btn" style="text-decoration:none">← 返回完整预览</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="studio-main" style="max-width:1680px">
+      <section id="stage"></section>
+    </main>
+
+    <script src="./icons.js"></script>
+    <script src="./data.js"></script>
+    <script src="./screens-mobile.js"></script>
+    <script src="./screens-desktop.js"></script>
+    <script>
+      const FG = window.FG;
+      const { icon } = FG;
+      const qs = new URLSearchParams(location.search);
+      const st = FG.initialState();
+      st.theme = qs.get('theme') === 'dark' ? 'dark' : 'light';
+      if (qs.get('capture') === '1') document.documentElement.dataset.capture = '1';
+      let view = qs.get('view') === 'desktop' ? 'desktop' : 'mobile';
+
+      const $stage = document.getElementById('stage');
+      const $themeBtn = document.getElementById('theme-btn');
+      const $viewSeg = document.getElementById('view-seg');
+
+      function fourTabs() {
+        return `
+          <nav class="glass-tabs">
+            <button type="button" class="gtab is-active"><span class="gtab-ic">${icon('today',19,2.15)}</span><span>今天</span></button>
+            <button type="button" class="gtab"><span class="gtab-ic">${icon('eat',19,1.75)}</span><span>吃饭<span class="caret-up">▲</span></span></button>
+            <button type="button" class="gtab"><span class="gtab-ic">${icon('schedule',19,1.75)}<span class="unread-dot"></span></span><span>日程<span class="caret-up">▲</span></span></button>
+            <button type="button" class="gtab"><span class="gtab-ic">${icon('home',19,1.75)}</span><span>家里</span></button>
+          </nav>`;
+      }
+
+      function buildPhone(opt) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = FG.renderPhone(st, 'b', 'opt-' + opt.id).trim();
+        const phone = tmp.firstElementChild;
+        const oldDock = phone.querySelector('.m-dock-b');
+        if (oldDock) oldDock.remove();
+
+        const dockWrap = document.createElement('div');
+        if (opt.id === 1) {
+          dockWrap.className = 'opt1-dock';
+          dockWrap.innerHTML = fourTabs() + `
+            <button type="button" class="opt1-ai pressable focus-halo" aria-label="一键打开小管家">
+              ${icon('spark', 19, 2.1)}
+              <span>小管家</span>
+            </button>`;
+        } else if (opt.id === 2) {
+          dockWrap.className = 'opt2-dock';
+          dockWrap.innerHTML = `
+            <nav class="glass-tabs">
+              <button type="button" class="gtab is-active"><span class="gtab-ic">${icon('today',19,2.15)}</span><span>今天</span></button>
+              <button type="button" class="gtab"><span class="gtab-ic">${icon('eat',19,1.75)}</span><span>吃饭<span class="caret-up">▲</span></span></button>
+              <button type="button" class="opt2-center pressable focus-halo" aria-label="一键打开小管家">${icon('spark',19,2.15)}<span>小管家</span></button>
+              <button type="button" class="gtab"><span class="gtab-ic">${icon('schedule',19,1.75)}<span class="unread-dot"></span></span><span>日程<span class="caret-up">▲</span></span></button>
+              <button type="button" class="gtab"><span class="gtab-ic">${icon('home',19,1.75)}</span><span>家里</span></button>
+            </nav>`;
+        } else if (opt.id === 3) {
+          dockWrap.className = 'opt3-dock';
+          dockWrap.innerHTML = fourTabs();
+          const h1Sec = phone.querySelector('.b2-h1').parentElement;
+          h1Sec.style.display = 'flex';
+          h1Sec.style.alignItems = 'center';
+          h1Sec.style.justifyContent = 'space-between';
+          h1Sec.innerHTML = `
+            <div>
+              <h1 class="b2-h1">今天</h1>
+              <p class="b2-sub">12月17日 周四 · 早上好，爸爸</p>
+            </div>
+            <button type="button" class="opt3-btn pressable focus-halo">${icon('spark', 14, 2.2)} 问小管家</button>`;
+        } else if (opt.id === 4) {
+          dockWrap.className = 'opt4-dock';
+          dockWrap.innerHTML = `
+            <button type="button" class="opt4-fab pressable focus-halo">${icon('spark', 14, 2.2)} 问问小管家</button>` + fourTabs();
+          phone.querySelector('.m-body').style.paddingBottom = '136px';
+        }
+        phone.appendChild(dockWrap);
+
+        return `
+          <div class="phone-col">
+            <div class="col-meta">
+              <div>
+                <div class="col-name">${opt.name} <span class="col-tag ${opt.cls}">${opt.tag}</span></div>
+                <div class="col-desc">${opt.desc}</div>
+              </div>
+            </div>
+            ${phone.outerHTML}
+          </div>`;
+      }
+
+      function buildDesktop() {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = FG.renderDesktop(st, 'b').trim();
+        const win = tmp.firstElementChild;
+        // 1. 左侧栏搜索框下方插入全局常驻墨黑「问问小管家」按钮
+        const aside = win.querySelector('.desk-aside');
+        const searchBtn = aside.querySelectorAll('button')[1];
+        const aiBtn = document.createElement('button');
+        aiBtn.type = 'button';
+        aiBtn.className = 'desk-ai-btn pressable focus-halo';
+        aiBtn.innerHTML = `${icon('spark', 15, 2.1)} <span>问问小管家</span><kbd>⌘J</kbd>`;
+        searchBtn.insertAdjacentElement('afterend', aiBtn);
+        // 2. 去掉「我钉住的」里重复的小管家项
+        aside.querySelectorAll('.dnav-item').forEach((el) => {
+          if (el.textContent.includes('问问小管家')) el.remove();
+        });
+        // 3. 去掉 Today 页右上角重复的黑按钮，换成轻巧状态胶囊
+        const topBtn = win.querySelector('.desk-main .btn-dark');
+        if (topBtn) {
+          topBtn.outerHTML = `<div style="display:flex;gap:8px"><span class="a-pulse"><span class="pdot" style="background:var(--accent)"></span>2 件待办</span><span class="a-pulse"><span class="pdot" style="background:var(--warm)"></span>3 样待买</span></div>`;
+        }
+        win.querySelector('.mac-bar span:last-child').textContent = '方案 B · 桌面端（左侧栏全局常驻一键入口 ⌘J）';
+        return `<div class="desk-wrap"><div class="desk-frame-outer">${win.outerHTML}</div></div>`;
+      }
+
+      const OPTS = [
+        { id: 1, name: '① 右下墨黑双岛', tag: '最推荐', cls: 'rec', desc: '沿用双岛美学 · 0 纵向占位 · 单手最顺手 · 全站常驻 · 辨识度拉满' },
+        { id: 2, name: '② 底栏居中 C 位', tag: '备选', cls: 'alt', desc: '单胶囊对称 · 左右手兼顾 · 0 纵向占位（底栏从 4 格变 5 格）' },
+        { id: 3, name: '③ 标题同行右上', tag: '极简', cls: 'before', desc: '底部纯 4-Tab 最宽松 · 不遮内容（大屏单手较难够到）' },
+        { id: 4, name: '④ 底栏上方小胶囊', tag: '折中', cls: 'before', desc: '大字号清晰 · 保留 4-Tab（多占 ~48px 纵向空间）' },
+      ];
+
+      function render() {
+        document.documentElement.dataset.theme = st.theme === 'dark' ? 'dark' : '';
+        $themeBtn.textContent = st.theme === 'dark' ? '切换浅色' : '切换深色';
+        $viewSeg.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('is-active', b.dataset.view === view));
+        $stage.innerHTML = view === 'desktop'
+          ? buildDesktop()
+          : `<div class="ai-grid-4">${OPTS.map(buildPhone).join('')}</div>`;
+      }
+
+      $themeBtn.onclick = () => { st.theme = st.theme === 'dark' ? 'light' : 'dark'; render(); };
+      $viewSeg.onclick = (e) => { const b = e.target.closest('[data-view]'); if (b) { view = b.dataset.view; render(); } };
+      render();
+    </script>
+  </body>
+</html>

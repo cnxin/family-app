@@ -271,7 +271,7 @@ export function KitchenRejectBar({
 }) {
   const reasonRequired = item.status === 'accepted' || item.status === 'cooking';
   return (
-    <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-30 border-t border-border bg-bg/95 backdrop-blur-xl lg:bottom-0">
+    <div className="fixed inset-x-0 bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 border-t border-border/55 bg-surface/90 backdrop-blur-xl lg:bottom-0">
       <div className="mx-auto w-full max-w-[1160px] px-4 py-3 lg:mx-0 lg:px-8">
         <p className="text-[13px] text-ink-soft">
           {reasonRequired

@@ -52,12 +52,8 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative grid min-h-full place-items-center overflow-hidden px-5 py-10">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_60%_70%_at_50%_0%,var(--color-accent-soft),transparent)] opacity-75"
-      />
-      <Card className="relative w-full max-w-[400px] overflow-hidden rounded-2xl md:grid md:max-w-[820px] md:grid-cols-[1.06fr_0.94fr]">
+    <div className="ambient-canvas relative grid min-h-full place-items-center overflow-hidden px-5 py-10">
+      <Card className="relative w-full max-w-[400px] overflow-hidden rounded-[26px] md:grid md:max-w-[820px] md:grid-cols-[1.06fr_0.94fr]">
         <div className="relative h-44 overflow-hidden bg-accent-soft/40 md:h-auto md:min-h-[430px]">
           <img
             src={LOGIN_SCENE_URL}

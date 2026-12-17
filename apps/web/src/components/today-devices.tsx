@@ -38,7 +38,7 @@ export function TodayDevices() {
         <h2 id="today-devices-title" className="text-[13px] font-semibold tracking-wide text-ink-soft">
           家里的设备
         </h2>
-        <SoftLink to="/house/smart-home" className="text-[13px] text-accent hover:underline">
+        <SoftLink to="/house/smart-home" className="text-[13px] font-medium text-ink-soft hover:text-ink">
           全部 {total} 台 ›
         </SoftLink>
       </div>

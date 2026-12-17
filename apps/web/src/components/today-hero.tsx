@@ -1,12 +1,11 @@
 import { SoftLink } from './soft-link';
-import { NavIcon } from './nav-icon';
 
 /**
- * 首页顶上那一条「今天一眼看完」。
- *
- * 三项核心指标等宽并排（手机和桌面都保持三列对称，不再留出第四列的空白缺口）。
- * 数字非 0 时点亮对应语义色，为 0 时退成柔和灰——没有事才是好消息，不该抢眼。
+ * 方案 B「清风画册」首页顶部工具栏：
+ * 左侧极简横向情景筛选条（默认「总览」），右侧轻巧状态胶囊（为 0 自动静默，不再用 0 抢眼）。
  */
+export type TodayFilter = 'all' | 'meals' | 'devices' | 'tasks' | 'attention';
+
 export interface TodayStat {
   key: string;
   label: string;
@@ -16,63 +15,81 @@ export interface TodayStat {
   tone?: 'accent' | 'warm';
 }
 
-const STAT_ICON: Record<string, string> = {
-  task: 'tasks',
-  buy: 'shopping',
-  remind: 'reminders',
-};
+const DOT_COLOR = {
+  accent: 'bg-accent',
+  warm: 'bg-warm',
+  neutral: 'bg-ink-soft',
+} as const;
 
 export function TodayStats({ stats }: { stats: TodayStat[] }) {
-  const cols = stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4';
+  const active = stats.filter((stat) => stat.value > 0);
+  if (!active.length) return null;
   return (
-    <div
-      className={`surface-card grid ${cols} gap-1.5 rounded-card border border-border/80 bg-gradient-to-br from-accent-soft/50 via-surface to-warm-soft/30 p-1.5`}
-    >
-      {stats.map((stat) => {
-        const quiet = stat.value === 0;
-        const color = quiet
-          ? 'text-ink-soft/85'
-          : stat.tone === 'warm'
-            ? 'text-warm'
-            : stat.tone === 'accent'
-              ? 'text-accent'
-              : 'text-ink';
-        const badgeTone = quiet
-          ? 'bg-muted/80 text-ink-soft'
-          : stat.tone === 'warm'
-            ? 'tint-warm'
-            : stat.tone === 'accent'
-              ? 'tint-pine'
-              : 'tint-amber';
-        return (
-          <SoftLink
-            key={stat.key}
-            to={stat.to}
-            className="group flex min-w-0 flex-col justify-between rounded-[10px] bg-surface/65 px-3 py-2.5 transition-[background-color,box-shadow,transform] duration-150 hover:bg-surface hover:shadow-xs active:scale-[.985] sm:px-3.5 sm:py-3"
-          >
-            <div className="flex items-center justify-between gap-1.5">
-              <p className="flex min-w-0 items-baseline gap-1">
-                <span className={`text-[24px] font-semibold leading-none tracking-[-0.03em] tabular-nums sm:text-[28px] ${color}`}>
-                  {stat.value}
-                </span>
-                <span className="text-[12px] text-ink-soft">{stat.unit}</span>
-              </p>
-              <span
-                aria-hidden="true"
-                className={`hidden size-7 shrink-0 place-items-center rounded-[8px] sm:grid ${badgeTone}`}
-              >
-                <NavIcon name={STAT_ICON[stat.key] ?? 'today'} size={15} />
-              </span>
-            </div>
-            <p className="mt-1.5 flex items-center gap-1 truncate text-[12px] font-medium text-ink-soft group-hover:text-ink">
-              <span className="truncate">{stat.label}</span>
-              <span aria-hidden="true" className="text-[11px] opacity-0 transition-opacity duration-150 group-hover:opacity-70">
-                ›
-              </span>
-            </p>
-          </SoftLink>
-        );
-      })}
+    <div className="flex flex-wrap items-center gap-2">
+      {active.map((stat) => (
+        <SoftLink
+          key={stat.key}
+          to={stat.to}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border/55 bg-surface/82 px-3 py-1 text-[12px] font-medium text-ink shadow-[0_2px_8px_oklch(0.2_0.01_240/0.03)] backdrop-blur-md transition-[background-color,transform] duration-150 hover:bg-surface active:scale-[.97]"
+        >
+          <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${DOT_COLOR[stat.tone ?? 'neutral']}`} />
+          <span className="font-semibold tabular-nums">{stat.value}</span>
+          <span>
+            {stat.unit}
+            {stat.label.replace(/^今天/, '')}
+          </span>
+        </SoftLink>
+      ))}
+    </div>
+  );
+}
+
+export function TodayToolbar({
+  filter,
+  onFilter,
+  attentionCount,
+  stats,
+}: {
+  filter: TodayFilter;
+  onFilter: (next: TodayFilter) => void;
+  attentionCount: number;
+  stats: TodayStat[];
+}) {
+  const tabs: { id: TodayFilter; label: string }[] = [
+    { id: 'all', label: '总览' },
+    { id: 'meals', label: '三餐' },
+    { id: 'devices', label: '设备' },
+    { id: 'tasks', label: '待办' },
+    ...(attentionCount > 0 ? [{ id: 'attention' as const, label: `留意 ${attentionCount}` }] : []),
+  ];
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <nav aria-label="首页视图筛选" className="no-scrollbar -mx-1 flex items-center gap-5 overflow-x-auto px-1">
+        {tabs.map((tab) => {
+          const active = filter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onFilter(tab.id)}
+              className={
+                'relative shrink-0 whitespace-nowrap pb-2 text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ' +
+                (active ? 'font-bold text-ink' : 'font-medium text-ink-soft hover:text-ink')
+              }
+            >
+              {tab.label}
+              {active ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-1/2 h-[2.5px] w-4 -translate-x-1/2 rounded-full bg-ink"
+                />
+              ) : null}
+            </button>
+          );
+        })}
+      </nav>
+      <TodayStats stats={stats} />
     </div>
   );
 }

@@ -42,27 +42,40 @@ test('桌面侧栏：七项平铺，设置和头像在底部', async ({ page, is
   await expect(page.locator('main h1')).toHaveText('家庭设置');
   await page.locator('aside').getByRole('link', { name: '个人设置', exact: true }).click();
   await expect(page).toHaveURL(/\/me\/profile$/);
+  await page.locator('aside').getByRole('button', { name: '问问小管家', exact: true }).click();
+  await expect(page).toHaveURL(/\/me\/assistant$/);
+  await page.goto('/');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+j' : 'Control+j');
+  await expect(page).toHaveURL(/\/me\/assistant$/);
 });
 
-test('手机四项等宽；吃饭与日程只留 core，购物仍用原路径', async ({ page, isMobile }) => {
+test('手机五格悬浮底栏（中置小管家）；吃饭与日程只留 core，购物仍用原路径', async ({ page, isMobile }) => {
   test.skip(!isMobile, '底部 tab 只在手机出现');
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: '主导航' });
   const tabs = nav.getByRole('button');
-  await expect(tabs).toHaveCount(4);
-  for (const [index, label] of ['今天', '吃饭', '日程', '家里'].entries()) {
+  await expect(tabs).toHaveCount(5);
+  for (const [index, label] of ['今天', '吃饭', '小管家', '日程', '家里'].entries()) {
     await expect(tabs.nth(index)).toHaveAccessibleName(label);
   }
   const boxes = await tabs.evaluateAll((nodes) => nodes.map((node) => {
     const { width, height, top } = node.getBoundingClientRect();
-    return { width, height, top };
+    return { width, height, top, centerY: top + height / 2 };
   }));
   for (const box of boxes) {
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(box.width).toBeCloseTo(boxes[0].width, 1);
-    expect(box.top).toBe(boxes[0].top);
+    expect(box.centerY).toBeCloseTo(boxes[0].centerY, 1);
   }
+  // 四个常规 tab 保持等宽，中间「小管家」为独立圆形 C 位按钮
+  for (const idx of [1, 3, 4]) {
+    expect(boxes[idx].width).toBeCloseTo(boxes[0].width, 1);
+  }
+  await nav.getByRole('button', { name: '小管家', exact: true }).dispatchEvent('pointerdown');
+  await expect(page).toHaveURL(/\/me\/assistant$/);
+  await expect(nav.getByRole('button', { name: '小管家', exact: true })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('button', { name: '今天', exact: true }).dispatchEvent('pointerdown');
+  await expect(page).toHaveURL(/\/$/);
   await nav.getByRole('button', { name: '吃饭', exact: true }).dispatchEvent('pointerdown');
   const eat = page.getByRole('menu', { name: '吃饭的功能' });
   await expect(eat.getByRole('link')).toHaveText(['点菜', '厨房', '购物']);

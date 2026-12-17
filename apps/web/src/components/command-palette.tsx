@@ -256,7 +256,7 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="快速跳转"
-        className="flex max-h-[64vh] w-full max-w-[540px] flex-col overflow-hidden rounded-t-[20px] border border-border/85 bg-surface shadow-2xl animate-[dialog-modal-in_120ms_cubic-bezier(0.23,1,0.32,1)_both] sm:rounded-2xl"
+        className="flex max-h-[64vh] w-full max-w-[540px] flex-col overflow-hidden rounded-t-[26px] border border-border/60 bg-surface shadow-2xl animate-[dialog-modal-in_120ms_cubic-bezier(0.23,1,0.32,1)_both] sm:rounded-[26px]"
       >
         <div className="flex h-13 shrink-0 items-center gap-2.5 border-b border-border/75 px-4">
           <NavIcon name="search" size={17} className="text-ink-soft" />

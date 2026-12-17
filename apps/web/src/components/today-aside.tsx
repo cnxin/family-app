@@ -25,7 +25,7 @@ function More({ to, children }: { to: string; children: string }) {
   );
 }
 
-const row = 'flex items-center gap-2.5 border-b border-border/65 px-4 py-2.5 last:border-b-0';
+const row = 'flex items-center gap-2.5 border-b border-border/45 px-5 py-3 last:border-b-0';
 
 /** 今天还没到点的提醒，按时间排。 */
 export function TodayReminders({

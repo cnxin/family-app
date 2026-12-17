@@ -3,7 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import type { SmartHomeDeviceWithState } from '@family/contracts';
 import { useAuth } from '../lib/auth';
 import { useSmartHomeStates } from '../lib/queries';
+import { deviceStatusLine } from '@family/shared';
 import { groupByArea } from '../lib/smart-home-copy';
+import { LOGIN_SCENE_URL } from '../lib/visuals';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { DeviceCard, SceneChip } from '../components/smart-home-card';
@@ -29,6 +31,7 @@ function rooms(devices: SmartHomeDeviceWithState[]) {
 export function SmartHomePage() {
   const { session } = useAuth();
   const [picked, setOpened] = useState<{ id: string; name: string } | null>(null);
+  const [room, setRoom] = useState<string>('全部');
   // ?device=<id>：今天页「滤芯快用完了」这类留意卡直接打开那台的详情
   const [params, setParams] = useSearchParams();
   const linked = params.get('device');
@@ -40,8 +43,12 @@ export function SmartHomePage() {
   const clock = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone });
   const asOf = data?.asOf ? clock.format(new Date(data.asOf)) : null;
   const scenes = data?.devices.filter(isScene) ?? [];
-  const groups = data ? rooms(data.devices.filter((device) => !isScene(device))) : [];
-  const count = data?.devices.filter((device) => !isScene(device)).length ?? 0;
+  const nonScenes = data?.devices.filter((device) => !isScene(device)) ?? [];
+  const groups = data ? rooms(nonScenes) : [];
+  const count = nonScenes.length;
+  const onCount = live ? nonScenes.filter((device) => deviceStatusLine(device).tone === 'on').length : 0;
+  const activeRoom = room === '全部' || groups.some((group) => group.area === room) ? room : '全部';
+  const visibleGroups = activeRoom === '全部' ? groups : groups.filter((group) => group.area === activeRoom);
   const linkedDevice = linked ? data?.devices.find((device) => device.id === linked) : undefined;
   const opened = picked ?? (linkedDevice ? { id: linkedDevice.id, name: linkedDevice.displayName } : null);
   const close = () => {
@@ -113,14 +120,47 @@ export function SmartHomePage() {
             </Panel>
           ) : (
             <>
+              <div className="surface-card relative h-[126px] overflow-hidden rounded-card border border-border/55 sm:h-[146px]">
+                <img src={LOGIN_SCENE_URL} alt="" className="visual-art size-full object-cover" />
+                <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/70 via-black/22 to-transparent p-4 sm:p-5">
+                  <p className="on-scrim-soft text-[11.5px] font-medium">Home Assistant · 共 {count} 台设备</p>
+                  <p className="on-scrim mt-0.5 text-[18px] font-bold tracking-[-0.02em] sm:text-[20px]">
+                    {live ? `一切正常 · ${onCount} 台设备运行中` : '暂时连不上 Home Assistant'}
+                  </p>
+                </div>
+              </div>
               {scenes.length && live ? (
-                <div aria-label="场景" role="group" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:px-0">
+                <div aria-label="场景" role="group" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:px-0">
                   {scenes.map((scene) => (
                     <SceneChip key={scene.id} device={scene} live={live} />
                   ))}
                 </div>
               ) : null}
-              {groups.map((group) => (
+              {groups.length > 1 ? (
+                <nav aria-label="房间筛选" className="no-scrollbar -mx-1 flex items-center gap-5 overflow-x-auto px-1">
+                  {['全部', ...groups.map((group) => group.area)].map((area) => {
+                    const selected = activeRoom === area;
+                    return (
+                      <button
+                        key={area}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setRoom(area)}
+                        className={
+                          'relative shrink-0 whitespace-nowrap pb-2 text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ' +
+                          (selected ? 'font-bold text-ink' : 'font-medium text-ink-soft hover:text-ink')
+                        }
+                      >
+                        {area}
+                        {selected ? (
+                          <span aria-hidden="true" className="absolute bottom-0 left-1/2 h-[2.5px] w-4 -translate-x-1/2 rounded-full bg-ink" />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </nav>
+              ) : null}
+              {visibleGroups.map((group) => (
                 <section key={group.area} aria-labelledby={`room-${group.area}`}>
                   <div className="mb-2.5 flex items-center gap-2 px-1">
                     <h2 id={`room-${group.area}`} className="text-[13px] font-semibold tracking-wide text-ink-soft">

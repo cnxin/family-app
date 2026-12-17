@@ -9,9 +9,11 @@ export function readTheme(): ThemeMode {
   }
 }
 
-/** 默认永远是暖色浅色；深色是手动选的，不跟随系统。 */
+/** 默认永远是清风浅色；深色是手动选的，不跟随系统。同时同步 PWA/Safari 顶部状态栏色。 */
 export function applyTheme(mode: ThemeMode) {
   document.documentElement.dataset.theme = mode;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) meta.content = mode === 'dark' ? '#10141A' : '#EFF5F5';
   try {
     localStorage.setItem(KEY, mode);
   } catch {

@@ -28,7 +28,7 @@ import { RecurringPanel } from '../components/finance-recurring';
 import { TransactionForm } from '../components/finance-transaction-form';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
-import { Button, Page, Panel, Segmented } from '../components/ui';
+import { Button, Page, Segmented } from '../components/ui';
 
 type View = 'overview' | 'ledger' | 'recurring' | 'budgets' | 'accounts';
 const VIEWS: readonly View[] = ['overview', 'ledger', 'recurring', 'budgets', 'accounts'];
@@ -143,10 +143,10 @@ export function FinancePage() {
       }
       toolbar={
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-0.5 rounded-[10px] border border-border/80 bg-surface p-0.5">
+          <div className="surface-card flex items-center gap-0.5 rounded-full border border-border/55 bg-surface p-1">
             <Button
               variant="ghost"
-              className="h-8 w-8 rounded-[7px] p-0 text-[14px]"
+              className="h-8 w-8 rounded-full p-0 text-[14px]"
               aria-label="上个月"
               onClick={() => setMonth(shiftMonth(month, -1))}
             >
@@ -157,7 +157,7 @@ export function FinancePage() {
             </span>
             <Button
               variant="ghost"
-              className="h-8 w-8 rounded-[7px] p-0 text-[14px]"
+              className="h-8 w-8 rounded-full p-0 text-[14px]"
               aria-label="下个月"
               disabled={month >= currentMonth}
               onClick={() => setMonth(shiftMonth(month, 1))}
@@ -229,7 +229,7 @@ export function FinancePage() {
           </>
         </QueryFrame>
       ) : (
-        <Panel className="bg-muted/20 p-3.5 sm:p-4">
+        <div className="min-w-0 flex-1">
           <QueryFrame queries={[summary, accounts]} skeleton={<ListSkeleton rows={4} />}>
             <OverviewContent
               summary={summary.data}
@@ -241,7 +241,7 @@ export function FinancePage() {
               onOpenBudgets={() => switchView('budgets')}
             />
           </QueryFrame>
-        </Panel>
+        </div>
       )}
 
       {reconciling ? (

@@ -43,7 +43,7 @@ export function OrderToolbar({
           aria-label="选择日期"
           value={date}
           onChange={(event) => event.target.value && onSetTarget(event.target.value, mealType)}
-          className="h-9 rounded-lg border border-border bg-surface px-2 text-[13px] text-ink hover:border-ink-soft/40 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+          className="h-9 rounded-full border border-border/65 bg-surface px-3 text-[13px] text-ink shadow-2xs hover:border-border focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
         />
         <div className="flex items-center gap-1">
           {[
@@ -57,17 +57,17 @@ export function OrderToolbar({
               aria-pressed={date === preset.value}
               onClick={() => onSetTarget(preset.value, mealType)}
               className={
-                'h-9 rounded-lg border px-2.5 text-[12.5px] transition-colors duration-150 ' +
+                'h-9 rounded-full border px-3 text-[12.5px] font-medium transition-[background-color,color,border-color,transform] duration-150 active:scale-[.97] ' +
                 (date === preset.value
-                  ? 'border-accent bg-accent-soft font-medium text-accent'
-                  : 'border-border bg-surface text-ink-soft hover:bg-muted hover:text-ink')
+                  ? 'border-transparent bg-cta text-on-cta'
+                  : 'border-border/65 bg-surface text-ink-soft hover:bg-muted/70 hover:text-ink')
               }
             >
               {preset.label}
             </button>
           ))}
         </div>
-        <div className="flex gap-1 rounded-lg bg-muted p-1">
+        <div className="flex gap-1 rounded-full border border-border/55 bg-muted/80 p-1">
           {MEAL_TYPES.map((value) => (
             <button
               key={value}
@@ -76,10 +76,10 @@ export function OrderToolbar({
               aria-pressed={mealType === value}
               onClick={() => onSetTarget(date, value)}
               className={
-                'rounded-md px-3 py-1.5 text-[13px] transition-colors duration-150 ' +
+                'rounded-full px-3.5 py-1.5 text-[13px] transition-[background-color,color,box-shadow] duration-150 ' +
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ' +
                 (mealType === value
-                  ? 'bg-surface font-semibold text-ink shadow-sm'
+                  ? 'bg-surface font-semibold text-ink shadow-xs'
                   : 'text-ink-soft hover:text-ink')
               }
             >
@@ -125,18 +125,18 @@ export function OrderDishCard({
   return (
     <div
       className={
-        'group surface-card relative overflow-hidden rounded-card border bg-surface transition-[border-color,box-shadow,transform] duration-150 ' +
+        'group surface-card relative overflow-hidden rounded-[22px] border bg-surface transition-[border-color,box-shadow,transform] duration-150 ' +
         (inCart
-          ? 'border-accent ring-1 ring-accent/25'
+          ? 'border-accent/65 ring-1 ring-accent/25'
           : orderedByNames
-            ? 'border-accent/45 bg-accent-soft/10'
-            : 'border-border/80 hover:border-accent/35')
+            ? 'border-accent/35'
+            : 'border-border/55 hover:border-border')
       }
     >
       <div className="relative grid aspect-[4/3] place-items-center overflow-hidden bg-muted/75">
         <DishVisual photoUrl={dish.photoUrl} category={dish.category} alt={dish.name} hoverZoom />
         {orderedByNames ? (
-          <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-surface/92 px-2 py-0.5 text-[11px] font-semibold text-accent shadow-xs ring-1 ring-accent/25 backdrop-blur-xs">
+          <span className="absolute left-2.5 top-2.5 max-w-[calc(100%-1.25rem)] truncate rounded-full bg-surface/90 px-2.5 py-0.5 text-[11px] font-semibold text-accent shadow-xs backdrop-blur-md">
             已点 · {orderedByNames}
           </span>
         ) : null}
@@ -157,12 +157,12 @@ export function OrderDishCard({
           onToggle();
         }}
         className={
-          'absolute bottom-2.5 right-2.5 grid size-9 place-items-center rounded-full border text-base font-semibold ' +
-          'transition-[background-color,border-color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-90 ' +
+          'absolute bottom-2.5 right-2.5 grid size-9 place-items-center rounded-full text-base font-semibold ' +
+          'transition-[background-color,color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-90 ' +
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-45 ' +
           (inCart || orderedByMe
-            ? 'border-accent bg-accent text-on-accent shadow-xs'
-            : 'border-border/85 bg-surface text-accent hover:border-accent/40 hover:bg-accent-soft')
+            ? 'bg-accent-soft text-accent'
+            : 'bg-cta text-on-cta shadow-[0_4px_12px_-4px_oklch(0.18_0.02_240/0.38)] hover:opacity-92')
         }
       >
         {inCart || orderedByMe ? '✓' : '＋'}

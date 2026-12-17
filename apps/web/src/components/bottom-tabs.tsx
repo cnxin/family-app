@@ -119,7 +119,7 @@ function SceneMenu({
           ref={listRef}
           style={{ minWidth: MENU_MIN, maxWidth: `${MENU_MAX_VW * 100}vw` }}
           className={
-            'pop-material w-max max-h-[56vh] overflow-y-auto rounded-xl ' +
+            'pop-material w-max max-h-[56vh] overflow-y-auto rounded-2xl p-1 ' +
             (scrollable ? 'pop-scroll ' : '') +
             (closing
               ? 'animate-[material-out_170ms_ease-out_both]'
@@ -136,7 +136,7 @@ function SceneMenu({
                 active={current}
                 onNavigate={requestClose}
                 className={
-                  'relative flex min-h-11 items-center justify-center px-3.5 py-[9px] text-[13.5px] ' +
+                  'relative flex min-h-11 items-center justify-center rounded-xl px-3.5 py-[9px] text-[13.5px] ' +
                   'tracking-[0.01em] transition-colors duration-100 ' +
                   // 分隔线内缩一点，不顶到两边——顶满会把每一行框成一个格子
                   'after:pointer-events-none after:absolute after:inset-x-2.5 after:bottom-0 ' +
@@ -183,23 +183,24 @@ function TabBar({
   const navRef = useRef<HTMLElement>(null);
 
   return (
-    <nav
-      ref={navRef}
-      className="vt-chrome-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border/70 bg-surface/84 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-180 lg:hidden"
-      aria-label="主导航"
-    >
-      {/* 四项等宽，今天不再凸出；栏高与现有页面底部避让保持一致。 */}
-      <div className="flex items-stretch">
+    <div className="glass-dock-scrim pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3.5 pb-[calc(12px+env(safe-area-inset-bottom))] pt-4 lg:hidden">
+      <nav
+        ref={navRef}
+        className="vt-chrome-bottom glass-dock pointer-events-auto mx-auto flex h-[60px] max-w-[440px] items-center gap-0.5 rounded-full p-1"
+        aria-label="主导航"
+      >
+        {/* 方案 B 悬浮毛玻璃五格胶囊：今天 / 吃饭 / [✦ 小管家] / 日程 / 家里，所有触控区 ≥ 44×44。 */}
         {mobileTabs().map((scene) => {
           const segments = visibleSegments(scene, manager);
           const isActive = scene.key === active;
+          const isCenter = scene.key === 'assistant';
 
           // 按下就弹，不等抬手——等 click 的那一下延迟，手感立刻就塌了
           const activate = (button: HTMLButtonElement) => {
             prefetchOn(prefetch, scene);
             if (!segments.length) {
-              // 已经站在这一页了就什么也不做——再导航一次会平白走一遍切页动画，
-              // 看着就是「点一下闪了一下」
+              if (isCenter) navigator.vibrate?.(8);
+              // 已经站在这一页了就什么也不做——再导航一次会平白走一遍切页动画
               if (pathname !== scene.path) soft(scene.path);
               return;
             }
@@ -211,6 +212,35 @@ function TabBar({
               bottom: window.innerHeight - (bar?.top ?? tab.top),
             });
           };
+
+          if (isCenter) {
+            return (
+              <button
+                key={scene.key}
+                type="button"
+                onPointerEnter={() => prefetchOn(prefetch, scene)}
+                onPointerDown={(event) => {
+                  if (event.button === 0) activate(event.currentTarget);
+                }}
+                onClick={(event) => {
+                  if (event.detail === 0) activate(event.currentTarget);
+                }}
+                aria-label={scene.label}
+                aria-current={isActive ? 'page' : undefined}
+                className={
+                  'mx-0.5 flex h-[50px] min-h-11 min-w-[54px] shrink-0 select-none touch-manipulation flex-col items-center justify-center gap-0.5 rounded-full px-2.5 ' +
+                  'text-[9.5px] font-semibold leading-none transition-[background-color,color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.93] ' +
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ' +
+                  (isActive
+                    ? 'bg-accent text-on-accent shadow-[0_6px_16px_-4px_oklch(0.32_0.08_162/0.4)] ring-2 ring-accent/25'
+                    : 'bg-cta text-on-cta shadow-[0_6px_16px_-4px_oklch(0.18_0.02_240/0.38)] hover:opacity-92')
+                }
+              >
+                <NavIcon name="assistant" size={18} strokeWidth={2.1} />
+                <span>{scene.label}</span>
+              </button>
+            );
+          }
 
           return (
             <button
@@ -228,36 +258,32 @@ function TabBar({
               aria-current={isActive ? 'page' : undefined}
               aria-haspopup={segments.length ? 'menu' : undefined}
               className={
-                'flex h-14 min-w-0 flex-1 select-none touch-manipulation flex-col items-center justify-center gap-0.5 py-1.5 ' +
-                'text-[11px] transition-[color,transform] duration-150 active:scale-[0.94] ' +
-                (isActive ? 'font-semibold text-accent' : 'text-ink-soft')
+                'flex h-full min-h-11 min-w-11 flex-1 select-none touch-manipulation flex-col items-center justify-center gap-0.5 rounded-full ' +
+                'text-[10.5px] transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.94] ' +
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ' +
+                (isActive ? 'bg-ink/[0.08] font-semibold text-ink' : 'font-medium text-ink-soft hover:text-ink')
               }
             >
-              <span
-                className={
-                  'relative flex h-7 w-11 items-center justify-center rounded-full transition-colors duration-150 ' +
-                  (isActive ? 'bg-accent-soft text-accent' : '')
-                }
-              >
-                <NavIcon name={scene.key} size={19} strokeWidth={isActive ? 2.1 : 1.75} />
+              <span className="relative flex h-5 items-center justify-center">
+                <NavIcon name={scene.key} size={19} strokeWidth={isActive ? 2.15 : 1.75} />
                 {scene.key === 'schedule' && unread > 0 ? (
                   <span
                     data-unread-dot
                     aria-hidden="true"
-                    className="absolute right-1.5 top-0.5 h-2 w-2 rounded-full bg-danger ring-2 ring-surface"
+                    className="absolute -right-1.5 -top-0.5 h-2 w-2 rounded-full bg-danger ring-2 ring-surface"
                   />
                 ) : null}
               </span>
               <span className="flex items-center gap-0.5 leading-none">
                 {scene.label}
                 {/* 有下级的挂个小三角，让人知道点了会弹出来 */}
-                {segments.length ? <span aria-hidden="true" className="text-[6.5px] leading-none opacity-70">▲</span> : null}
+                {segments.length ? <span aria-hidden="true" className="text-[6.5px] leading-none opacity-65">▲</span> : null}
               </span>
             </button>
           );
         })}
-      </div>
-    </nav>
+      </nav>
+    </div>
   );
 }
 

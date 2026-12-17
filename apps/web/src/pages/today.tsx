@@ -16,7 +16,7 @@ import { toNewRoute } from '../lib/routes';
 import { Checkbox, EmptyState, Page, Panel } from '../components/ui';
 import { Skeleton } from '../components/skeleton';
 import { SoftLink } from '../components/soft-link';
-import { TodayStats, type TodayStat } from '../components/today-hero';
+import { TodayToolbar, type TodayFilter, type TodayStat } from '../components/today-hero';
 import { TodayMeals } from '../components/today-meals';
 import { TodayReminders, TodayShopping } from '../components/today-aside';
 import { TodayDevices } from '../components/today-devices';
@@ -64,8 +64,10 @@ export function TodayPage() {
   const attention = useAttention();
   const update = useUpdateOccurrence();
   const [detail, setDetail] = useState<TaskOccurrence | null>(null);
+  const [filter, setFilter] = useState<TodayFilter>('all');
   const memberId = session?.member.id ?? '';
   const { visible: visibleAttention, snooze } = useAttentionSnooze(attention.data?.items ?? [], memberId);
+  const activeFilter: TodayFilter = filter === 'attention' && visibleAttention.length === 0 ? 'all' : filter;
   const attentionToday = attention.data?.today ?? today;
 
   const all = range.data ?? [];
@@ -116,20 +118,29 @@ export function TodayPage() {
           <MemberAvatar avatar={session?.member.avatarEmoji} fallback="我" size="lg" />
         </SoftLink>
       }
-      toolbar={<TodayStats stats={stats} />}
+      toolbar={
+        <TodayToolbar
+          filter={activeFilter}
+          onFilter={setFilter}
+          attentionCount={visibleAttention.length}
+          stats={stats}
+        />
+      }
     >
       <div
         data-today-layout
         className={
           'flex min-h-0 w-full flex-1 flex-col gap-5 ' +
-          (visibleAttention.length ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_328px] lg:items-start' : '')
+          (activeFilter === 'all' && visibleAttention.length ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_336px] lg:items-start lg:gap-6' : '')
         }
       >
+      {activeFilter !== 'attention' ? (
       <div data-today-main className="flex min-w-0 flex-col gap-5">
+        {activeFilter === 'all' || activeFilter === 'meals' ? (
         <section>
           <div className="mb-2.5 flex items-baseline justify-between px-1">
             <h2 className="text-[13px] font-semibold tracking-[0.02em] text-ink-soft">今天吃什么</h2>
-            <SoftLink to="/eat/kitchen" className="text-[13px] font-medium text-accent hover:underline">
+            <SoftLink to="/eat/kitchen" className="text-[13px] font-medium text-ink-soft hover:text-ink">
               去厨房 <span aria-hidden="true">›</span>
             </SoftLink>
           </div>
@@ -142,15 +153,38 @@ export function TodayPage() {
             onRetry={() => void menus.refetch()}
           />
         </section>
+        ) : null}
 
-        <TodayDevices />
+        {activeFilter === 'all' || activeFilter === 'devices' ? <TodayDevices /> : null}
 
+        {activeFilter === 'all' || activeFilter === 'tasks' ? (
         <Panel
           title="今日待办"
           right={
-            <SoftLink to="/schedule/tasks" className="shrink-0 text-[13px] font-medium text-accent hover:underline">
-              全部任务 <span aria-hidden="true">›</span>
-            </SoftLink>
+            <div className="flex shrink-0 items-center gap-2.5">
+              {todays.length > 0 ? (
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold tabular-nums text-ink-soft">
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20">
+                    <circle cx="10" cy="10" r="7.5" fill="none" stroke="var(--color-muted)" strokeWidth="2.4" />
+                    <circle
+                      cx="10"
+                      cy="10"
+                      r="7.5"
+                      fill="none"
+                      stroke="var(--color-accent)"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeDasharray={`${Math.round(((todays.length - open.length) / todays.length) * 47.1)} 60`}
+                      transform="rotate(-90 10 10)"
+                    />
+                  </svg>
+                  {todays.length - open.length}/{todays.length}
+                </span>
+              ) : null}
+              <SoftLink to="/schedule/tasks" className="shrink-0 text-[13px] font-medium text-ink-soft hover:text-ink">
+                全部任务 <span aria-hidden="true">›</span>
+              </SoftLink>
+            </div>
           }
         >
           <QueryFrame
@@ -230,7 +264,10 @@ export function TodayPage() {
             </div>
           ) : null}
         </Panel>
+        ) : null}
 
+        {activeFilter === 'all' ? (
+        <>
         <Panel
           grow={false}
           title={`今天还有${events.length ? ` · ${events.length}` : ''}`}
@@ -292,8 +329,12 @@ export function TodayPage() {
           />
           <TodayShopping items={toBuy} phase={queryPhase(shopping)} onRetry={() => void shopping.refetch()} />
         </div>
+        </>
+        ) : null}
       </div>
-      {queryPhase(attention) === 'pending' ? (
+      ) : null}
+      {activeFilter === 'all' || activeFilter === 'attention' ? (
+      queryPhase(attention) === 'pending' ? (
         <aside data-today-attention className="min-w-0">
           <Skeleton className="h-24 w-full" />
         </aside>
@@ -302,7 +343,7 @@ export function TodayPage() {
           <QueryFailure onRetry={() => void attention.refetch()} />
         </aside>
       ) : visibleAttention.length || queryPhase(attention) === 'stale' ? (
-        <aside data-today-attention className="min-w-0">
+        <aside data-today-attention className="min-w-0 lg:sticky lg:top-6">
           {queryPhase(attention) === 'stale' ? <StaleNotice onRetry={() => void attention.refetch()} /> : null}
           {visibleAttention.length ? (
             <AttentionSection
@@ -312,6 +353,7 @@ export function TodayPage() {
             />
           ) : null}
         </aside>
+      ) : null
       ) : null}
       </div>
       {detail ? <TaskDetail item={detail} onClose={() => setDetail(null)} /> : null}

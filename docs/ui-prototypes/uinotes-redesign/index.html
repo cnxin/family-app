@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>小管家 × UI Notes 2026 — 重设计对比审核</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="studio-bar" id="studio-bar">
+      <div class="studio-bar-inner">
+        <div class="studio-brand">
+          <img src="./assets/mascot.jpg" alt="小管家" class="studio-logo" />
+          <div>
+            <div class="studio-title">小管家 · UI 重设计对比审核</div>
+            <div class="studio-sub">参考 uinotes.com/app（灵光 · tada · nosh · Z有钱 · 华为智慧生活）· 未改动生产代码</div>
+          </div>
+        </div>
+
+        <div class="studio-controls">
+          <div class="seg" role="tablist" aria-label="对比模式" id="mode-seg">
+            <button type="button" class="seg-btn is-active" data-mode="compare">三机并排</button>
+            <button type="button" class="seg-btn" data-mode="single">单机沉浸</button>
+            <button type="button" class="seg-btn" data-mode="desktop">桌面 1280</button>
+          </div>
+
+          <div class="seg is-hidden" role="tablist" aria-label="方案切换" id="variant-seg">
+            <button type="button" class="seg-btn" data-variant="before">Before 现状</button>
+            <button type="button" class="seg-btn is-active" data-variant="a">A · 晨光管家</button>
+            <button type="button" class="seg-btn" data-variant="b">B · 清风画册</button>
+          </div>
+
+          <button type="button" class="chip-btn" id="expand-btn" title="切换手机是否按完整内容展开">展开长图</button>
+          <button type="button" class="chip-btn" id="theme-btn" aria-label="切换深浅色">
+            <span id="theme-icon"></span>
+            <span id="theme-label">深色</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="studio-subbar">
+        <div class="studio-subbar-inner">
+          <nav class="page-tabs" aria-label="预览页面" id="page-tabs">
+            <button type="button" class="ptab is-active" data-page="today">今天 Today</button>
+            <button type="button" class="ptab" data-page="order">点菜 Order</button>
+            <button type="button" class="ptab" data-page="smart">智能家居</button>
+            <button type="button" class="ptab" data-page="home">家里启动台</button>
+            <button type="button" class="ptab" data-page="assistant">问问小管家</button>
+            <button type="button" class="ptab" data-page="finance">家庭财务</button>
+          </nav>
+          <div class="studio-hint" id="studio-hint">可真实交互：勾选待办 · 切换餐次 · 开关设备 · 点「吃饭/日程」气泡 · 唤起小管家 · 快捷键 1/2/3 切方案</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="studio-main">
+      <section class="stage" id="stage" aria-live="polite"></section>
+
+      <section class="spec-wrap" id="specs">
+        <div class="spec-grid-2">
+          <article class="spec-card">
+            <p class="spec-eyebrow">01 · 方案定位对照</p>
+            <h2 class="spec-h2">为什么选这两套方向？</h2>
+            <p class="spec-p">
+              <a href="https://uinotes.com/app" target="_blank" rel="noreferrer">uinotes.com/app</a> 是收录 492 个真实 App 完整截图的图库。本次重点拆解了与「小管家」最贴近的 5 款 2024–2026 年代表应用，保留你们 12 月刚完成的高品质陶瓷小屋与暖纸水粉插画资产，消除当前偏“后台管理面板”的框线感，同时严格遵守 <code>docs/ia-plan.md</code> 的 4 Tab / 7 侧栏项与 <code>theme-contrast.test.ts</code> 的 OKLCH ≥ 4.5:1 守门规则。
+            </p>
+            <div class="ref-pills">
+              <div class="ref-pill"><strong>灵光 v2.2</strong><span>顶部暖杏微渐变 · 12/17 编辑感大日期 · 人话简报 · 底部 AI 胶囊</span></div>
+              <div class="ref-pill"><strong>tada v1.16</strong><span>空气感冷渐变 · 极简情景筛选栏 · 悬浮双岛 Dock · 无框 AI 对话</span></div>
+              <div class="ref-pill"><strong>nosh v1.5</strong><span>温润纸感餐食卡片 · 聚焦当餐大图展示 · 墨黑主按钮锚点</span></div>
+              <div class="ref-pill"><strong>Z有钱 v1.3</strong><span>渐变预算总览卡 · 清晰的记一笔悬浮胶囊 · 快捷录入芯片</span></div>
+              <div class="ref-pill"><strong>华为智慧生活</strong><span>无硬分割家庭顶栏 · 横向房间/视图标签 · 柔和磨砂控制卡</span></div>
+            </div>
+          </article>
+
+          <article class="spec-card">
+            <p class="spec-eyebrow">02 · OKLCH 令牌与 WCAG 实测</p>
+            <h2 class="spec-h2">浅深两色全部通过 ≥ 4.5:1 守门</h2>
+            <p class="spec-p">以下数值与仓库 <code>apps/web/src/lib/theme-contrast.test.ts</code> 使用完全一致的 OKLCH → sRGB → WCAG 2.x 亮度公式计算；实底字色继续沿用 <code>--color-on-*</code> 语义令牌，零 <code>text-white</code> 硬编码。</p>
+            <div class="swatch-groups">
+              <div>
+                <div class="swatch-head">方案 A · 晨光管家（推荐）<span class="badge-ok">推荐</span></div>
+                <div class="swatches">
+                  <span class="sw"><i style="background:oklch(0.968 0.011 75)"></i><em>画布 96.8</em></span>
+                  <span class="sw"><i style="background:oklch(0.997 0.003 75)"></i><em>卡片 99.7</em></span>
+                  <span class="sw"><i style="background:oklch(0.415 0.072 158)"></i><em>深松 8.39:1</em></span>
+                  <span class="sw"><i style="background:oklch(0.54 0.128 48)"></i><em>陶橙 5.35:1</em></span>
+                  <span class="sw"><i style="background:oklch(0.182 0.011 60)"></i><em>暖可可暗底</em></span>
+                  <span class="sw"><i style="background:oklch(0.785 0.088 158)"></i><em>暗松 9.93:1</em></span>
+                </div>
+              </div>
+              <div>
+                <div class="swatch-head">方案 B · 清风画册（对照）<span class="badge-alt">极简</span></div>
+                <div class="swatches">
+                  <span class="sw"><i style="background:oklch(0.966 0.005 210)"></i><em>云灰 96.6</em></span>
+                  <span class="sw"><i style="background:oklch(1 0 0)"></i><em>纯白 100</em></span>
+                  <span class="sw"><i style="background:oklch(0.19 0.009 240)"></i><em>墨黑锚点</em></span>
+                  <span class="sw"><i style="background:oklch(0.42 0.082 162)"></i><em>青松 8.08:1</em></span>
+                  <span class="sw"><i style="background:oklch(0.172 0.008 235)"></i><em>石板暗底</em></span>
+                  <span class="sw"><i style="background:oklch(0.79 0.092 162)"></i><em>暗青 10.23:1</em></span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <article class="spec-card" style="margin-top:20px">
+          <p class="spec-eyebrow">03 · BEFORE / AFTER 核心升级对照</p>
+          <h2 class="spec-h2">逐项改动与设计原因</h2>
+          <div class="table-wrap">
+            <table class="diff-table">
+              <thead>
+                <tr>
+                  <th style="width:16%">模块</th>
+                  <th style="width:27%">Before（现状）</th>
+                  <th style="width:31%">After（新设计）</th>
+                  <th style="width:26%">为什么更好</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>表面与圆角</strong></td>
+                  <td><code>rounded-[0.85rem]</code>（13.6px）+ 全站统一 <code>1px border-border/80</code></td>
+                  <td><code>22–24px</code> 同心圆角（内层 <code>12–16px</code>），去重边框，改为画布/卡片明度差 + 宽柔暖影 + 暗色顶边微光</td>
+                  <td>彻底消除“框中框”后台感，视觉更松弛通透</td>
+                </tr>
+                <tr>
+                  <td><strong>移动端顶栏</strong></td>
+                  <td>固定 <code>h-14</code> 带 <code>border-b</code> 顶栏 + 页面大标题 + 3 列指标卡，首屏吃掉 ~240px</td>
+                  <td>顶部环境微渐变无缝衔接状态栏，悬浮圆钮替代实底栏；A 用编辑感 <code>12/17</code> + 人话简报，B 用标题 + 横向情景筛选</td>
+                  <td>首屏立刻看到「今天吃什么 + 设备」，呼吸感大幅提升</td>
+                </tr>
+                <tr>
+                  <td><strong>三餐展示</strong></td>
+                  <td>3 张等高卡片，早午未点时占满 2 块大虚线框，手机端纵向拉长</td>
+                  <td><strong>聚焦当餐主角卡</strong>（放大展示水粉菜品图），其余两餐收成紧凑横排切换胶囊；点击即时切换</td>
+                  <td>不浪费视口，又完整保留一触点菜路径与现有水粉空态图</td>
+                </tr>
+                <tr>
+                  <td><strong>需要留意区</strong></td>
+                  <td>5 张 <code>min-h-[124px]</code> 独立大卡纵向堆叠（>680px），视觉权重均等像报警工单</td>
+                  <td>A 聚合为一张「小管家在盯着」卡片（首条逾期展露操作，其余紧凑单行+可展开）；B 采用横向滑动 Bento 卡片条</td>
+                  <td>从“催办工单”回归“安静帮你盯着”的家庭管家气质</td>
+                </tr>
+                <tr>
+                  <td><strong>底部导航与 AI</strong></td>
+                  <td>贴底满宽 <code>border-t</code> 4-Tab 栏；「问问小管家」深藏在「家里」启动台里</td>
+                  <td>悬浮毛玻璃 4-Tab 胶囊 + 底部渐隐遮罩（保留 <code>吃饭/日程</code> 上弹气泡）；A 叠轻巧悬浮输入胶囊，B 放右侧独立圆形 AI 岛</td>
+                  <td>不破坏 IA 与 44px 触控区，同时让「小管家」真正触手可及</td>
+                </tr>
+                <tr>
+                  <td><strong>点菜 / 家居 / 家里 / 对话 / 财务</strong></td>
+                  <td>统一 <code>Panel</code> 灰底标题条 + 均质方格 + 带边框 AI 气泡</td>
+                  <td>点菜大图卡片+悬浮加购；家居场景胶囊+进度条状态；家里按生活域分组并显示缓存轻状态；AI 无框画布流+内嵌结构化提案卡；财务渐变总览+预算条</td>
+                  <td>跨页形成统一 2026 消费级产品语言，零新增后端接口</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="spec-card" style="margin-top:20px">
+          <p class="spec-eyebrow">04 · 审核通过后的分阶段落地路径（零后端改动 / 零 URL 破坏）</p>
+          <div class="phases">
+            <div class="phase"><b>Phase 1 · 令牌与基础原语</b><span>更新 <code>index.css</code> OKLCH 令牌、圆角、阴影、环境渐变与 <code>components/ui/index.tsx</code>，跑通 <code>theme-contrast.test.ts</code></span></div>
+            <div class="phase"><b>Phase 2 · 导航壳层与悬浮 AI</b><span>升级 <code>shell.tsx</code>（去硬分割/悬浮桌面侧栏）与 <code>bottom-tabs.tsx</code>（悬浮玻璃胶囊 + 快捷小管家入口）</span></div>
+            <div class="phase"><b>Phase 3 · 今天页 &amp; 留意流</b><span>重构 <code>today.tsx</code>、<code>today-hero.tsx</code>、<code>today-meals.tsx</code>、<code>today-devices.tsx</code>、<code>attention-card.tsx</code></span></div>
+            <div class="phase"><b>Phase 4 · 五大核心子页</b><span>逐页打磨 <code>order</code>、<code>smart-home</code>、<code>home</code>、<code>assistant</code>、<code>finance</code> + 双视口 Playwright 回归</span></div>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <div class="studio-toast" id="studio-toast" role="status" aria-live="polite"></div>
+
+    <script src="./icons.js"></script>
+    <script src="./data.js"></script>
+    <script src="./screens-mobile.js"></script>
+    <script src="./screens-desktop.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
