@@ -136,7 +136,9 @@ export function RewardGrid({
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:items-start">
       {rewards.map((reward) => {
+        const soldOut = reward.stock !== null && reward.stock <= 0;
         const affordable = balance >= reward.cost;
+        const canRedeem = affordable && !soldOut;
         return (
           <article
             key={reward.id}
@@ -176,16 +178,35 @@ export function RewardGrid({
             <p className="mt-1 line-clamp-3 flex-1 text-[13px] leading-relaxed text-ink-soft">
               {reward.description ?? '管理员确认后履约'}
             </p>
+            {reward.stock !== null || reward.weeklyLimitPerMember !== null ? (
+              <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-medium">
+                {reward.stock !== null ? (
+                  <span
+                    className={
+                      'rounded-full px-2 py-0.5 ' +
+                      (soldOut ? 'bg-danger/12 text-danger' : 'bg-muted text-ink-soft')
+                    }
+                  >
+                    {soldOut ? '已兑完' : `剩 ${reward.stock} 份`}
+                  </span>
+                ) : null}
+                {reward.weeklyLimitPerMember !== null ? (
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-ink-soft">
+                    每周限兑 {reward.weeklyLimitPerMember} 次
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
             {reward.isActive ? null : <p className="mt-2 text-[12px] font-medium text-danger">已停用</p>}
             <div className="mt-3.5 flex items-center gap-1.5 border-t border-border/70 pt-3">
               {reward.isActive ? (
                 <Button
                   className="h-9 rounded-full px-3.5 text-[13px]"
-                  disabled={!affordable}
+                  disabled={!canRedeem}
                   aria-label={`兑换${reward.name}`}
                   onClick={() => onRedeem(reward)}
                 >
-                  {affordable ? '申请兑换' : `还差 ${reward.cost - balance} 分`}
+                  {soldOut ? '已兑完' : affordable ? '申请兑换' : `还差 ${reward.cost - balance} 分`}
                 </Button>
               ) : null}
               {manager ? (

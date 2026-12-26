@@ -95,6 +95,8 @@ export const rewardSchema = z
     description: z.string().nullable(),
     imageUrl: z.string().nullable(),
     cost: z.number().int(),
+    stock: z.number().int().nullable(),
+    weeklyLimitPerMember: z.number().int().nullable(),
     isActive: z.boolean(),
     createdById: uuid,
     createdBy: memberSchema,
@@ -116,6 +118,7 @@ export const taskPointsApprovalSchema = z.object({
   completedById: uuid,
   completedBy: memberSchema,
   status: taskPointsApprovalStatus,
+  proofImageUrl: z.string().nullable(),
   creditLedgerId: uuid.nullable(),
   handledById: uuid.nullable(),
   handledBy: memberSchema.nullable(),
@@ -189,6 +192,8 @@ export const createRewardBody = z.object({
   description: z.string().max(1000).nullish(),
   imageUrl: rewardImageUrl.nullish(),
   cost: z.number().int().min(1).max(1_000_000),
+  stock: z.number().int().min(0).max(1_000_000).nullish(),
+  weeklyLimitPerMember: z.number().int().min(1).max(100).nullish(),
 });
 export type CreateRewardBody = z.infer<typeof createRewardBody>;
 

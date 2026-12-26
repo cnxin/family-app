@@ -5,14 +5,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { z } from 'zod';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
 import {
   AgentActionProposal,
   AgentProposalGroup,
   AgentProposalGroupEvent,
-  AgentProposalGroupEventOperation,
   AgentProposalGroupStatus,
   AgentRun,
   AgentSetting,
@@ -20,47 +18,20 @@ import {
 } from '../entities';
 import {
   AgentProposalsService,
-  GROUPABLE_ACTION_TYPES,
   GroupedAgentProposalToolName,
   TOOL_BY_TYPE,
 } from './agent-proposals.service';
-
-const groupInputSchema = z
-  .object({
-    title: z.string().trim().min(1).max(120),
-    summary: z.string().trim().min(1).max(400),
-    steps: z
-      .array(
-        z
-          .object({
-            type: z.enum(GROUPABLE_ACTION_TYPES as [GroupAgentActionType, ...GroupAgentActionType[]]),
-          })
-          .passthrough(),
-      )
-      .min(1)
-      .max(8),
-  })
-  .passthrough();
-
-/** 能打包的提案类型由 manifest 的 grouped: false 推出（GROUPABLE_ACTION_TYPES），不在这里写死。 */
-type GroupAgentActionType = (typeof GROUPABLE_ACTION_TYPES)[number];
-
-
-function untrustedText(value: unknown) {
-  return typeof value === 'string'
-    ? value.replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim()
-    : value;
-}
-
-function actingUser(member: Member, user: JwtUser): JwtUser {
-  return {
-    ...user,
-    memberId: member.id,
-    householdId: member.householdId,
-    name: member.name,
-    role: member.role,
-  };
-}
+import {
+  actingUser,
+  type GroupAgentActionType,
+  groupInputSchema,
+  lockProposalGroup,
+  markProposalGroupExpired,
+  presentProposalGroup,
+  stepsForProposalGroup,
+  untrustedText,
+  writeProposalGroupEvent,
+} from './agent-proposal-groups.helpers';
 
 @Injectable()
 export class AgentProposalGroupsService {
@@ -135,14 +106,14 @@ export class AgentProposalGroupsService {
           ),
         );
       }
-      const event = await this.writeEvent(
+      const event = await writeProposalGroupEvent(
         manager,
         group,
         user.memberId,
         'created',
         steps.length,
       );
-      return this.present(group, steps, [event]);
+      return presentProposalGroup(this.proposals, group, steps, [event]);
     });
   }
 
@@ -162,7 +133,12 @@ export class AgentProposalGroupsService {
 
   async detail(id: string, user: JwtUser) {
     await this.expireOneIfDue(id, user);
-    const group = await this.requireGroup(id, user);
+    const group = await this.dataSource.getRepository(AgentProposalGroup).findOneBy({
+      id,
+      householdId: user.householdId,
+      requestedByMemberId: user.memberId,
+    });
+    if (!group) throw new NotFoundException('多步骤提案不存在');
     return (await this.presentMany([group]))[0];
   }
 
@@ -171,7 +147,7 @@ export class AgentProposalGroupsService {
     let expired = false;
     try {
       const result = await this.dataSource.transaction(async (manager) => {
-        const group = await this.lockGroup(id, user, manager);
+        const group = await lockProposalGroup(id, user, manager);
         if (group.status === 'confirmed') return this.presentLocked(group, manager);
         if (group.status === 'expired') {
           expired = true;
@@ -181,9 +157,9 @@ export class AgentProposalGroupsService {
         if (group.version !== expectedVersion) {
           throw new ConflictException('多步骤提案已更新，请刷新后重试');
         }
-        const steps = await this.stepsForGroup(group.id, manager, true);
+        const steps = await stepsForProposalGroup(group.id, manager, true);
         if (group.expiresAt.getTime() <= Date.now()) {
-          await this.markExpired(group, steps, user.memberId, manager);
+          await markProposalGroupExpired(group, steps, user.memberId, manager);
           expired = true;
           return this.presentLocked(group, manager);
         }
@@ -200,15 +176,11 @@ export class AgentProposalGroupsService {
         });
         const requiredTools = [
           'propose_plan',
-          ...steps.map(
-            (step) => TOOL_BY_TYPE[step.actionType as GroupAgentActionType],
-          ),
+          ...steps.map((step) => TOOL_BY_TYPE[step.actionType as GroupAgentActionType]),
         ];
         if (
           !setting?.enabled ||
-          requiredTools.some(
-            (tool) => !setting.proposalToolsEnabled.includes(tool),
-          )
+          requiredTools.some((tool) => !setting.proposalToolsEnabled.includes(tool))
         ) {
           throw new ForbiddenException('这个多步骤提案工具已被家庭管理员停用');
         }
@@ -219,12 +191,6 @@ export class AgentProposalGroupsService {
         });
         if (!sourceRun) throw new NotFoundException('提案来源运行不存在');
 
-        /*
-         * A7.5 deliberately confirms the whole plan atomically. Allowing partial
-         * confirmation would require dependency checks between steps (for example,
-         * shopping derived from a menu) and a separate cross-row state machine. The
-         * first release instead asks the member to revise the plan in conversation.
-         */
         executionStarted = true;
         const current = actingUser(member, user);
         for (const step of steps) {
@@ -253,13 +219,7 @@ export class AgentProposalGroupsService {
         group.confirmedAt = new Date();
         group.version += 1;
         await manager.save(group);
-        await this.writeEvent(
-          manager,
-          group,
-          member.id,
-          'confirmed',
-          steps.length,
-        );
+        await writeProposalGroupEvent(manager, group, member.id, 'confirmed', steps.length);
         return this.presentLocked(group, manager);
       });
       if (expired) {
@@ -277,7 +237,7 @@ export class AgentProposalGroupsService {
 
   async reject(id: string, expectedVersion: number, user: JwtUser) {
     return this.dataSource.transaction(async (manager) => {
-      const group = await this.lockGroup(id, user, manager);
+      const group = await lockProposalGroup(id, user, manager);
       if (group.status === 'rejected') return this.presentLocked(group, manager);
       if (!['pending', 'expired'].includes(group.status)) {
         return this.presentLocked(group, manager);
@@ -285,7 +245,7 @@ export class AgentProposalGroupsService {
       if (group.version !== expectedVersion) {
         throw new ConflictException('多步骤提案已更新，请刷新后重试');
       }
-      const steps = await this.stepsForGroup(group.id, manager, true);
+      const steps = await stepsForProposalGroup(group.id, manager, true);
       group.status = 'rejected';
       group.rejectedAt = new Date();
       group.version += 1;
@@ -297,13 +257,7 @@ export class AgentProposalGroupsService {
           await manager.save(step);
         }
       }
-      await this.writeEvent(
-        manager,
-        group,
-        user.memberId,
-        'rejected',
-        steps.length,
-      );
+      await writeProposalGroupEvent(manager, group, user.memberId, 'rejected', steps.length);
       return this.presentLocked(group, manager);
     });
   }
@@ -322,7 +276,8 @@ export class AgentProposalGroupsService {
       }),
     ]);
     return groups.map((group) =>
-      this.present(
+      presentProposalGroup(
+        this.proposals,
         group,
         steps.filter((step) => step.groupId === group.id),
         events.filter((event) => event.groupId === group.id),
@@ -332,133 +287,13 @@ export class AgentProposalGroupsService {
 
   private async presentLocked(group: AgentProposalGroup, manager: EntityManager) {
     const [steps, events] = await Promise.all([
-      this.stepsForGroup(group.id, manager),
+      stepsForProposalGroup(group.id, manager),
       manager.getRepository(AgentProposalGroupEvent).find({
         where: { groupId: group.id },
         order: { createdAt: 'ASC' },
       }),
     ]);
-    return this.present(group, steps, events);
-  }
-
-  private present(
-    group: AgentProposalGroup,
-    steps: AgentActionProposal[],
-    events: AgentProposalGroupEvent[],
-  ) {
-    return {
-      id: group.id,
-      conversationId: group.conversationId,
-      runId: group.runId,
-      requestedByMemberId: group.requestedByMemberId,
-      title: group.title,
-      summary: group.summary,
-      status: group.status,
-      confirmedByMemberId: group.confirmedByMemberId,
-      confirmedAt: group.confirmedAt,
-      rejectedAt: group.rejectedAt,
-      expiresAt: group.expiresAt,
-      version: group.version,
-      createdAt: group.createdAt,
-      updatedAt: group.updatedAt,
-      steps: steps.map((step) => ({
-        ...this.proposals.present(step),
-        groupId: step.groupId,
-        stepOrder: step.stepOrder,
-      })),
-      events: events.map((event) => ({
-        id: event.id,
-        operation: event.operation,
-        actorMemberId: event.actorMemberId,
-        stepCount: event.stepCount,
-        createdAt: event.createdAt,
-      })),
-    };
-  }
-
-  private async requireGroup(id: string, user: JwtUser) {
-    const group = await this.dataSource.getRepository(AgentProposalGroup).findOneBy({
-      id,
-      householdId: user.householdId,
-      requestedByMemberId: user.memberId,
-    });
-    if (!group) throw new NotFoundException('多步骤提案不存在');
-    return group;
-  }
-
-  private async lockGroup(id: string, user: JwtUser, manager: EntityManager) {
-    const group = await manager
-      .getRepository(AgentProposalGroup)
-      .createQueryBuilder('proposalGroup')
-      .where('proposalGroup.id = :id', { id })
-      .andWhere('proposalGroup.householdId = :householdId', {
-        householdId: user.householdId,
-      })
-      .andWhere('proposalGroup.requestedByMemberId = :memberId', {
-        memberId: user.memberId,
-      })
-      .setLock('pessimistic_write')
-      .getOne();
-    if (!group) throw new NotFoundException('多步骤提案不存在');
-    return group;
-  }
-
-  private stepsForGroup(
-    groupId: string,
-    manager: EntityManager,
-    lock = false,
-  ) {
-    const query = manager
-      .getRepository(AgentActionProposal)
-      .createQueryBuilder('proposal')
-      .where('proposal.groupId = :groupId', { groupId })
-      .orderBy('proposal.stepOrder', 'ASC');
-    if (lock) query.setLock('pessimistic_write');
-    return query.getMany();
-  }
-
-  private writeEvent(
-    manager: EntityManager,
-    group: AgentProposalGroup,
-    actorMemberId: string,
-    operation: AgentProposalGroupEventOperation,
-    stepCount: number,
-  ) {
-    const events = manager.getRepository(AgentProposalGroupEvent);
-    return events.save(
-      events.create({
-        householdId: group.householdId,
-        groupId: group.id,
-        actorMemberId,
-        operation,
-        stepCount,
-      }),
-    );
-  }
-
-  private async markExpired(
-    group: AgentProposalGroup,
-    steps: AgentActionProposal[],
-    actorMemberId: string,
-    manager: EntityManager,
-  ) {
-    group.status = 'expired';
-    group.version += 1;
-    await manager.save(group);
-    for (const step of steps) {
-      if (step.status === 'pending') {
-        step.status = 'expired';
-        step.version += 1;
-        await manager.save(step);
-      }
-    }
-    await this.writeEvent(
-      manager,
-      group,
-      actorMemberId,
-      'expired',
-      steps.length,
-    );
+    return presentProposalGroup(this.proposals, group, steps, events);
   }
 
   private async expireDue(user: JwtUser) {
@@ -481,23 +316,20 @@ export class AgentProposalGroupsService {
 
   private async expireOneIfDue(id: string, user: JwtUser) {
     await this.dataSource.transaction(async (manager) => {
-      const group = await this.lockGroup(id, user, manager);
-      if (
-        group.status !== 'pending' ||
-        group.expiresAt.getTime() > Date.now()
-      ) {
+      const group = await lockProposalGroup(id, user, manager);
+      if (group.status !== 'pending' || group.expiresAt.getTime() > Date.now()) {
         return;
       }
-      const steps = await this.stepsForGroup(group.id, manager, true);
-      await this.markExpired(group, steps, user.memberId, manager);
+      const steps = await stepsForProposalGroup(group.id, manager, true);
+      await markProposalGroupExpired(group, steps, user.memberId, manager);
     });
   }
 
   private async markFailed(id: string, user: JwtUser) {
     await this.dataSource.transaction(async (manager) => {
-      const group = await this.lockGroup(id, user, manager);
+      const group = await lockProposalGroup(id, user, manager);
       if (group.status !== 'pending') return;
-      const steps = await this.stepsForGroup(group.id, manager, true);
+      const steps = await stepsForProposalGroup(group.id, manager, true);
       group.status = 'failed';
       group.version += 1;
       await manager.save(group);
@@ -508,13 +340,7 @@ export class AgentProposalGroupsService {
         step.version += 1;
         await manager.save(step);
       }
-      await this.writeEvent(
-        manager,
-        group,
-        user.memberId,
-        'failed',
-        steps.length,
-      );
+      await writeProposalGroupEvent(manager, group, user.memberId, 'failed', steps.length);
     });
   }
 }

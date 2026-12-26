@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { defineTool, requireHouseholdMember, type AgentToolDeps } from './context';
 
-/** J4 第四批：积分余额、本周获得、待审批的兑换。 */
+/** J4 第四批：积分余额、本周获得、待审批的兑换与任务积分。 */
 export const getPointsSummaryTool = (deps: AgentToolDeps) =>
   defineTool({
     name: 'get_points_summary',
-    description: '读取家庭积分：每个成员的积分余额、本周（周一起）获得的积分、还在等审批的奖励兑换；memberId 只看这个成员。回答积分多少、谁的兑换没批前调用本工具。',
+    description: '读取家庭积分：每个成员的积分余额、本周（周一起）获得的积分、还在等审批的奖励兑换与任务积分；memberId 只看这个成员。回答积分多少、谁的兑换或任务积分没批前调用本工具。',
     kind: 'read',
     schema: z.object({
       memberId: z.string().uuid().optional(),
@@ -26,6 +26,13 @@ export const getPointsSummaryTool = (deps: AgentToolDeps) =>
           reward: redemption.rewardName,
           cost: redemption.cost,
           requestedAt: redemption.requestedAt,
+        })),
+        pendingTaskApprovals: (summary.pendingTaskApprovals ?? []).map((approval) => ({
+          member: approval.memberName,
+          task: approval.taskTitle,
+          rewardPoints: approval.rewardPoints,
+          dueDate: approval.dueDate,
+          submittedAt: approval.submittedAt,
         })),
         targetPath: '/house/points',
       };

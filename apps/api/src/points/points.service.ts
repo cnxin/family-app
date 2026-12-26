@@ -18,7 +18,7 @@ import {
   PointsLedger,
   TaskPointsApproval,
 } from '../entities';
-import { normalizedText } from '@family/shared';
+import { isHouseholdManager, normalizedText } from '@family/shared';
 import { applyDelta, reverseEntry, lockedTaskInstance } from './points.ledger';
 
 @Injectable()
@@ -135,7 +135,7 @@ export class PointsService {
     return this.findLedger(entry.id, user.householdId);
   }
 
-  /** 订阅 tasks.completed（J1b）：需审批时记入待确认列表，免审时直接发积分。 */
+  /** 订阅 tasks.completed（J1b）：需审批且非管理员本人完成时记入待确认列表，免审或管理员自做直接发积分。 */
   async awardTaskCompletion(manager: EntityManager, payload: TaskCompletedHookPayload) {
     if (payload.rewardPoints <= 0) return null;
     const user = payload.actor as JwtUser;
@@ -143,8 +143,9 @@ export class PointsService {
     const task = { id: payload.taskId, title: payload.title, rewardPoints: payload.rewardPoints };
     const instance = await lockedTaskInstance(manager, payload);
     const version = instance.pointsAwardVersion + 1;
+    const selfManaged = isHouseholdManager(user) && memberId === user.memberId;
 
-    if (payload.requiresPointsApproval !== false) {
+    if (payload.requiresPointsApproval !== false && !selfManaged) {
       const approvals = manager.getRepository(TaskPointsApproval);
       const approval = await approvals.save(
         approvals.create({
@@ -158,6 +159,7 @@ export class PointsService {
           completedById: user.memberId,
           status: 'pending',
           submissionIdempotencyKey: `task:${instance.id}:submit:${version}`,
+          proofImageUrl: normalizedText(payload.proofImageUrl),
           creditLedgerId: null,
           handledById: null,
           handledAt: null,

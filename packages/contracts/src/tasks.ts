@@ -59,6 +59,7 @@ export const taskOccurrenceSchema = z
     canUpdate: z.boolean(),
     pointsAwarded: z.boolean(),
     pointsApprovalStatus: taskPointsApprovalState.nullable(),
+    proofImageUrl: z.string().nullable(),
     task: householdTaskSchema,
   });
 export type TaskOccurrence = z.infer<typeof taskOccurrenceSchema>;
@@ -87,9 +88,19 @@ export const updateTaskBody = createTaskBody
   .extend({ isArchived: z.boolean().optional() });
 export type UpdateTaskBody = z.infer<typeof updateTaskBody>;
 
+export const taskProofImageUrl = z
+  .string()
+  .max(2000)
+  .refine(
+    (value) =>
+      !value.trim() || /^(\/uploads\/[A-Za-z0-9._-]+|https?:\/\/\S+)$/i.test(value.trim()),
+    { message: '图片地址必须是上传图片或 HTTP/HTTPS 链接' },
+  );
+
 export const updateTaskInstanceBody = z.object({
   status: taskInstanceStatus.optional(),
   assigneeId: uuid.nullish(),
+  proofImageUrl: taskProofImageUrl.nullish(),
 });
 export type UpdateTaskInstanceBody = z.infer<typeof updateTaskInstanceBody>;
 

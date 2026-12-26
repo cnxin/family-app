@@ -20,14 +20,26 @@ export interface PointsRedemptionView {
   requestedAt: string;
 }
 
+export interface PointsTaskApprovalView {
+  id: string;
+  memberId: string;
+  memberName: string;
+  taskTitle: string;
+  rewardPoints: number;
+  dueDate: string;
+  /** ISO 时间 */
+  submittedAt: string;
+}
+
 export interface PointsSummaryView {
   /** 本周从哪天算起（YYYY-MM-DD） */
   weekStart: string;
   members: PointsMemberView[];
   pendingRedemptions: PointsRedemptionView[];
+  pendingTaskApprovals: PointsTaskApprovalView[];
 }
 
 export interface PointsFacade {
-  /** 只读：各成员余额（还没开户的按 0，不建账户）、本周获得、待审批的兑换；memberId 给了只看这个人。 */
+  /** 只读：各成员余额（还没开户的按 0，不建账户）、本周获得、待审批的兑换与任务积分；memberId 给了只看这个人。 */
   summary(memberId: string | null, actor: PluginActor): Promise<PointsSummaryView>;
 }

@@ -37,15 +37,36 @@ export function fakeAgentScript(
       return answer('当前家庭没有开放任务提案，请联系家庭管理员。');
     }
     const startsOn = dateFrom(message);
-    const title = message
+    let cleaned = message
       .replace(/\b\d{4}-\d{2}-\d{2}\b/g, '')
-      .replace(/^(请|帮我|给我|我们)?\s*(创建|新增|安排|记一项)?\s*(家庭)?任务\s*[：:]?/i, '')
-      .trim()
-      .slice(0, 120);
+      .replace(/^(请|帮我|给我|我们)?\s*(创建|新增|安排|记一项)?\s*(一个|一项)?\s*(带积分的|积分)?(家庭)?任务\s*[：:]?/i, '');
+    const pointsMatch = cleaned.match(/[，,\s]*(?:奖励\s*)?(\d{1,5})\s*(?:个)?积分\s*(?:的)?/);
+    const rewardPoints = pointsMatch
+      ? Math.min(10_000, Math.max(0, Number(pointsMatch[1])))
+      : undefined;
+    if (pointsMatch) cleaned = cleaned.replace(pointsMatch[0], ' ');
+    cleaned = cleaned.trim();
+    let recurrence: 'once' | 'daily' | 'weekly' | 'monthly' = 'once';
+    if (/^(每天|每日)\s*/.test(cleaned)) {
+      recurrence = 'daily';
+      cleaned = cleaned.replace(/^(每天|每日)\s*/, '');
+    } else if (/^每周\s*/.test(cleaned)) {
+      recurrence = 'weekly';
+      cleaned = cleaned.replace(/^每周\s*/, '');
+    } else if (/^每月\s*/.test(cleaned)) {
+      recurrence = 'monthly';
+      cleaned = cleaned.replace(/^每月\s*/, '');
+    }
+    const title = cleaned.replace(/的任务$/, '').trim().slice(0, 120);
     if (title) {
       return tool(
         'propose_task',
-        { title, startsOn, recurrence: 'once' },
+        {
+          title,
+          startsOn,
+          recurrence,
+          ...(rewardPoints !== undefined ? { rewardPoints } : {}),
+        },
         () => `我整理了一份「${title}」任务提案。请先核对预计变化，再在下方明确确认或放弃。`,
       );
     }
@@ -216,6 +237,27 @@ export function fakeAgentScript(
           : '接下来一周暂时没有家庭安排。';
       },
     );
+  }
+  if (canUse('get_points_summary') && /积分|奖励兑换/.test(text)) {
+    return tool('get_points_summary', {}, (result) => {
+      const summary = result as {
+        members?: { name?: string; balance?: number; earnedThisWeek?: number }[];
+        pendingRedemptions?: { member?: string; reward?: string; cost?: number }[];
+        pendingTaskApprovals?: { member?: string; task?: string; rewardPoints?: number }[];
+      };
+      const lines = (summary.members ?? []).map(
+        (one) => `- ${one.name}：可用 ${one.balance ?? 0} 分（本周 +${one.earnedThisWeek ?? 0}）`,
+      );
+      const redemptions = summary.pendingRedemptions ?? [];
+      const approvals = summary.pendingTaskApprovals ?? [];
+      if (redemptions.length) {
+        lines.push(`待审批兑换 ${redemptions.length} 笔：${redemptions.map((r) => `${r.member}兑换「${r.reward}」`).join('、')}`);
+      }
+      if (approvals.length) {
+        lines.push(`待确认任务积分 ${approvals.length} 笔：${approvals.map((a) => `${a.member}完成「${a.task}」(+${a.rewardPoints})`).join('、')}`);
+      }
+      return lines.length ? `当前家庭积分情况：\n${lines.join('\n')}` : '当前还没有积分记录。';
+    });
   }
   if (!canUse('get_today_summary')) {
     return answer('当前家庭没有开放可用于回答这个问题的只读工具。');

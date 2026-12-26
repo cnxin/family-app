@@ -17,6 +17,14 @@ export function RewardForm({ editing, onClose }: { editing: Reward | null; onClo
   const [imageUrl, setImageUrl] = useState(editing?.imageUrl ?? '');
   const [uploading, setUploading] = useState(false);
   const [cost, setCost] = useState(String(editing?.cost ?? 20));
+  const [stock, setStock] = useState(
+    editing?.stock !== null && editing?.stock !== undefined ? String(editing.stock) : '',
+  );
+  const [weeklyLimit, setWeeklyLimit] = useState(
+    editing?.weeklyLimitPerMember !== null && editing?.weeklyLimitPerMember !== undefined
+      ? String(editing.weeklyLimitPerMember)
+      : '',
+  );
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -39,6 +47,20 @@ export function RewardForm({ editing, onClose }: { editing: Reward | null; onClo
     if (!Number.isInteger(points) || points < 1 || points > 1_000_000) {
       return setMessage('兑换积分要是 1 到 1000000 的整数');
     }
+    const parsedStock = stock.trim() === '' ? null : Number(stock);
+    if (
+      parsedStock !== null &&
+      (!Number.isInteger(parsedStock) || parsedStock < 0 || parsedStock > 1_000_000)
+    ) {
+      return setMessage('剩余库存要是 0 到 1000000 的整数，不限请留空');
+    }
+    const parsedWeekly = weeklyLimit.trim() === '' ? null : Number(weeklyLimit);
+    if (
+      parsedWeekly !== null &&
+      (!Number.isInteger(parsedWeekly) || parsedWeekly < 1 || parsedWeekly > 100)
+    ) {
+      return setMessage('每人每周限兑要是 1 到 100 的整数，不限请留空');
+    }
     setMessage(null);
     save.mutate(
       {
@@ -48,6 +70,8 @@ export function RewardForm({ editing, onClose }: { editing: Reward | null; onClo
           description: description.trim() || null,
           imageUrl: imageUrl.trim() || null,
           cost: points,
+          stock: parsedStock,
+          weeklyLimitPerMember: parsedWeekly,
           ...(editing ? { isActive } : {}),
         },
       },
@@ -99,6 +123,31 @@ export function RewardForm({ editing, onClose }: { editing: Reward | null; onClo
             onChange={(event) => setCost(event.target.value)}
           />
         </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className={label}>剩余库存（选填）</span>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              value={stock}
+              placeholder="留空不限"
+              onChange={(event) => setStock(event.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className={label}>每人每周限兑（选填）</span>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={100}
+              value={weeklyLimit}
+              placeholder="留空不限"
+              onChange={(event) => setWeeklyLimit(event.target.value)}
+            />
+          </label>
+        </div>
         <label className="block">
           <span className={label}>说明（选填）</span>
           <textarea

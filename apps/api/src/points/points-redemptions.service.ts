@@ -1,7 +1,12 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, In, MoreThanOrEqual, Repository } from 'typeorm';
 import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
 import {
@@ -10,65 +15,24 @@ import {
   type RedemptionQuery,
 } from '@family/contracts';
 import {
-  Member,
-  Notification,
+  Household,
   PointsLedger,
   Reward,
   RewardRedemption,
-  RewardRedemptionStatus,
 } from '../entities';
-import { isHouseholdManager, normalizedText } from '@family/shared';
+import {
+  householdToday,
+  isHouseholdManager,
+  normalizedText,
+  startOfHouseholdDay,
+} from '@family/shared';
 import { applyDelta, reverseEntry, lockIdempotency } from './points.ledger';
-
-async function lockRedemption(
-  manager: EntityManager,
-  id: string,
-  householdId: string,
-) {
-  const redemption = await manager
-    .getRepository(RewardRedemption)
-    .createQueryBuilder('redemption')
-    .where('redemption.id = :id', { id })
-    .andWhere('redemption.householdId = :householdId', { householdId })
-    .setLock('pessimistic_write')
-    .getOne();
-  if (!redemption) throw new NotFoundException('兑换记录不存在');
-  redemption.member = await manager.getRepository(Member).findOneByOrFail({
-    id: redemption.memberId,
-    householdId,
-  });
-  return redemption;
-}
-
-function notifyRedemption(
-  manager: EntityManager,
-  redemption: RewardRedemption,
-  actor: JwtUser,
-) {
-  const labels: Record<RewardRedemptionStatus, string> = {
-    pending: '等待确认',
-    approved: '已确认',
-    rejected: '未通过，积分已退回',
-    cancelled: '已取消',
-    reversed: '已撤销，积分已退回',
-  };
-  const repository = manager.getRepository(Notification);
-  return repository.save(
-    repository.create({
-      householdId: actor.householdId,
-      recipientId: redemption.memberId,
-      module: 'points',
-      type: `redemption_${redemption.status}`,
-      sourceId: redemption.id,
-      title: `兑换「${redemption.rewardName}」${labels[redemption.status]}`.slice(
-        0,
-        160,
-      ),
-      body: `${redemption.cost} 积分`,
-      targetPath: `/points?redemptionId=${redemption.id}`,
-    }),
-  );
-}
+import {
+  lockRedemption,
+  mondayOf,
+  notifyRedemption,
+  restoreRewardStock,
+} from './points-redemptions.helpers';
 
 /** 积分兑换：兑换、审批、取消与撤销，带幂等键（J7.2 从积分服务拆出）。 */
 @Injectable()
@@ -97,12 +61,43 @@ export class PointsRedemptionsService {
         }
         return existing.id;
       }
-      const reward = await manager.getRepository(Reward).findOneBy({
-        id: rewardId,
-        householdId: user.householdId,
-        isActive: true,
-      });
+      const rewards = manager.getRepository(Reward);
+      const reward = await rewards
+        .createQueryBuilder('reward')
+        .where('reward.id = :id', { id: rewardId })
+        .andWhere('reward.householdId = :householdId', {
+          householdId: user.householdId,
+        })
+        .andWhere('reward.isActive = true')
+        .setLock('pessimistic_write')
+        .getOne();
       if (!reward) throw new NotFoundException('可兑换奖励不存在');
+      if (reward.stock !== null && reward.stock <= 0) {
+        throw new BadRequestException('该奖励库存已兑完');
+      }
+      if (reward.weeklyLimitPerMember !== null) {
+        const household = await manager.getRepository(Household).findOneByOrFail({
+          id: user.householdId,
+        });
+        const since = startOfHouseholdDay(
+          household.timezone,
+          mondayOf(householdToday(household.timezone)),
+        );
+        const usedThisWeek = await repository.count({
+          where: {
+            householdId: user.householdId,
+            rewardId: reward.id,
+            memberId: user.memberId,
+            status: In(['pending', 'approved']),
+            createdAt: MoreThanOrEqual(since),
+          },
+        });
+        if (usedThisWeek >= reward.weeklyLimitPerMember) {
+          throw new BadRequestException(
+            `该奖励每人每周最多兑换 ${reward.weeklyLimitPerMember} 次`,
+          );
+        }
+      }
       const id = randomUUID();
       const debit = await applyDelta(manager, {
         householdId: user.householdId,
@@ -115,6 +110,10 @@ export class PointsRedemptionsService {
         idempotencyKey: `redemption-debit:${dto.idempotencyKey}`,
         note: `兑换「${reward.name}」`,
       });
+      if (reward.stock !== null) {
+        reward.stock -= 1;
+        await rewards.save(reward);
+      }
       await repository.save(
         repository.create({
           id,
@@ -198,6 +197,7 @@ export class PointsRedemptionsService {
           `拒绝兑换「${redemption.rewardName}」并退回积分`,
         );
         restoreLedgerId = restore.entry.id;
+        await restoreRewardStock(manager, redemption.rewardId, user.householdId);
       }
       redemption.status = dto.decision === 'approve' ? 'approved' : 'rejected';
       redemption.handledById = user.memberId;
@@ -263,6 +263,7 @@ export class PointsRedemptionsService {
       redemption.resolutionIdempotencyKey = dto.idempotencyKey;
       redemption.restoreLedgerId = restore.entry.id;
       await repository.save(redemption);
+      await restoreRewardStock(manager, redemption.rewardId, user.householdId);
       await recordActivity(manager, user, {
         module: 'points',
         action: 'redemption_cancelled',
@@ -317,6 +318,7 @@ export class PointsRedemptionsService {
       redemption.reversalNote = normalizedText(dto.note);
       redemption.reversalIdempotencyKey = dto.idempotencyKey;
       await repository.save(redemption);
+      await restoreRewardStock(manager, redemption.rewardId, user.householdId);
       await notifyRedemption(manager, redemption, user);
       await recordActivity(manager, user, {
         module: 'points',

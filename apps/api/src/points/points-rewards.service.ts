@@ -48,6 +48,8 @@ export class PointsRewardsService {
           description: normalizedText(dto.description),
           imageUrl: normalizedText(dto.imageUrl),
           cost: dto.cost,
+          stock: dto.stock ?? null,
+          weeklyLimitPerMember: dto.weeklyLimitPerMember ?? null,
           isActive: true,
           createdById: user.memberId,
         }),
@@ -101,6 +103,12 @@ export class PointsRewardsService {
         reward.imageUrl = normalizedText(dto.imageUrl);
       }
       if (dto.cost !== undefined) reward.cost = dto.cost;
+      if (Object.prototype.hasOwnProperty.call(dto, 'stock')) {
+        reward.stock = dto.stock ?? null;
+      }
+      if (Object.prototype.hasOwnProperty.call(dto, 'weeklyLimitPerMember')) {
+        reward.weeklyLimitPerMember = dto.weeklyLimitPerMember ?? null;
+      }
       if (dto.isActive !== undefined) reward.isActive = dto.isActive;
       await repository.save(reward);
       await recordActivity(manager, user, {

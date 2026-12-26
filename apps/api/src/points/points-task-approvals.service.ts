@@ -156,6 +156,7 @@ export class PointsTaskApprovalsService {
         instance.resolvedById = null;
         instance.pointsLedgerId = null;
         instance.pointsApprovalStatus = 'rejected';
+        instance.proofImageUrl = null;
         await manager.getRepository(HouseholdTaskInstance).save(instance);
 
         await notifications.save(

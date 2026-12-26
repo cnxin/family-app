@@ -322,6 +322,75 @@ try {
     '成员只能读取自己的兑换且能收到审批状态通知',
   );
 
+  // 库存上限与每人每周限兑：兑完阻断、取消恢复库存、每周上限生效、拒绝恢复余额与库存
+  const limitedReward = await request('/rewards', owner.accessToken, 'POST', {
+    name: `限量限兑奖励-${randomUUID().slice(0, 8)}`,
+    cost: 5,
+    stock: 1,
+    weeklyLimitPerMember: 1,
+  });
+  const firstLimited = await request(
+    `/rewards/${limitedReward.data.id}/redemptions`,
+    member.accessToken,
+    'POST',
+    { note: '测试库存扣减', idempotencyKey: randomUUID() },
+  );
+  const soldOutAttempt = await request(
+    `/rewards/${limitedReward.data.id}/redemptions`,
+    member.accessToken,
+    'POST',
+    { idempotencyKey: randomUUID() },
+  );
+  const cancelledLimited = await request(
+    `/reward-redemptions/${firstLimited.data.id}/cancel`,
+    member.accessToken,
+    'POST',
+    { note: '取消后退回库存', idempotencyKey: randomUUID() },
+  );
+  const afterCancelRewards = await request('/rewards', member.accessToken);
+  const restoredLimited = afterCancelRewards.data.find(
+    (item) => item.id === limitedReward.data.id,
+  );
+  const secondLimited = await request(
+    `/rewards/${limitedReward.data.id}/redemptions`,
+    member.accessToken,
+    'POST',
+    { note: '再次兑换消耗库存', idempotencyKey: randomUUID() },
+  );
+  const restockedLimited = await request(
+    `/rewards/${limitedReward.data.id}`,
+    owner.accessToken,
+    'PATCH',
+    { stock: 3 },
+  );
+  const weeklyBlocked = await request(
+    `/rewards/${limitedReward.data.id}/redemptions`,
+    member.accessToken,
+    'POST',
+    { idempotencyKey: randomUUID() },
+  );
+  const rejectedLimited = await request(
+    `/reward-redemptions/${secondLimited.data.id}/decision`,
+    owner.accessToken,
+    'POST',
+    { decision: 'reject', note: '恢复测试余额', idempotencyKey: randomUUID() },
+  );
+  assert(
+    limitedReward.status === 201 &&
+      limitedReward.data.stock === 1 &&
+      limitedReward.data.weeklyLimitPerMember === 1 &&
+      firstLimited.status === 201 &&
+      soldOutAttempt.status === 400 &&
+      cancelledLimited.status === 201 &&
+      restoredLimited?.stock === 1 &&
+      secondLimited.status === 201 &&
+      restockedLimited.status === 200 &&
+      weeklyBlocked.status === 400 &&
+      rejectedLimited.status === 201 &&
+      (await balance(member.accessToken, member.member.id)) === 130,
+    '奖励库存兑完阻断、取消或拒绝自动回补库存，且每人每周限兑次数生效',
+  );
+
   console.log('3. 任务积分、恢复冲销与管理员配置边界');
   const forbiddenPointTask = await request('/tasks', member.accessToken, 'POST', {
     title: '普通成员不应配置积分',
@@ -436,12 +505,12 @@ try {
     '成员在管理员确认前取消打卡会将待确认记录取消',
   );
 
-  // 重新打卡后管理员退回 -> 任务实例退回 pending 以便重做
+  // 重新打卡（附带完成凭证照片）后管理员填原因退回 -> 任务实例退回 pending 并清空实例照片以便重做
   await request(
     `/tasks/${approvalTask.data.id}/instances/${APPROVAL_TASK_DATE}`,
     member.accessToken,
     'PATCH',
-    { status: 'done' },
+    { status: 'done', proofImageUrl: '/uploads/task-proof-demo.jpg' },
   );
   const secondApproval = (
     await request('/task-points-approvals?status=pending', owner.accessToken)
@@ -460,12 +529,16 @@ try {
     (item) => item.taskId === approvalTask.data.id,
   );
   assert(
-    rejectedTask.status === 201 &&
+    secondApproval?.proofImageUrl === '/uploads/task-proof-demo.jpg' &&
+      rejectedTask.status === 201 &&
       rejectedTask.data.status === 'rejected' &&
+      rejectedTask.data.decisionNote === '垃圾袋还没换新' &&
+      rejectedTask.data.proofImageUrl === '/uploads/task-proof-demo.jpg' &&
       rejectedOccurrence?.status === 'pending' &&
       rejectedOccurrence?.pointsApprovalStatus === 'rejected' &&
+      rejectedOccurrence?.proofImageUrl === null &&
       (await balance(member.accessToken, member.member.id)) === 160,
-    '管理员退回任务积分后任务自动回到待办且不发分',
+    '打卡支持附带凭证照片，管理员退回保留历史照片与退回原因并将任务重置为待办',
   );
 
   // 重做后再次打卡 -> 管理员幂等确认发放 -> 取消完成时冲销并标为 reversed
@@ -515,6 +588,44 @@ try {
       reversedApprovals.data.some((item) => item.id === thirdApproval.id) &&
       (await balance(member.accessToken, member.member.id)) === 160,
     '已确认发分的任务被恢复待办时写反向流水冲销积分并标为已撤销',
+  );
+
+  // 管理员本人打卡自己的积分任务：即使开启需确认，本人完成也自动免审直接到账，恢复待办正常冲销
+  const SELF_TASK_DATE = '2199-12-20';
+  const managerSelfTask = await request('/tasks', owner.accessToken, 'POST', {
+    title: '管理员本人免审任务',
+    startsOn: SELF_TASK_DATE,
+    recurrence: 'once',
+    defaultAssigneeId: owner.member.id,
+    rewardPoints: 15,
+    requiresPointsApproval: true,
+  });
+  const managerSelfDone = await request(
+    `/tasks/${managerSelfTask.data.id}/instances/${SELF_TASK_DATE}`,
+    owner.accessToken,
+    'PATCH',
+    { status: 'done' },
+  );
+  const pendingForSelf = (
+    await request('/task-points-approvals?status=pending', owner.accessToken)
+  ).data.find((item) => item.taskId === managerSelfTask.data.id);
+  const ownerBalanceAfterSelf = await balance(owner.accessToken, owner.member.id);
+  const managerSelfUndo = await request(
+    `/tasks/${managerSelfTask.data.id}/instances/${SELF_TASK_DATE}`,
+    owner.accessToken,
+    'PATCH',
+    { status: 'pending' },
+  );
+  assert(
+    managerSelfTask.status === 201 &&
+      managerSelfDone.status === 200 &&
+      managerSelfDone.data.pointsAwarded === true &&
+      managerSelfDone.data.pointsApprovalStatus === 'approved' &&
+      !pendingForSelf &&
+      ownerBalanceAfterSelf === 15 &&
+      managerSelfUndo.status === 200 &&
+      (await balance(owner.accessToken, owner.member.id)) === 0,
+    '管理员本人打卡自己的积分任务自动免审直接到账，取消打卡同样冲销',
   );
 
   console.log('4. 家庭隔离、手工撤销与数据库不可变保护');
