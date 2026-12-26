@@ -5,6 +5,7 @@ import {
   Injectable,
   OnApplicationBootstrap,
   OnApplicationShutdown,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -75,8 +76,12 @@ export class AgentRoutineService
     @Inject(ROUTINE_CALENDAR) private readonly calendar: RoutineCalendarReader,
     @Inject(ROUTINE_SHOPPING) private readonly shopping: RoutineShoppingReader,
     @Inject(ROUTINE_INVENTORY) private readonly inventory: RoutineInventoryReader,
-    @Inject(ROUTINE_SMART_HOME) private readonly smartHome: RoutineSmartHomeReader,
     private readonly dataSource: DataSource,
+    @Optional()
+    @Inject(ROUTINE_SMART_HOME)
+    private readonly smartHome: RoutineSmartHomeReader = {
+      inspect: async () => [],
+    },
   ) {}
 
   onApplicationBootstrap() {
