@@ -81,7 +81,6 @@ await db.connect();
 const ha = await startFakeHomeAssistant({ token: TOKEN });
 const titles = ['打扫卫生', '洗碗', '扫地（联动自激测试）', '打扫阳台', '打扫厨房'];
 const eventTitles = [];
-const cleanupConversationIds = [];
 
 try {
   const ownerSession = await login('爸爸');
@@ -308,7 +307,6 @@ try {
 
   console.log('5c. 小管家智能家居查控闭环（get_device_status + propose_smart_home_command → 确认执行 → source=assistant 审计）与夜间例行巡检');
   const conv = (await request('/agent/conversations', member, 'POST', { title: '智能家居提案黑盒' })).body.data;
-  cleanupConversationIds.push(conv.id);
   await request('/agent/profile', member);
   const profileRow = (
     await db.query(`SELECT id FROM agent_member_profiles WHERE "householdId" = $1 AND "memberId" = $2`, [
@@ -343,18 +341,27 @@ try {
       acEntry?.canControl === true &&
       acEntry?.availableActions?.includes('set_temperature') &&
       sceneEntry?.kind === 'scene' &&
-      sceneEntry?.availableActions?.includes('activate') &&
+      sceneEntry?.canControl === false &&
+      Array.isArray(sceneEntry?.availableActions) &&
+      sceneEntry.availableActions.length === 0 &&
       curtainEntry?.canControl === false,
-    'get_device_status 同时返回设备与场景，并准确标注当前成员的 canControl 与 availableActions',
+    'get_device_status 同时返回设备与场景，并按可控开关与 minRole 准确标注当前成员的 canControl 与 availableActions',
   );
   const deniedProposal = await mcpCall(2, 'propose_smart_home_command', agentRunId, {
     deviceId: curtainId,
     action: 'close',
   });
-  assert(deniedProposal.isError === true, '未开放控制的窗帘在生成提案阶段即被拒绝');
+  const deniedRoleProposal = await mcpCall(3, 'propose_smart_home_command', agentRunId, {
+    deviceId: sceneId,
+    action: 'activate',
+  });
+  assert(
+    deniedProposal.isError === true && deniedRoleProposal.isError === true,
+    '未开放控制的窗帘与仅管理员可控的场景在普通成员生成提案阶段即被拒绝',
+  );
   const temp24Calls = () =>
     ha.serviceCalls.filter((call) => call.domain === 'climate' && call.service === 'set_temperature' && call.data.temperature === 24);
-  const createdProposal = await mcpCall(3, 'propose_smart_home_command', agentRunId, {
+  const createdProposal = await mcpCall(4, 'propose_smart_home_command', agentRunId, {
     deviceId: acId,
     action: 'set_temperature',
     value: 24,
@@ -481,19 +488,6 @@ try {
     [MEAL_TEST_DATE],
   );
   await db.query(`DELETE FROM menus WHERE date = $1`, [MEAL_TEST_DATE]);
-  if (cleanupConversationIds.length) {
-    await db.query(
-      `DELETE FROM agent_action_proposals WHERE "runId" IN (SELECT id FROM agent_runs WHERE "conversationId" = ANY($1))`,
-      [cleanupConversationIds],
-    );
-    await db.query(
-      `DELETE FROM agent_tool_events WHERE "runId" IN (SELECT id FROM agent_runs WHERE "conversationId" = ANY($1))`,
-      [cleanupConversationIds],
-    );
-    await db.query(`DELETE FROM agent_messages WHERE "conversationId" = ANY($1)`, [cleanupConversationIds]);
-    await db.query(`DELETE FROM agent_runs WHERE "conversationId" = ANY($1)`, [cleanupConversationIds]);
-    await db.query(`DELETE FROM agent_conversations WHERE id = ANY($1)`, [cleanupConversationIds]);
-  }
   await db.query(`DELETE FROM notifications WHERE type = 'agent_nightly_digest'`);
   const tasks = await db.query('SELECT id FROM household_tasks WHERE title = ANY($1)', [titles]);
   if (tasks.rows.length) {
