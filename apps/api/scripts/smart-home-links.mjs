@@ -390,7 +390,7 @@ try {
       temp24Calls().length === 1 &&
       assistantCommands.length === 1 &&
       assistantCommands[0].source === 'assistant' &&
-      assistantCommands[0].memberName === '妈妈' &&
+      assistantCommands[0].memberName === memberSession.member.name &&
       assistantUsageCount === 1,
     '成员确认提案后执行 HA 控制并记入审计（source=assistant）与用量统计',
   );
