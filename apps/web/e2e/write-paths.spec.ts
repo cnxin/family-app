@@ -411,7 +411,7 @@ test('积分：奖励配图限额、积分任务拍照打卡审批与管理员�
     });
     expect((await proofUploaded).status()).toBe(201);
     expect((await checked).status()).toBe(200);
-    await expect(page.getByRole('button', { name: `查看${taskTitle}打卡照片` })).toBeVisible();
+    await expect(page.getByRole('button', { name: `查看${taskTitle}打卡照片` }).first()).toBeVisible();
     await expect(page.getByText('待确认 +15 分').first()).toBeVisible();
 
     await page.getByRole('button', { name: `确认发放${taskTitle}积分` }).click();
