@@ -282,8 +282,12 @@ try {
     await db.query(`SELECT id FROM dishes WHERE "householdId" = $1 AND "isActive" = true LIMIT 1`, [householdId])
   ).rows;
   const dinnerMenu = (await request(`/menus?date=${MEAL_TEST_DATE}&mealType=dinner`, owner)).body.data;
-  const addedMenu = await request(`/menus/${dinnerMenu.id}/items`, owner, 'POST', { dishIds: [seedDishId] });
-  const menuItemId = addedMenu.body.data.items[0].id;
+  const addedMenu = await request(`/menus/${dinnerMenu.id}/items`, owner, 'POST', {
+    items: [{ dishId: seedDishId }],
+  });
+  assert(addedMenu.status === 201, '测试晚餐菜单点菜成功');
+  const menuAfterOrder = (await request(`/menus?date=${MEAL_TEST_DATE}&mealType=dinner`, owner)).body.data;
+  const menuItemId = menuAfterOrder.items[0].id;
   for (const nextStatus of ['accepted', 'cooking', 'done']) {
     const step = await request(`/menu-items/${menuItemId}`, owner, 'PATCH', { status: nextStatus });
     assert(step.status === 200, `测试菜品状态推进到 ${nextStatus}`);
