@@ -7,14 +7,16 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import {
-  smartHomeActionsFor,
-  type TaskCompletedEvent,
+  smartHomeLinkActionsFor,
   type CreateSmartHomeLinkBody,
+  type MenuCompletedEvent,
   type SmartHomeAction,
   type SmartHomeLink as SmartHomeLinkView,
+  type TaskCompletedEvent,
   type UpdateSmartHomeLinkBody,
 } from '@family/contracts';
 import { recordActivity } from '../activities/activity-log';
@@ -25,6 +27,11 @@ import { isSmartHomeActor, smartHomeActor } from './smart-home-actor';
 import { SmartHomeCommandsService } from './smart-home-commands.service';
 
 const SETTINGS_PATH = '/house/smart-home/settings?section=linkages';
+const VALUE_LINK_ACTIONS = new Set<SmartHomeAction>([
+  'set_temperature',
+  'set_position',
+  'clean_area',
+]);
 
 function pollMs() {
   const configured = Number(process.env.SMART_HOME_LINKS_POLL_MS);
@@ -36,17 +43,18 @@ function isUniqueViolation(error: unknown) {
 }
 
 /**
- * E4：小管家 → HA。两个挂点（home-assistant-plan §5.2）：
- * - 家务打勾（内核事件总线上的 tasks.completed，事务提交后异步，打勾本身不等 HA）；
+ * E4：小管家 → HA。三个挂点：
+ * - 家务打勾（内核事件总线上的 tasks.completed，事务提交后异步）；
+ * - 厨房整餐做完（内核事件总线上的 menus.completed，匹配餐次或菜名）；
  * - 日程开始前 N 分钟（这里自己的定时器，跟提醒派发互不相干——HA 挂了，日历提醒照常）。
  * 执行走 E2 的控制链路（权限、审计、超时）；(规则, 那一次发生) 唯一，同一次只跑一次；
- * 失败只在家庭动态里记一句。联动自己打的勾不再触发联动（防自激：E3 扫完打勾 → E4 启动扫地机）。
+ * 失败只在家庭动态里记一句。联动自己打的勾不再触发联动（防自激）。
  */
 @Injectable()
 export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('SmartHomeLinks');
   private timer: ReturnType<typeof setInterval> | null = null;
-  private unsubscribe: (() => void) | null = null;
+  private unsubscribers: (() => void)[] = [];
   private polling = false;
 
   constructor(
@@ -62,12 +70,16 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    this.unsubscribe = this.bus.on('tasks.completed', (event) => this.onTaskCompleted(event));
+    this.unsubscribers = [
+      this.bus.on('tasks.completed', (event) => this.onTaskCompleted(event)),
+      this.bus.on('menus.completed', (event) => this.onMenuCompleted(event)),
+    ];
     this.timer = setInterval(() => void this.pollCalendar(), pollMs());
   }
 
   onModuleDestroy() {
-    this.unsubscribe?.();
+    for (const unsub of this.unsubscribers) unsub();
+    this.unsubscribers = [];
     if (this.timer) clearInterval(this.timer);
   }
 
@@ -96,6 +108,7 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
       targetDeviceId: input.targetDeviceId,
       targetEntityId: '',
       action: input.action,
+      actionValue: input.value ?? null,
       enabled: input.enabled ?? true,
       createdById: user.memberId,
     });
@@ -107,14 +120,32 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
   async update(id: string, input: UpdateSmartHomeLinkBody, user: JwtUser) {
     const row = await this.links.findOne({ where: { id, householdId: user.householdId } });
     if (!row) throw new NotFoundException('联动不存在');
-    Object.assign(row, input);
-    if (row.trigger === 'task_done') row.offsetMinutes = 0;
+    const { value, ...rest } = input;
+    Object.assign(row, rest);
+    if (value !== undefined) {
+      row.actionValue = value;
+    } else if (input.action !== undefined && !VALUE_LINK_ACTIONS.has(row.action as SmartHomeAction)) {
+      row.actionValue = null;
+    }
+    if (row.trigger !== 'calendar_before') row.offsetMinutes = 0;
     // 目标设备不在了的旧联动只能停用或删掉：只关开关时不校验目标
-    if (row.enabled || input.targetDeviceId !== undefined || input.action !== undefined) {
+    if (
+      row.enabled ||
+      input.targetDeviceId !== undefined ||
+      input.action !== undefined ||
+      value !== undefined
+    ) {
       await this.validateTarget(row, user.householdId);
     }
     const saved = await this.links.save(row);
     return (await this.list(user.householdId)).find((link) => link.id === saved.id)!;
+  }
+
+  async testRun(id: string, user: JwtUser) {
+    const row = await this.links.findOne({ where: { id, householdId: user.householdId } });
+    if (!row) throw new NotFoundException('联动不存在');
+    await this.run(row, `manual-test:${randomUUID()}`, `${user.name}手动试跑`);
+    return (await this.list(user.householdId)).find((link) => link.id === row.id)!;
   }
 
   async remove(id: string, user: JwtUser) {
@@ -123,17 +154,50 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
     return { id };
   }
 
-  /** 目标必须是白名单里开放了控制的设备，动作它的主实体有。执行时 E2 还会再校验一遍。 */
+  /** 目标必须是白名单里开放了控制的设备，动作它的主实体支持。执行时 E2 还会再校验一遍。 */
   private async validateTarget(row: SmartHomeLink, householdId: string) {
     const device = row.targetDeviceId
       ? await this.devices.findOne({ where: { householdId, id: row.targetDeviceId } })
       : null;
     if (!device) throw new BadRequestException('目标设备不在白名单里');
     if (!device.controllable) throw new BadRequestException('目标设备还没开放控制，先在白名单里勾上「允许控制」');
-    if (!smartHomeActionsFor(device.primaryDomain).includes(row.action as SmartHomeAction)) {
+    if (!smartHomeLinkActionsFor(device.primaryDomain).includes(row.action as SmartHomeAction)) {
       throw new BadRequestException('这台设备没有这个动作');
     }
+    this.validateActionValue(row);
     row.targetEntityId = device.primaryEntityId;
+  }
+
+  private validateActionValue(row: SmartHomeLink) {
+    const action = row.action as SmartHomeAction;
+    const val = row.actionValue;
+    if (action === 'set_temperature') {
+      if (typeof val !== 'number' || !Number.isFinite(val) || val < 10 || val > 45) {
+        throw new BadRequestException('设定温度需在 10 到 45°C 之间');
+      }
+      return;
+    }
+    if (action === 'set_position') {
+      if (typeof val !== 'number' || !Number.isFinite(val) || val < 0 || val > 100) {
+        throw new BadRequestException('开合位置需在 0 到 100% 之间');
+      }
+      return;
+    }
+    if (action === 'clean_area') {
+      if (typeof val === 'string' && val.trim()) {
+        row.actionValue = [val.trim()];
+        return;
+      }
+      if (Array.isArray(val) && val.length > 0 && val.every((item) => typeof item === 'string' && item.trim())) {
+        row.actionValue = val.map((item) => item.trim());
+        return;
+      }
+      throw new BadRequestException('分房间清扫需要填写至少一个房间或区域');
+    }
+    if (val !== null && val !== undefined) {
+      throw new BadRequestException('当前动作不支持附带参数值');
+    }
+    row.actionValue = null;
   }
 
   // ---- 触发 ------------------------------------------------------------------------------------
@@ -150,6 +214,26 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
       })
       .getMany();
     for (const link of matched) await this.run(link, `task:${event.taskId}:${event.dueDate}`, `「${event.title}」打勾了`);
+  }
+
+  async onMenuCompleted(event: MenuCompletedEvent) {
+    if (isSmartHomeActor(event.actor)) return;
+    const mealLabel = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐' }[event.mealType];
+    const candidates = await this.links.find({
+      where: { householdId: event.householdId, enabled: true, trigger: 'meal_done' },
+      order: { createdAt: 'ASC' },
+    });
+    if (!candidates.length) return;
+    const haystack = [mealLabel, '全部', '整餐', ...event.dishNames].join(' ').toLowerCase();
+    for (const link of candidates) {
+      const kw = link.keyword.trim().toLowerCase();
+      if (!kw || !haystack.includes(kw)) continue;
+      await this.run(
+        link,
+        `meal:${event.menuId}:${event.date}:${event.mealType}`,
+        `${event.date} ${mealLabel}做完了`,
+      );
+    }
   }
 
   /** 到点的日程：有开始时间、还没开始、已进入「开始前 N 分钟」。事件改期后键跟着变，按新时间再跑一次。 */
@@ -200,9 +284,19 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
     try {
       if (!actor) throw new Error('家里没有在用的家庭主人');
       if (!link.targetDeviceId) throw new Error('目标设备已经不在白名单里了');
+      const commandValue =
+        link.actionValue === null || link.actionValue === undefined
+          ? undefined
+          : link.action === 'clean_area' && typeof link.actionValue === 'string'
+            ? [link.actionValue]
+            : link.actionValue;
       const result = await this.commands.execute(
         link.targetDeviceId,
-        { action: link.action as SmartHomeAction, requestId: record.id },
+        {
+          action: link.action as SmartHomeAction,
+          requestId: record.id,
+          ...(commandValue !== undefined ? { value: commandValue } : {}),
+        },
         actor,
         { linkId: link.id },
       );
@@ -243,6 +337,7 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
       targetDeviceId: row.targetDeviceId,
       targetEntityId: row.targetEntityId,
       action: row.action as SmartHomeAction,
+      value: row.actionValue ?? null,
       enabled: row.enabled,
       lastRun: lastRun
         ? { status: lastRun.status, message: lastRun.message, at: new Date(lastRun.createdAt).toISOString() }

@@ -28,9 +28,24 @@ export interface RoutineInventoryReader {
     }[]
   >;
 }
+export interface RoutineSmartHomeReader {
+  inspect(
+    householdId: string,
+    timezone: string,
+    today: string,
+    now: Date,
+  ): Promise<string[]>;
+}
+export interface RoutineReaders {
+  calendar: RoutineCalendarReader;
+  shopping: RoutineShoppingReader;
+  inventory: RoutineInventoryReader;
+  smartHome: RoutineSmartHomeReader;
+}
 export const ROUTINE_CALENDAR = 'AGENT_ROUTINE_CALENDAR';
 export const ROUTINE_SHOPPING = 'AGENT_ROUTINE_SHOPPING';
 export const ROUTINE_INVENTORY = 'AGENT_ROUTINE_INVENTORY';
+export const ROUTINE_SMART_HOME = 'AGENT_ROUTINE_SMART_HOME';
 
 export const SHANGHAI_TIME_ZONE = 'Asia/Shanghai';
 export const DAY_MS = 86_400_000;
@@ -214,6 +229,7 @@ export async function queuePendingRoutineItem(
 export function buildRoutineDigest(
   pending: AgentRoutineItem[],
   calendarEntries: Awaited<ReturnType<RoutineCalendarReader['list']>>,
+  smartHomeNotes: readonly string[] = [],
 ) {
   const taskCount = calendarEntries.filter(
     (entry) => entry.module === 'task' && entry.status === 'pending',
@@ -225,6 +241,13 @@ export function buildRoutineDigest(
   const parts = [
     `今日要闻：待办 ${taskCount} 项，家庭安排 ${scheduleCount} 项，菜单 ${menuCount} 餐。`,
   ];
+  for (const note of smartHomeNotes) {
+    const line = untrustedText(note, 160);
+    if (!line) continue;
+    const candidate = [...parts, line].join('\n');
+    if (candidate.length > 500) break;
+    parts.push(line);
+  }
   const digestedIds: string[] = [];
   for (const item of pending) {
     const line = `待处理：${untrustedText(item.summary, 200)}`;
@@ -233,7 +256,7 @@ export function buildRoutineDigest(
     parts.push(line);
     digestedIds.push(item.id);
   }
-  if (!digestedIds.length && !calendarEntries.length) {
+  if (!digestedIds.length && !calendarEntries.length && !smartHomeNotes.length) {
     parts.push('今天没有待处理事项。');
   }
   return { body: parts.join('\n').slice(0, 500), digestedIds };

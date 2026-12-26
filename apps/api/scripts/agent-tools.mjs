@@ -25,6 +25,7 @@ const TOOL_NAMES = [
 ];
 // J4 第四批补的 5 个读工具（提醒、投票、积分、访客、智能家居），只回 JSON，不出卡片
 const BATCH4_TOOLS = ['get_reminders', 'get_polls', 'get_points_summary', 'get_upcoming_visits', 'get_device_status'];
+const ADDED_TOOLS = [...BATCH4_TOOLS, 'propose_smart_home_command'];
 // I3 的两个找东西工具只回 JSON（口径「上次放在」），不出卡片
 const PRESENTED_TOOL_NAMES = TOOL_NAMES.filter(
   (name) => !['get_travel_checklist', 'find_item', 'list_location_contents'].includes(name),
@@ -357,11 +358,11 @@ try {
   const registeredTools = listed.body?.result?.tools ?? [];
   const registeredNames = registeredTools.map((tool) => tool.name);
   assert(
-    registeredNames.length === 35 &&
-      new Set(registeredNames).size === 35 &&
+    registeredNames.length === 36 &&
+      new Set(registeredNames).size === 36 &&
       TOOL_NAMES.every((name) => registeredNames.includes(name)) &&
-      JSON.stringify(registeredNames.slice(30)) === JSON.stringify(BATCH4_TOOLS),
-    'MCP 目录精确注册 35 个工具（第四批 5 个读工具追加在末尾）且 12 个只读工具均有 schema',
+      JSON.stringify(registeredNames.slice(30)) === JSON.stringify(ADDED_TOOLS),
+    'MCP 目录精确注册 36 个工具（新增读与智能家居提案工具追加在末尾）且 12 个只读工具均有 schema',
   );
   const descriptionFor = (name) =>
     registeredTools.find((tool) => tool.name === name)?.description ?? '';

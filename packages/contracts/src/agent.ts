@@ -164,6 +164,7 @@ export const AGENT_ACTION_TYPES = [
   'menu',
   'shopping',
   'finance',
+  'smart_home',
 ] as const;
 export const agentActionType = z.enum(AGENT_ACTION_TYPES);
 export type AgentActionType = z.infer<typeof agentActionType>;
@@ -451,6 +452,7 @@ export const agentToolPresentationSchema = z.object({
     'member-profile',
     'asset-detail',
     'finance',
+    'smart-home',
   ]),
   title: z.string(),
   emptyText: z.string(),

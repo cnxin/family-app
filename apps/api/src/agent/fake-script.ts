@@ -259,6 +259,30 @@ export function fakeAgentScript(
       return lines.length ? `当前家庭积分情况：\n${lines.join('\n')}` : '当前还没有积分记录。';
     });
   }
+  if (
+    canUse('get_device_status') &&
+    /智能家居|家电|设备|扫地机|机器人|空调|窗帘|洗衣机|烘干机|净水器|滤芯|场景|home\s*assistant/.test(text)
+  ) {
+    const roomMatch = message.match(/(客厅|主卧|次卧|卧室|儿童房|厨房|餐厅|书房|阳台|卫生间|玄关)/);
+    const args = roomMatch ? { room: roomMatch[1] } : {};
+    return tool('get_device_status', args, (result) => {
+      const payload = result as {
+        connection?: string;
+        devices?: { name?: string; room?: string | null; kind?: string; status?: string }[];
+      };
+      const rows = payload.devices ?? [];
+      if (!rows.length) {
+        return `Home Assistant 状态：${payload.connection ?? '未连接'}。${
+          roomMatch ? `「${roomMatch[1]}」没有找到白名单设备。` : '当前白名单里还没有设备。'
+        }`;
+      }
+      const lines = rows.map(
+        (d) =>
+          `- ${d.room ? `[${d.room}] ` : ''}${d.name ?? '设备'}${d.kind === 'scene' ? '（场景）' : ''}：${d.status ?? '未知'}`,
+      );
+      return `智能家居状态（${payload.connection ?? '已连接'}）：\n${lines.join('\n')}`;
+    });
+  }
   if (!canUse('get_today_summary')) {
     return answer('当前家庭没有开放可用于回答这个问题的只读工具。');
   }

@@ -29,7 +29,7 @@ import { getPollsTool, proposePollTool } from './polls';
 import { searchRecipesTool } from './recipes';
 import { getRemindersTool, proposeReminderTool } from './reminders';
 import { getShoppingListTool, proposeShoppingItemsTool } from './shopping';
-import { getDeviceStatusTool } from './smart-home';
+import { getDeviceStatusTool, proposeSmartHomeCommandTool } from './smart-home';
 import { getMemberTasksTool, getTasksTool, proposeTaskTool } from './tasks';
 import { getTravelChecklistTool } from './travel';
 
@@ -79,6 +79,7 @@ export function createAgentToolRegistry(deps: AgentToolDeps): ToolRegistry<Agent
     getPointsSummaryTool(deps),
     getUpcomingVisitsTool(deps),
     getDeviceStatusTool(deps),
+    proposeSmartHomeCommandTool(deps),
   ];
   const aliases = agentToolAliases();
   const registry = new ToolRegistry<AgentToolContext>();

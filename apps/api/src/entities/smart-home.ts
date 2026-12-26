@@ -127,7 +127,7 @@ export class SmartHomeMergeReportRecord {
 @Index('IDX_smart_home_commands_device_created', ['deviceId', 'createdAt'])
 @Index('IDX_smart_home_commands_household_source_created', ['householdId', 'source', 'createdAt'])
 @Check('CHK_smart_home_commands_status', `"status" IN ('pending', 'succeeded', 'failed')`)
-@Check('CHK_smart_home_commands_source', `"source" IN ('manual', 'link')`)
+@Check('CHK_smart_home_commands_source', `"source" IN ('manual', 'link', 'assistant')`)
 export class SmartHomeCommandRecord {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_smart_home_commands' })
   id: string;
@@ -175,9 +175,9 @@ export class SmartHomeCommandRecord {
   @Column({ type: 'varchar', length: 300, nullable: true })
   message: string | null;
 
-  /** E5：家里人手按的（manual）还是 E4 联动按的（link） */
+  /** E5：家里人手按的（manual）、E4 联动按的（link）还是小管家确认提案按的（assistant） */
   @Column({ type: 'varchar', length: 16, default: 'manual' })
-  source: 'manual' | 'link';
+  source: 'manual' | 'link' | 'assistant';
 
   /** source = link 时是哪条联动；联动删了置空 */
   @ManyToOne(() => SmartHomeLink, { onDelete: 'SET NULL', nullable: true })
@@ -263,7 +263,7 @@ export class SmartHomeEventRecord {
 @Entity('smart_home_links')
 @Index('IDX_smart_home_links_household', ['householdId'])
 @Index('IDX_smart_home_links_target_device', ['targetDeviceId'])
-@Check('CHK_smart_home_links_trigger', `"trigger" IN ('task_done', 'calendar_before')`)
+@Check('CHK_smart_home_links_trigger', `"trigger" IN ('task_done', 'calendar_before', 'meal_done')`)
 @Check('CHK_smart_home_links_offset', `"offsetMinutes" >= 0 AND "offsetMinutes" <= 720`)
 export class SmartHomeLink {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_smart_home_links' })
@@ -280,7 +280,7 @@ export class SmartHomeLink {
   name: string;
 
   @Column({ type: 'varchar', length: 24 })
-  trigger: 'task_done' | 'calendar_before';
+  trigger: 'task_done' | 'calendar_before' | 'meal_done';
 
   @Column({ type: 'varchar', length: 40 })
   keyword: string;
@@ -302,6 +302,9 @@ export class SmartHomeLink {
 
   @Column({ type: 'varchar', length: 32 })
   action: string;
+
+  @Column({ type: 'jsonb', nullable: true })
+  actionValue: string | number | string[] | null;
 
   @Column({ default: true })
   enabled: boolean;

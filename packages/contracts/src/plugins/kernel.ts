@@ -15,6 +15,7 @@ import type { LocationsFacade } from './locations.facade';
 import type { MediaFacade } from './media.facade';
 import type { MemoriesFacade } from './memories.facade';
 import type { MenusFacade } from './menus.facade';
+import type { MenuCompletedEvent } from './menus.events';
 import type { PointsFacade } from './points.facade';
 import type { PollsFacade } from './polls.facade';
 import type { RecipesFacade } from './recipes.facade';
@@ -102,6 +103,7 @@ export const TRANSACTION_HOOK_ORDER: { readonly [N in TransactionHookName]?: rea
  */
 export interface PluginEventPayloads {
   'tasks.completed': TaskCompletedEvent;
+  'menus.completed': MenuCompletedEvent;
 }
 export type PluginEventName = keyof PluginEventPayloads;
-export const PLUGIN_EVENT_NAMES: readonly PluginEventName[] = ['tasks.completed'];
+export const PLUGIN_EVENT_NAMES: readonly PluginEventName[] = ['tasks.completed', 'menus.completed'];

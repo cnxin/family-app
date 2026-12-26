@@ -10,6 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
 import {
   smartHomeActionsFor,
+  smartHomeLinkActionsFor,
   type SmartHomeAction,
   type SmartHomeCommand,
   type SmartHomeCommandSource,
@@ -59,12 +60,12 @@ export class SmartHomeCommandsService {
     private readonly smartHome: SmartHomeService,
   ) {}
 
-  /** origin：E4 联动按的传 linkId（审计里记来源），家里人手按的不传。 */
+  /** origin：E4 联动传 { linkId }，小管家确认提案传 { source: 'assistant' }，手按不传。 */
   async execute(
     deviceId: string,
     body: SmartHomeCommandBody,
     user: JwtUser,
-    origin: { linkId: string } | null = null,
+    origin: { linkId: string } | { source: 'assistant' } | null = null,
   ): Promise<SmartHomeCommand> {
     const device = await this.devices.findOne({ where: { householdId: user.householdId, id: deviceId } });
     if (!device) throw new NotFoundException('白名单里没有这台设备');
@@ -77,7 +78,7 @@ export class SmartHomeCommandsService {
       entityId === device.primaryEntityId &&
       body.value === undefined &&
       SIMPLE[body.action] !== undefined &&
-      smartHomeActionsFor(domain).includes(body.action);
+      (smartHomeActionsFor(domain).includes(body.action) || smartHomeLinkActionsFor(domain).includes(body.action));
 
     let plan: ServicePlan | null = null;
     if (simple) {
@@ -107,8 +108,8 @@ export class SmartHomeCommandsService {
           status: 'pending',
           message: null,
           finishedAt: null,
-          source: origin ? 'link' : 'manual',
-          linkId: origin?.linkId ?? null,
+          source: !origin ? 'manual' : 'linkId' in origin ? 'link' : origin.source,
+          linkId: origin && 'linkId' in origin ? origin.linkId : null,
         }),
       );
     } catch (error) {

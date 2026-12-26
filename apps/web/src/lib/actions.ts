@@ -36,5 +36,6 @@ export const ACTIONS: Action[] = [
   ...fromPlugin('tasks'),
   ...fromPlugin('shopping'),
   ...fromPlugin('recipes'),
+  ...fromPlugin('smart-home'),
   ...fromPlugin('external-access'),
 ];

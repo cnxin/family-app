@@ -4,6 +4,7 @@ import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
 import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
 import {
+  SMART_HOME_LINKAGE_ACTOR_SID,
   type AdjustmentBody,
   type LedgerOperationBody,
   type LedgerQuery,
@@ -137,7 +138,9 @@ export class PointsService {
 
   /** 订阅 tasks.completed（J1b）：需审批且非管理员本人完成时记入待确认列表，免审或管理员自做直接发积分。 */
   async awardTaskCompletion(manager: EntityManager, payload: TaskCompletedHookPayload) {
-    if (payload.rewardPoints <= 0) return null;
+    if (payload.rewardPoints <= 0 || payload.actor.sid === SMART_HOME_LINKAGE_ACTOR_SID) {
+      return null;
+    }
     const user = payload.actor as JwtUser;
     const memberId = payload.memberId;
     const task = { id: payload.taskId, title: payload.title, rewardPoints: payload.rewardPoints };

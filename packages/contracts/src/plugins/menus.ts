@@ -28,6 +28,7 @@ export const menusManifest = {
       { prefix: '/menu-shares', emit: 'explicit' },
     ],
     queryKeys: ['menus-of-date', 'menu', 'menu-dates', 'menu-events', 'menu-inventory-preview', 'menu-shares'],
+    emits: ['menus.completed'],
   },
   proposals: [{ actionType: 'menu', label: '菜单点菜' }],
   queries: [

@@ -28,7 +28,9 @@ const TOOL_LABEL: Record<string, string> = {
   get_finance_summary: '查看家庭财务',
   find_item: '找东西放在哪',
   list_location_contents: '查看位置里放着什么',
+  get_device_status: '查看智能家居状态',
   propose_finance_transaction: '生成记账提案',
+  propose_smart_home_command: '生成设备控制提案',
 };
 
 export function MessageBubble({ message }: { message: AgentMessage }) {

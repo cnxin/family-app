@@ -15,9 +15,8 @@ import {
   nextWeeklyAfter,
   ownerUser,
   queuePendingRoutineItem,
-  type RoutineCalendarReader,
-  type RoutineInventoryReader,
-  type RoutineShoppingReader,
+  type RoutineReaders,
+  SHANGHAI_TIME_ZONE,
   shanghaiDayBounds,
   shanghaiWeekBounds,
   untrustedText,
@@ -121,7 +120,7 @@ export async function sendNightlyDigestReport(
   routine: AgentRoutine,
   owner: Member,
   now: Date,
-  calendar: RoutineCalendarReader,
+  readers: Pick<RoutineReaders, 'calendar' | 'smartHome'>,
 ) {
   await collectRoutineExpiryItems(manager, routine.householdId, now);
   const pending = await manager.getRepository(AgentRoutineItem).find({
@@ -134,8 +133,21 @@ export async function sendNightlyDigestReport(
     take: 100,
   });
   const date = todayInShanghai(now);
-  const calendarEntries = await calendar.list(date, date, ownerUser(owner));
-  const { body, digestedIds } = buildRoutineDigest(pending, calendarEntries);
+  const [hh]: { timezone: string | null }[] = await manager.query(
+    'SELECT timezone FROM households WHERE id = $1',
+    [routine.householdId],
+  );
+  const [calendarEntries, smartHomeNotes] = await Promise.all([
+    readers.calendar.list(date, date, ownerUser(owner)),
+    readers.smartHome
+      .inspect(routine.householdId, hh?.timezone || SHANGHAI_TIME_ZONE, date, now)
+      .catch(() => []),
+  ]);
+  const { body, digestedIds } = buildRoutineDigest(
+    pending,
+    calendarEntries,
+    smartHomeNotes,
+  );
   const notifications = manager.getRepository(Notification);
   await notifications.save(
     notifications.create({
@@ -165,11 +177,7 @@ export async function sendWeeklyRoutineReport(
   routine: AgentRoutine,
   owner: Member,
   now: Date,
-  readers: {
-    calendar: RoutineCalendarReader;
-    shopping: RoutineShoppingReader;
-    inventory: RoutineInventoryReader;
-  },
+  readers: Pick<RoutineReaders, 'calendar' | 'shopping' | 'inventory'>,
 ) {
   const endDate = todayInShanghai(now);
   const startDate = addDateDays(endDate, -6);
@@ -307,11 +315,7 @@ export async function dispatchDueRoutineRow(
   manager: EntityManager,
   routine: AgentRoutine,
   now: Date,
-  readers: {
-    calendar: RoutineCalendarReader;
-    shopping: RoutineShoppingReader;
-    inventory: RoutineInventoryReader;
-  },
+  readers: RoutineReaders,
 ) {
   const routines = manager.getRepository(AgentRoutine);
   const notifications = manager.getRepository(Notification);
@@ -372,13 +376,7 @@ export async function dispatchDueRoutineRow(
       if (routine.kind === 'weekly_report') {
         await sendWeeklyRoutineReport(manager, routine, owner, now, readers);
       } else {
-        await sendNightlyDigestReport(
-          manager,
-          routine,
-          owner,
-          now,
-          readers.calendar,
-        );
+        await sendNightlyDigestReport(manager, routine, owner, now, readers);
       }
     }
     await advance();

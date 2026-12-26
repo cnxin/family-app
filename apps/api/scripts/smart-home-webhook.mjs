@@ -51,7 +51,7 @@ const db = new pg.Client({
 });
 await db.connect();
 const streams = [];
-const createdTaskTitles = ['晾衣服', '扫地（联动测试）', '换净水器滤芯'];
+const createdTaskTitles = ['晾衣服', '扫地（联动测试）', '换净水器滤芯', '扫地（积分防误发测试）'];
 
 try {
   const ownerSession = await login('爸爸');
@@ -266,6 +266,45 @@ try {
   assert(
     expired.status === 401 && stillNew.status === 200 && view.body.data.previousValidUntil === null,
     '宽限期过了：旧密钥 401，新密钥照常',
+  );
+
+  console.log('9. 联动家务奖励积分 & 机器自动打勾不误发人工积分');
+  const currentRules = view.body.data.rules;
+  const ptsRules = await request('/smart-home/webhook-settings/rules', owner, 'PUT', {
+    ...currentRules,
+    laundry: { ...currentRules.laundry, rewardPoints: 12 },
+    filter: { ...currentRules.filter, rewardPoints: 25 },
+  });
+  assert(
+    ptsRules.status === 200 &&
+      ptsRules.body.data.rules.laundry.rewardPoints === 12 &&
+      ptsRules.body.data.rules.filter.rewardPoints === 25,
+    '联动规则可配置晾衣服与换滤芯的积分奖励',
+  );
+  await db.query(`UPDATE household_tasks SET "isArchived" = true WHERE "householdId" = $1 AND title = '晾衣服'`, [householdId]);
+  const ptsLaundry = await send(householdId, newSecret, event('laundry_done', { appliance: 'washer' }));
+  const ptsLaundryTask = (await tasksToday()).find((one) => one.task.title === '晾衣服' && one.status === 'pending');
+  assert(
+    ptsLaundry.status === 200 && ptsLaundryTask?.task.rewardPoints === 12,
+    '洗衣完成后新建的「晾衣服」自动携带配置的 12 分奖励',
+  );
+  const robotSweep = await request('/tasks', owner, 'POST', {
+    title: '扫地（积分防误发测试）',
+    startsOn: today,
+    recurrence: 'once',
+    defaultAssigneeId: ownerSession.member.id,
+    rewardPoints: 30,
+    requiresPointsApproval: false,
+  });
+  const robotSwept = await send(householdId, newSecret, event('vacuum_done', { entityId: 'vacuum.roborock_s8' }));
+  const robotLedger = await db.query(
+    `SELECT count(*)::int AS n FROM points_ledger WHERE "householdId" = $1 AND "sourceType" = 'task' AND "sourceId" = $2`,
+    [householdId, `${robotSweep.body.data.id}:${today}`],
+  );
+  const robotTaskDone = (await tasksToday()).find((one) => one.taskId === robotSweep.body.data.id);
+  assert(
+    robotSwept.status === 200 && robotTaskDone?.status === 'done' && robotLedger.rows[0].n === 0,
+    '扫地机自动完成带积分的「扫地」家务：任务打勾完成，但不误发人工家务积分（0 笔积分流水）',
   );
 
   console.log('\n智能家居 E3 webhook 黑盒全部通过');

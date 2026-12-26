@@ -5,6 +5,7 @@ import {
   Injectable,
   OnApplicationBootstrap,
   OnApplicationShutdown,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -30,9 +31,11 @@ import {
   ROUTINE_INVENTORY,
   ROUTINE_KINDS,
   ROUTINE_SHOPPING,
+  ROUTINE_SMART_HOME,
   type RoutineCalendarReader,
   type RoutineInventoryReader,
   type RoutineShoppingReader,
+  type RoutineSmartHomeReader,
   shanghaiTimeParts,
   type UpdateAgentRoutineInput,
   weekdayForShanghaiDate,
@@ -46,11 +49,13 @@ export {
   ROUTINE_CALENDAR,
   ROUTINE_INVENTORY,
   ROUTINE_SHOPPING,
+  ROUTINE_SMART_HOME,
   type ConfigureNightlyDeliveryInput,
   type EnqueueRoutineNotificationInput,
   type RoutineCalendarReader,
   type RoutineInventoryReader,
   type RoutineShoppingReader,
+  type RoutineSmartHomeReader,
   type UpdateAgentRoutineInput,
 };
 
@@ -72,6 +77,11 @@ export class AgentRoutineService
     @Inject(ROUTINE_SHOPPING) private readonly shopping: RoutineShoppingReader,
     @Inject(ROUTINE_INVENTORY) private readonly inventory: RoutineInventoryReader,
     private readonly dataSource: DataSource,
+    @Optional()
+    @Inject(ROUTINE_SMART_HOME)
+    private readonly smartHome: RoutineSmartHomeReader = {
+      inspect: async () => [],
+    },
   ) {}
 
   onApplicationBootstrap() {
@@ -248,6 +258,7 @@ export class AgentRoutineService
             calendar: this.calendar,
             shopping: this.shopping,
             inventory: this.inventory,
+            smartHome: this.smartHome,
           });
         }
       });

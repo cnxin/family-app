@@ -21,6 +21,7 @@ import {
 } from '../entities';
 import { buildRecipeSnapshot, isUniqueViolation } from '@family/shared';
 import type { UpdateMenuItemBody } from '@family/contracts';
+import { EventBus } from '../events/event-bus';
 import { MenusService, assertMenuOpen } from './menus.service';
 
 const ALLOWED_STATUS_TRANSITIONS: Record<
@@ -40,6 +41,7 @@ export class MenuKitchenService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly menusService: MenusService,
+    private readonly events: EventBus,
   ) {}
 
   async updateItem(id: string, dto: UpdateMenuItemBody, user: JwtUser) {
@@ -299,6 +301,7 @@ export class MenuKitchenService {
   async complete(menuId: string, user: JwtUser) {
     let menuDate = '';
     let menuMealType: MealType = 'dinner';
+    let completedDishNames: string[] | null = null;
     await this.dataSource.transaction(async (manager) => {
       const menus = manager.getRepository(Menu);
       const items = manager.getRepository(MenuItem);
@@ -316,7 +319,10 @@ export class MenuKitchenService {
       menuMealType = menu.mealType;
       if (menu.status === 'done') return;
 
-      const menuItems = await items.findBy({ menuId });
+      const menuItems = await items.find({
+        where: { menuId },
+        relations: { dish: true },
+      });
       const activeItems = menuItems.filter((item) => item.status !== 'rejected');
       if (!activeItems.length) {
         throw new ConflictException('菜单里还没有可完成的菜');
@@ -324,6 +330,9 @@ export class MenuKitchenService {
       if (activeItems.some((item) => item.status !== 'done')) {
         throw new ConflictException('还有菜没有上桌，暂时不能结束本餐');
       }
+      completedDishNames = activeItems
+        .map((item) => item.dish?.name?.trim())
+        .filter((name): name is string => Boolean(name));
 
       menu.status = 'done';
       menu.completedAt = new Date();
@@ -340,6 +349,16 @@ export class MenuKitchenService {
         }),
       );
     });
+    if (completedDishNames !== null) {
+      this.events.emit('menus.completed', {
+        householdId: user.householdId,
+        menuId,
+        date: menuDate,
+        mealType: menuMealType,
+        dishNames: completedDishNames,
+        actor: user,
+      });
+    }
     return this.menusService.findOrCreate(user.householdId, menuDate, menuMealType);
   }
 }

@@ -1,3 +1,8 @@
+import {
+  smartHomeAction,
+  smartHomeCommandValue,
+  smartHomeEntityId,
+} from '@family/contracts';
 import { z } from 'zod';
 import { defineTool, MAX_RESULT_ITEMS, type AgentToolDeps } from './context';
 
@@ -7,21 +12,24 @@ const CONNECTION_TEXT = {
   not_configured: '家里还没连 Home Assistant',
 } as const;
 
-/** J4 第四批：智能家居设备的一句状态（与控制页卡片同一套说法）。只读，不控制设备。 */
+/** J4 第四批 + 控制联动增强：读取白名单设备与场景状态、当前成员可控权限及允许动作。只读，不直接发指令。 */
 export const getDeviceStatusTool = (deps: AgentToolDeps) =>
   defineTool({
     name: 'get_device_status',
-    description: '读取智能家居设备的当前状态，每台设备一句话（如「正在清扫 · 80%」「制冷 26°」「滤芯剩 8%」「离线」）；可用 deviceId 看一台，或用 room 按房间名筛。只读，不能控制设备。回答家里设备开没开、在不在运行前调用本工具。',
+    description:
+      '读取智能家居白名单设备与场景的当前状态，每台设备一句话（如「正在清扫 · 80%」「制冷 26°」「滤芯剩 8%」「一键执行」「离线」），并附带当前成员是否可控制（canControl）与可用动作（availableActions）。可用 deviceId 看一台、room 按房间名筛，或 includeScenes=false 只看设备。控制设备前必须先调用本工具确认 deviceId 与可用动作。',
     kind: 'read',
     schema: z.object({
       deviceId: z.string().uuid().optional(),
       room: z.string().min(1).max(40).optional(),
+      includeScenes: z.boolean().optional(),
     }),
     async execute({ user }, input) {
       const result = await deps.facades.get('smart-home').deviceStatuses(
         {
           ...(typeof input.deviceId === 'string' ? { deviceId: input.deviceId } : {}),
           ...(typeof input.room === 'string' ? { room: input.room } : {}),
+          ...(typeof input.includeScenes === 'boolean' ? { includeScenes: input.includeScenes } : {}),
         },
         user,
       );
@@ -31,10 +39,39 @@ export const getDeviceStatusTool = (deps: AgentToolDeps) =>
           id: device.id,
           name: device.name,
           room: device.room,
+          ...(device.kind ? { kind: device.kind } : {}),
+          ...(device.primaryDomain ? { primaryDomain: device.primaryDomain } : {}),
           status: device.status,
           online: device.online,
+          ...(typeof device.canControl === 'boolean' ? { canControl: device.canControl } : {}),
+          ...(Array.isArray(device.availableActions) ? { availableActions: device.availableActions } : {}),
         })),
         targetPath: '/house/smart-home',
       };
+    },
+  });
+
+/** 确认式智能家居控制提案：模型只生成待确认提案卡，家庭成员明确点确认后才调 HA 并记入审计（source=assistant）。 */
+export const proposeSmartHomeCommandTool = (deps: AgentToolDeps) =>
+  defineTool({
+    name: 'propose_smart_home_command',
+    description:
+      '为家庭白名单智能家居设备或场景创建一条待成员确认的控制提案（如开关空调/灯、设定温度 set_temperature、调节窗帘位置 set_position、扫地机启停/回充/分区清扫 clean_area、执行场景 activate）。本工具不会直接操控硬件，成员确认后才真正发往 Home Assistant；必须单独调用并独立确认，不能放进 propose_plan。调用前请先用 get_device_status 获取准确的 deviceId 与 availableActions。',
+    kind: 'propose',
+    schema: z.object({
+      deviceId: z.string().uuid(),
+      action: smartHomeAction,
+      entityId: smartHomeEntityId.optional(),
+      value: smartHomeCommandValue.optional(),
+    }),
+    async execute(ctx, input) {
+      const presented = await deps.proposals.createFromRun(
+        'propose_smart_home_command',
+        input,
+        ctx.run,
+        ctx.user,
+      );
+      ctx.onProposal?.(presented);
+      return ctx.receipt(presented.id);
     },
   });

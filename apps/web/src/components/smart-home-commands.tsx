@@ -15,8 +15,9 @@ const STATUS: Record<'pending' | 'succeeded' | 'failed' | 'processed' | 'ignored
 };
 
 const EMPTY: Record<OperationSource, [string, string]> = {
-  all: ['还没有操作', '在智能家居页按的、联动按的、HA 打过来的，都会记在这里'],
+  all: ['还没有操作', '在智能家居页按的、小管家确认执行的、联动按的、HA 打过来的，都会记在这里'],
   manual: ['还没人手动按过', '在智能家居页、今天页按的每一下都会记在这里'],
+  assistant: ['小管家还没控过设备', '在小管家对话里确认执行的设备控制提案，会记在这里'],
   link: ['联动还没按过设备', '「联动」里的规则让设备动了，会记在这里'],
   webhook: ['HA 还没打过来', '家电完成了事、HA 的自动化打给小管家，会记在这里'],
 };
@@ -29,7 +30,8 @@ const time = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric'
  */
 export function SmartHomeCommandsPanel() {
   const [source, setSource] = useState<OperationSource>('all');
-  const commandSource = source === 'manual' || source === 'link' ? source : undefined;
+  const commandSource =
+    source === 'manual' || source === 'assistant' || source === 'link' ? source : undefined;
   const commands = useSmartHomeCommands(source !== 'webhook', commandSource);
   const events = useSmartHomeWebhookEvents(source === 'all' || source === 'webhook');
   const devices = useSmartHomeDevices();
@@ -43,7 +45,12 @@ export function SmartHomeCommandsPanel() {
       return { who: `HA · ${operation.title}`, detail: operation.entry.result, status: operation.entry.status, failed: false };
     }
     const entry = operation.entry;
-    const who = entry.source === 'link' ? `联动「${entry.linkName ?? '已删除'}」` : entry.memberName;
+    const who =
+      entry.source === 'link'
+        ? `联动「${entry.linkName ?? '已删除'}」`
+        : entry.source === 'assistant'
+          ? `小管家（${entry.memberName}确认）`
+          : entry.memberName;
     const target = (entry.deviceId && names.get(entry.deviceId)) || entry.entityId;
     return {
       who: `${who} · ${target} · ${SMART_HOME_ACTION_LABELS[entry.action]}`,

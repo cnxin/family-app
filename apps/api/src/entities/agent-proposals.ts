@@ -19,7 +19,8 @@ export type AgentActionType =
   | 'poll'
   | 'menu'
   | 'shopping'
-  | 'finance';
+  | 'finance'
+  | 'smart_home';
 
 export type AgentActionProposalStatus =
   | 'pending'
@@ -194,7 +195,7 @@ export class AgentProposalGroupEvent {
 ])
 @Check(
   'CHK_agent_action_proposals_type',
-  `"actionType" IN ('task', 'reminder', 'poll', 'menu', 'shopping')`,
+  `"actionType" IN ('task', 'reminder', 'poll', 'menu', 'shopping', 'finance', 'smart_home')`,
 )
 @Check(
   'CHK_agent_action_proposals_status',

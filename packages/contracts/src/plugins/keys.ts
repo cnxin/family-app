@@ -40,7 +40,7 @@ export const PLUGIN_ALIASES: Readonly<Record<PluginKey, AliasTable>> = {
   finance: { activity: ['finance'], proposal: ['finance'] },
   points: { activity: ['points'], notification: ['points'], agentSource: ['points'] },
   guests: { activity: ['guest'], notification: ['guest'], agentSource: ['guest'] },
-  'smart-home': { agentSource: ['smart_home'] },
+  'smart-home': { proposal: ['smart_home'], agentSource: ['smart_home'] },
   media: { activity: ['media'], notification: ['media'], agentSource: ['media'] },
   travel: { activity: ['travel'], agentSource: ['travel'] },
   memories: { activity: ['memory'], agentSource: ['memory'] },
