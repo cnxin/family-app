@@ -48,14 +48,16 @@ const HISTORICAL = {
   memory: ['recall_preferences', 'remember_preference'],
 } as const;
 
-/** J4 第四批补的 5 个读工具（提醒、投票、积分、访客、智能家居），追加在 tools/list 末尾。 */
+/** J4 第四批补的 5 个读工具（提醒、投票、积分、访客、智能家居），以及智能家居确认式控制提案工具，追加在 tools/list 末尾。 */
 const ADDED_BATCH4 = ['get_reminders', 'get_polls', 'get_points_summary', 'get_upcoming_visits', 'get_device_status'] as const;
+const ADDED_PROPOSAL = ['propose_smart_home_command'] as const;
+const ADDED_AFTER_J41 = [...ADDED_BATCH4, ...ADDED_PROPOSAL] as const;
 
 // 字面量类型也按 manifest 推导：与冻结的名单互相包含，否则编译不过
 type Eq<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const typesMatch: [
   Eq<AgentReadToolName, (typeof HISTORICAL.read)[number] | (typeof ADDED_BATCH4)[number]>,
-  Eq<AgentProposalToolName, (typeof HISTORICAL.proposal)[number]>,
+  Eq<AgentProposalToolName, (typeof HISTORICAL.proposal)[number] | (typeof ADDED_PROPOSAL)[number]>,
   Eq<AgentMemoryToolName, (typeof HISTORICAL.memory)[number]>,
 ] = [true, true, true];
 
@@ -116,7 +118,7 @@ void (async () => {
 
   console.log('MCP 暴露');
   const raw = await listToolsRaw(registry);
-  await check('tools/list：前 30 个与 J4.1 之前的快照逐字节一致（含顺序），第四批的 5 个追加在末尾', () => {
+  await check('tools/list：前 30 个与 J4.1 之前的快照逐字节一致（含顺序），后续新增工具追加在末尾', () => {
     const scriptsDir = basename(dirname(__dirname)) === 'dist-scripts' ? resolve(__dirname, '../../scripts') : __dirname;
     const snapshot = readFileSync(join(scriptsDir, 'agent-mcp-tools.snapshot.json'), 'utf8');
     const added = readFileSync(join(scriptsDir, 'agent-mcp-tools.added.snapshot.json'), 'utf8').trim();
@@ -125,7 +127,7 @@ void (async () => {
     assert.ok(raw.startsWith(`${head},`), '前 30 个工具与快照逐字节一致');
     assert.ok(raw.endsWith(tail));
     assert.equal(`[${raw.slice(head.length + 1, raw.length - tail.length)}]`, added);
-    assert.deepEqual((JSON.parse(added) as { name: string }[]).map((tool) => tool.name), [...ADDED_BATCH4]);
+    assert.deepEqual((JSON.parse(added) as { name: string }[]).map((tool) => tool.name), [...ADDED_AFTER_J41]);
   });
   const listed = (JSON.parse(raw) as { result: { tools: ListedTool[] } }).result.tools;
   await check('每个注册表工具：名字、描述、zod → JSON Schema 与 MCP 暴露的一致', () => {
@@ -147,16 +149,20 @@ void (async () => {
       sorted(AGENT_PROPOSAL_TOOLS),
     );
   });
-  await check('30 个现名全部保留 + 第四批 5 个读工具（运行时名单与字面量类型）', () => {
+  await check('30 个现名全部保留 + 新增读与智能家居提案工具（运行时名单与字面量类型）', () => {
     assert.deepEqual(sorted(AGENT_READ_TOOLS), sorted([...HISTORICAL.read, ...ADDED_BATCH4]));
-    assert.deepEqual(sorted(AGENT_PROPOSAL_TOOLS), sorted(HISTORICAL.proposal));
+    assert.deepEqual(sorted(AGENT_PROPOSAL_TOOLS), sorted([...HISTORICAL.proposal, ...ADDED_PROPOSAL]));
     assert.deepEqual(sorted(AGENT_MEMORY_TOOLS), sorted(HISTORICAL.memory));
   });
-  await check('agent_settings.readToolsEnabled 的实体默认值 == AGENT_READ_TOOLS（含顺序；不一致就配一份迁移）', () => {
+  await check('agent_settings.readToolsEnabled / proposalToolsEnabled 的实体默认值与契约名单一致（不一致就配一份迁移）', () => {
     const column = getMetadataArgsStorage().columns.find(
       (entry) => entry.target === AgentSetting && entry.propertyName === 'readToolsEnabled',
     );
+    const proposalColumn = getMetadataArgsStorage().columns.find(
+      (entry) => entry.target === AgentSetting && entry.propertyName === 'proposalToolsEnabled',
+    );
     assert.deepEqual(column?.options.default, [...AGENT_READ_TOOLS]);
+    assert.deepEqual(sorted((proposalColumn?.options.default as string[]) ?? []), sorted(AGENT_PROPOSAL_TOOLS));
   });
   await check('工具名规则：查询 get_<插件>_<动词>、提案 propose_<actionType>，manifest 写了 toolName 就用它', () => {
     assert.equal(defaultQueryToolName('menus.meal-plan'), 'get_menus_meal_plan');
@@ -188,6 +194,7 @@ void (async () => {
     assert.deepEqual(types, ['task', 'reminder', 'poll', 'menu', 'shopping']);
     assert.deepEqual(sorted(types), sorted(pluginProposals().filter((one) => one.grouped).map((one) => one.actionType)));
     assert.equal(types.includes('finance'), false, '财务（grouped: false）不能打包');
+    assert.equal(types.includes('smart_home'), false, '智能家居控制（grouped: false）不能打包');
   });
 
   console.log('工具实现');
@@ -208,6 +215,22 @@ void (async () => {
     assert.deepEqual((calls[0] as unknown[])[1], { title: '倒垃圾', startsOn: '2026-10-09' }, '未声明的字段在进提案服务前就被去掉');
     const loopView = await tools.execute('propose_task', ctx, '{"title":"倒垃圾","startsOn":"2026-10-09"}');
     assert.deepEqual(loopView, { ok: true, kind: 'propose', result: { proposalId: 'p-1' } });
+    const shPresented = { id: 'p-sh', actionType: 'smart_home', status: 'pending', preview: { title: '客厅空调：设温度（26°C）' } };
+    const shCalls: unknown[] = [];
+    const shTools = createAgentToolRegistry(stubDeps({
+      proposals: { createFromRun: async (...args: unknown[]) => (shCalls.push(args), shPresented) },
+    }));
+    const shOutcome = await shTools.invoke(
+      'propose_smart_home_command',
+      ctx,
+      { deviceId: '11111111-1111-4111-8111-111111111111', action: 'set_temperature', value: 26, extra: 'ignored' },
+    );
+    assert.deepEqual(shOutcome, { kind: 'propose', result: { proposalId: 'p-sh' } });
+    assert.deepEqual((shCalls[0] as unknown[])[1], {
+      deviceId: '11111111-1111-4111-8111-111111111111',
+      action: 'set_temperature',
+      value: 26,
+    });
   });
   await check('读工具只经门面取数据（库存提醒、找东西）', async () => {
     const tools = createAgentToolRegistry(stubDeps({}, {
@@ -338,6 +361,13 @@ void (async () => {
       assert.equal(ptsStep.tool, 'get_points_summary');
       assert.match(ptsStep.render({ members: [{ name: '妈妈', balance: 80, earnedThisWeek: 15 }], pendingRedemptions: [], pendingTaskApprovals: [{ member: '妈妈', task: '洗碗', rewardPoints: 15 }] }), /待确认任务积分 1 笔：妈妈完成「洗碗」\(\+15\)/);
     }
+    const shStep = fakeAgentScript('客厅设备现在什么状态', () => true);
+    assert.equal(shStep.kind, 'tool');
+    if (shStep.kind === 'tool') {
+      assert.equal(shStep.tool, 'get_device_status');
+      assert.deepEqual(shStep.args, { room: '客厅' });
+      assert.match(shStep.render({ connection: '已连接', devices: [{ name: '客厅空调', room: '客厅', status: '制冷 26°', online: true }] }), /- \[客厅\] 客厅空调：制冷 26°/);
+    }
   });
 
   console.log('云端档服务商（J4.3）');
@@ -353,19 +383,10 @@ void (async () => {
       assert.equal(supportsVisionModel(kind, preset.visionModel), true, `${kind} 推荐看图模型 ${preset.visionModel} 支持多模态`);
     }
     const samples: [typeof AGENT_PROVIDER_KINDS[number], string, boolean][] = [
-      ['deepseek', 'deepseek-chat', false],
-      ['deepseek', 'deepseek-reasoner', false],
-      ['deepseek', 'deepseek-flash', true],
-      ['qwen', 'qwen-plus', false],
-      ['qwen', 'qwen-vl-max', true],
-      ['qwen', 'qwen3-vl-plus', true],
-      ['zhipu', 'glm-4-plus', false],
-      ['zhipu', 'glm-4-flash', false],
-      ['zhipu', 'glm-4v-plus', true],
-      ['zhipu', 'glm-4.5v', true],
-      ['kimi', 'moonshot-v1-8k', false],
-      ['kimi', 'moonshot-v1-8k-vision-preview', true],
-      ['kimi', 'kimi-k2.5', true],
+      ['deepseek', 'deepseek-chat', false], ['deepseek', 'deepseek-reasoner', false], ['deepseek', 'deepseek-flash', true],
+      ['qwen', 'qwen-plus', false], ['qwen', 'qwen-vl-max', true], ['qwen', 'qwen3-vl-plus', true],
+      ['zhipu', 'glm-4-plus', false], ['zhipu', 'glm-4-flash', false], ['zhipu', 'glm-4v-plus', true], ['zhipu', 'glm-4.5v', true],
+      ['kimi', 'moonshot-v1-8k', false], ['kimi', 'moonshot-v1-8k-vision-preview', true], ['kimi', 'kimi-k2.5', true],
       ['custom', 'self-hosted-vl', true],
     ];
     for (const [kind, model, expected] of samples) {
@@ -382,37 +403,14 @@ void (async () => {
       const encrypted = encryptProviderKey('sk-unit-test-1234', householdId);
       assert.ok(encrypted);
       const base = as<AgentSetting>({
-        householdId,
-        enabled: true,
-        providerCheckOk: true,
-        tier2Scope: 'admins',
-        providerKind: 'deepseek',
-        providerBaseUrl: 'https://api.deepseek.com',
-        providerModel: 'deepseek-chat',
-        providerVisionModel: null,
-        providerKeyEncrypted: encrypted,
+        householdId, enabled: true, providerCheckOk: true, tier2Scope: 'admins', providerKind: 'deepseek',
+        providerBaseUrl: 'https://api.deepseek.com', providerModel: 'deepseek-chat', providerVisionModel: null, providerKeyEncrypted: encrypted,
       });
       assert.equal(visionAvailable(base, { role: 'owner' }), false, 'deepseek + deepseek-chat 不开放看图');
-      assert.equal(
-        visionAvailable({ ...base, providerModel: 'deepseek-flash' }, { role: 'owner' }),
-        true,
-        '主模型直接用 deepseek-flash 时开放看图',
-      );
-      assert.equal(
-        visionAvailable({ ...base, providerVisionModel: 'deepseek-flash' }, { role: 'owner' }),
-        true,
-        '对话用 deepseek-chat、单独指定 providerVisionModel=deepseek-flash 时开放看图',
-      );
-      assert.equal(
-        visionAvailable({ ...base, providerVisionModel: 'deepseek-flash' }, { role: 'member' }),
-        false,
-        'tier2Scope=admins 时普通成员仍关闭',
-      );
-      assert.equal(
-        visionAvailable({ ...base, tier2Scope: 'all', providerVisionModel: 'deepseek-flash' }, { role: 'member' }),
-        true,
-        'tier2Scope=all 时普通成员开放',
-      );
+      assert.equal(visionAvailable({ ...base, providerModel: 'deepseek-flash' }, { role: 'owner' }), true, '主模型直接用 deepseek-flash 时开放看图');
+      assert.equal(visionAvailable({ ...base, providerVisionModel: 'deepseek-flash' }, { role: 'owner' }), true, '单独指定 providerVisionModel=deepseek-flash 时开放看图');
+      assert.equal(visionAvailable({ ...base, providerVisionModel: 'deepseek-flash' }, { role: 'member' }), false, 'tier2Scope=admins 时普通成员仍关闭');
+      assert.equal(visionAvailable({ ...base, tier2Scope: 'all', providerVisionModel: 'deepseek-flash' }, { role: 'member' }), true, 'tier2Scope=all 时普通成员开放');
     } finally {
       if (previousKey === undefined) delete process.env.AGENT_DATA_KEY;
       else process.env.AGENT_DATA_KEY = previousKey;

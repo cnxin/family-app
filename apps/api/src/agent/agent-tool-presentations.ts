@@ -306,6 +306,30 @@ export function resultPresentation(toolName: string, output: unknown) {
       }),
     };
   }
+  if (toolName === 'get_device_status' && record) {
+    const rows = rowsFor('devices');
+    return {
+      kind: 'smart-home',
+      title: '智能家居状态',
+      emptyText: String(record.connection ?? '还没有添加智能家居设备'),
+      targetPath: '/house/smart-home',
+      items: rows.slice(0, 8).map((entry) => {
+        const item = entry as Record<string, unknown>;
+        const kindLabel = item.kind === 'scene' ? '场景' : null;
+        return {
+          id: String(item.id ?? ''),
+          title: String(item.name ?? '未命名设备'),
+          detail: [item.room, kindLabel].filter(Boolean).join(' · '),
+          status: String(item.status ?? (item.online === false ? '离线' : '在线')),
+          targetPath:
+            item.kind === 'scene'
+              ? '/house/smart-home'
+              : `/house/smart-home?device=${String(item.id ?? '')}`,
+        };
+      }),
+      ...(record.connection ? { footer: `Home Assistant：${String(record.connection)}` } : {}),
+    };
+  }
   return null;
 }
 
@@ -320,6 +344,7 @@ export function outputItemCount(output: unknown) {
     'recipes',
     'plans',
     'forecasts',
+    'devices',
   ]) {
     if (Array.isArray(record[key])) return record[key].length;
   }

@@ -257,6 +257,12 @@ export class SmartHomeLinksController {
     return this.links.update(id, body, user);
   }
 
+  @Post(':id/run')
+  @RequireCapabilities('manage_integrations')
+  testRun(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
+    return this.links.testRun(id, user);
+  }
+
   @Delete(':id')
   @RequireCapabilities('manage_integrations')
   remove(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {

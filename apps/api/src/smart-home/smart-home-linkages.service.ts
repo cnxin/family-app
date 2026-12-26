@@ -43,20 +43,34 @@ export class SmartHomeLinkagesService {
     const actor = await this.actor(householdId);
     if (!actor) return { status: 'ignored', result: '家里没有在用的家庭主人', domains: [] };
     const today = await this.today(householdId);
-    if (body.event === 'laundry_done') return this.laundryDone(actor, today, body.appliance);
+    if (body.event === 'laundry_done') {
+      return this.laundryDone(actor, today, body.appliance, rules.laundry.rewardPoints);
+    }
     if (body.event === 'vacuum_done') return this.vacuumDone(actor, today);
-    return this.filterLow(actor, today, body.value);
+    return this.filterLow(actor, today, body.value, rules.filter.rewardPoints);
   }
 
   /** 洗完 / 烘完：通知全家 + 今天一件「晾衣服」（今天已有没做的就不重复建）。 */
-  private async laundryDone(actor: JwtUser, today: string, appliance?: 'washer' | 'dryer'): Promise<LinkageOutcome> {
+  private async laundryDone(
+    actor: JwtUser,
+    today: string,
+    appliance?: 'washer' | 'dryer',
+    rewardPoints = 0,
+  ): Promise<LinkageOutcome> {
     const label = appliance === 'dryer' ? '烘干机' : appliance === 'washer' ? '洗衣机' : '洗衣';
     const existing = await this.pendingToday(actor, today, (title) => title === LAUNDRY_TASK);
     return this.dataSource.transaction(async (manager) => {
       let taskId = existing[0]?.taskId;
       if (!taskId) {
         taskId = randomUUID();
-        await this.fire(manager, actor, { task: { id: taskId, title: LAUNDRY_TASK, startsOn: today } });
+        await this.fire(manager, actor, {
+          task: {
+            id: taskId,
+            title: LAUNDRY_TASK,
+            startsOn: today,
+            ...(rewardPoints > 0 ? { rewardPoints } : {}),
+          },
+        });
       }
       const notified = await this.notifyAll(manager, actor.householdId, {
         type: 'smart_home_laundry_done',
@@ -87,7 +101,7 @@ export class SmartHomeLinkagesService {
   }
 
   /** 滤芯低：今天一件「换净水器滤芯」+ 马上提醒管理员；购物清单里没有没买的滤芯就加一个。 */
-  private async filterLow(actor: JwtUser, today: string, value?: number): Promise<LinkageOutcome> {
+  private async filterLow(actor: JwtUser, today: string, value?: number, rewardPoints = 0): Promise<LinkageOutcome> {
     const existing = await this.pendingToday(actor, today, (title) => title === FILTER_TASK);
     return this.dataSource.transaction(async (manager) => {
       const done: string[] = [];
@@ -100,6 +114,7 @@ export class SmartHomeLinkagesService {
           title: FILTER_TASK,
           startsOn: today,
           note: value == null ? 'Home Assistant 报滤芯快到期了' : `Home Assistant 报滤芯剩 ${value}%`,
+          ...(rewardPoints > 0 ? { rewardPoints } : {}),
         };
         linked.reminder = {
           sourceModule: 'task',

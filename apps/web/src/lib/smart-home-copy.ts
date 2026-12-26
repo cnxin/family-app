@@ -1,4 +1,4 @@
-import type { SmartHomeAction, SmartHomeDomain, SmartHomeEntityState, SmartHomeIcon } from '@family/contracts';
+import type { SmartHomeDomain, SmartHomeEntityState, SmartHomeIcon } from '@family/contracts';
 import { deviceStatusLine } from '@family/shared';
 
 // 智能家居页面上的文案与小工具。一个实体 / 一台设备的「一句状态」（smartHomeStateLine / deviceStatusLine）在
@@ -150,31 +150,5 @@ export function arrangeDirectory<D extends { name: string; entities: DirectoryEn
     .filter((group) => group.shown.length + group.more.length > 0);
 }
 
-/** 动作的中文名（审计列表、联动规则里用）。 */
-export const SMART_HOME_ACTION_LABELS: Record<SmartHomeAction, string> = {
-  start: '开始清扫',
-  pause: '暂停',
-  return_to_base: '回充',
-  open: '打开',
-  stop: '停',
-  close: '关上',
-  turn_on: '打开',
-  turn_off: '关掉',
-  activate: '执行',
-  mode_cool: '制冷',
-  mode_heat: '制热',
-  mode_fan_only: '送风',
-  mode_auto: '自动',
-  temperature_up: '调高 1°',
-  temperature_down: '调低 1°',
-  set_position: '调位置',
-  set_temperature: '设温度',
-  set_hvac_mode: '换模式',
-  set_fan_mode: '调风速',
-  set_swing_mode: '调摆风',
-  set_fan_speed: '调吸力',
-  clean_area: '分房间清扫',
-  select_option: '换选项',
-  set_value: '调数值',
-  press: '按一下',
-};
+/** 动作的中文名与参数格式化（审计列表、联动规则、提案卡片统一取自 contracts）。 */
+export { formatSmartHomeActionValue, SMART_HOME_ACTION_LABELS } from '@family/contracts';

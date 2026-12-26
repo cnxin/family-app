@@ -30,9 +30,11 @@ import {
   ROUTINE_INVENTORY,
   ROUTINE_KINDS,
   ROUTINE_SHOPPING,
+  ROUTINE_SMART_HOME,
   type RoutineCalendarReader,
   type RoutineInventoryReader,
   type RoutineShoppingReader,
+  type RoutineSmartHomeReader,
   shanghaiTimeParts,
   type UpdateAgentRoutineInput,
   weekdayForShanghaiDate,
@@ -46,11 +48,13 @@ export {
   ROUTINE_CALENDAR,
   ROUTINE_INVENTORY,
   ROUTINE_SHOPPING,
+  ROUTINE_SMART_HOME,
   type ConfigureNightlyDeliveryInput,
   type EnqueueRoutineNotificationInput,
   type RoutineCalendarReader,
   type RoutineInventoryReader,
   type RoutineShoppingReader,
+  type RoutineSmartHomeReader,
   type UpdateAgentRoutineInput,
 };
 
@@ -71,6 +75,7 @@ export class AgentRoutineService
     @Inject(ROUTINE_CALENDAR) private readonly calendar: RoutineCalendarReader,
     @Inject(ROUTINE_SHOPPING) private readonly shopping: RoutineShoppingReader,
     @Inject(ROUTINE_INVENTORY) private readonly inventory: RoutineInventoryReader,
+    @Inject(ROUTINE_SMART_HOME) private readonly smartHome: RoutineSmartHomeReader,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -248,6 +253,7 @@ export class AgentRoutineService
             calendar: this.calendar,
             shopping: this.shopping,
             inventory: this.inventory,
+            smartHome: this.smartHome,
           });
         }
       });

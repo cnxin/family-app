@@ -1,5 +1,4 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { z } from 'zod';
 import { DataSource, EntityManager } from 'typeorm';
 import {
   AGENT_ACTION_TYPES,
@@ -21,127 +20,34 @@ import {
   toPluginTransaction,
 } from '../system/plugin-facades.registry';
 import { AgentProposalToolName } from './agent.types';
+import {
+  financeSchema,
+  type FinancePayload,
+  menuSchema,
+  type MenuPayload,
+  pollSchema,
+  type PollPayload,
+  type ProposalPayload,
+  reminderSchema,
+  type ReminderPayload,
+  shoppingSchema,
+  type ShoppingPayload,
+  type SmartHomeCommandPayload,
+  smartHomeCommandProposalSchema,
+  taskSchema,
+  type TaskPayload,
+} from './agent-proposal-schemas';
 
-const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const optionalText = (max: number) => z.string().trim().max(max).optional();
-
-const taskSchema = z
-  .object({
-    title: z.string().trim().min(1).max(120),
-    note: optionalText(1000).nullable(),
-    startsOn: dateOnly,
-    recurrence: z.enum(['once', 'daily', 'weekly', 'monthly']).optional(),
-    repeatInterval: z.number().int().min(1).max(365).optional(),
-    endsOn: dateOnly.optional().nullable(),
-    defaultAssigneeId: z.string().uuid().optional().nullable(),
-    rewardPoints: z.number().int().min(0).max(10_000).optional(),
-  })
-  .strict();
-
-const reminderSchema = z
-  .object({
-    sourceModule: z.enum([
-      'menu',
-      'task',
-      'calendar',
-      'poll',
-      'maintenance',
-      'travel',
-    ]),
-    sourceId: z.string().uuid(),
-    occurrenceDate: dateOnly.optional().nullable(),
-    remindAt: z.string().datetime({ offset: true }),
-    recipientIds: z.array(z.string().uuid()).min(1).max(20),
-  })
-  .strict();
-
-const pollSchema = z
-  .object({
-    title: z.string().trim().min(1).max(120),
-    description: optionalText(1000).nullable(),
-    category: z
-      .enum(['general', 'meal', 'activity', 'movie', 'shopping'])
-      .optional(),
-    voteMode: z.enum(['single', 'multiple']).optional(),
-    maxChoices: z.number().int().min(1).max(12).optional(),
-    closesAt: z.string().datetime({ offset: true }).optional().nullable(),
-    options: z
-      .array(
-        z
-          .object({
-            label: z.string().trim().min(1).max(120),
-            description: optionalText(500).nullable(),
-          })
-          .strict(),
-      )
-      .min(2)
-      .max(12),
-  })
-  .strict();
-
-const menuSchema = z
-  .object({
-    date: dateOnly,
-    mealType: z.enum(['breakfast', 'lunch', 'dinner']),
-    items: z
-      .array(
-        z
-          .object({
-            dishId: z.string().uuid(),
-            recipeVariantId: z.string().uuid().optional(),
-            note: optionalText(200),
-          })
-          .strict(),
-      )
-      .min(1)
-      .max(12),
-  })
-  .strict();
-
-const shoppingSchema = z
-  .object({
-    date: dateOnly,
-    items: z
-      .array(
-        z
-          .object({
-            customName: z.string().trim().min(1).max(120),
-            totalQty: z.number().positive().max(99_999).optional(),
-            unit: optionalText(32),
-          })
-          .strict(),
-      )
-      .min(1)
-      .max(20),
-  })
-  .strict();
-
-const financeSchema = z
-  .object({
-    type: z.enum(['expense', 'income', 'transfer']),
-    amount: z.number().positive().max(999_999_999_999.99),
-    accountId: z.string().uuid(),
-    toAccountId: z.string().uuid().optional().nullable(),
-    categoryId: z.string().uuid().optional().nullable(),
-    title: z.string().trim().min(1).max(120),
-    note: optionalText(1000).nullable(),
-    occurredOn: dateOnly,
-  })
-  .strict();
-
-export type TaskPayload = z.infer<typeof taskSchema>;
-export type ReminderPayload = z.infer<typeof reminderSchema>;
-export type PollPayload = z.infer<typeof pollSchema>;
-export type MenuPayload = z.infer<typeof menuSchema>;
-export type ShoppingPayload = z.infer<typeof shoppingSchema>;
-export type FinancePayload = z.infer<typeof financeSchema>;
-export type ProposalPayload =
-  | TaskPayload
-  | ReminderPayload
-  | PollPayload
-  | MenuPayload
-  | ShoppingPayload
-  | FinancePayload;
+export type {
+  FinancePayload,
+  MenuPayload,
+  PollPayload,
+  ProposalPayload,
+  ReminderPayload,
+  ShoppingPayload,
+  SmartHomeCommandPayload,
+  TaskPayload,
+};
 
 export type SingleAgentProposalToolName = Exclude<
   AgentProposalToolName,
@@ -189,6 +95,7 @@ export function parsePayload(actionType: AgentActionType, value: unknown) {
     menu: menuSchema,
     shopping: shoppingSchema,
     finance: financeSchema,
+    smart_home: smartHomeCommandProposalSchema,
   }[actionType];
   const result = schema.safeParse(value);
   if (!result.success) {
@@ -313,6 +220,29 @@ export async function buildProposalPreview(
       warning: '这是家庭共享账本，确认后所有有财务权限的家庭成员均可查看。',
     };
   }
+  if (actionType === 'smart_home') {
+    const command = payload as SmartHomeCommandPayload;
+    const preview = await facades.get('smart-home').previewCommand(command, user);
+    return {
+      title: `${preview.deviceName}：${preview.actionLabel}${preview.valueLabel ? `（${preview.valueLabel}）` : ''}`,
+      summary: '确认后向 Home Assistant 发送控制指令并记入智能家居操作审计',
+      changes: [
+        { label: '目标设备', value: preview.deviceName },
+        ...(preview.room ? [{ label: '所在房间', value: preview.room }] : []),
+        {
+          label: '执行动作',
+          value: preview.valueLabel
+            ? `${preview.actionLabel}（${preview.valueLabel}）`
+            : preview.actionLabel,
+        },
+        ...(command.entityId && command.entityId !== preview.entityId
+          ? [{ label: '目标实体', value: preview.entityId }]
+          : []),
+      ],
+      targetPath: preview.targetPath,
+      warning: '确认后会立即控制家里的真实设备，请核对设备与参数无误。',
+    };
+  }
   const shopping = payload as ShoppingPayload;
   return {
     title: `${shopping.date} 购物清单`,
@@ -376,6 +306,14 @@ export async function executeProposalPayload(
       { sourceType: 'agent', sourceId: proposal.id },
     );
     return { module: 'finance', id: saved.id };
+  }
+  if (proposal.actionType === 'smart_home') {
+    const command = payload as SmartHomeCommandPayload;
+    const saved = await facades.get('smart-home').executeCommand(
+      { ...command, requestId: proposal.id },
+      user,
+    );
+    return { module: 'smart_home', id: saved.commandId };
   }
   assertCapability(user, 'manage_shopping');
   const shopping = payload as ShoppingPayload;

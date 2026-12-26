@@ -316,6 +316,63 @@ export function smartHomeActionsFor(domain: string): readonly SmartHomeAction[] 
   return (SMART_HOME_ACTIONS as Record<string, readonly SmartHomeAction[]>)[domain] ?? [];
 }
 
+/** 联动与小管家提案在主实体上额外支持的带参数动作（调温、窗帘位置、分区清扫）。 */
+const SMART_HOME_PARAMETERIZED_ACTIONS: Partial<Record<string, readonly SmartHomeAction[]>> = {
+  climate: ['set_temperature'],
+  cover: ['set_position'],
+  vacuum: ['clean_area'],
+  light: ['turn_on', 'turn_off'],
+  fan: ['turn_on', 'turn_off'],
+  humidifier: ['turn_on', 'turn_off'],
+  water_heater: ['turn_on', 'turn_off'],
+  input_boolean: ['turn_on', 'turn_off'],
+};
+
+export function smartHomeLinkActionsFor(domain: string): readonly SmartHomeAction[] {
+  const base = smartHomeActionsFor(domain);
+  const extra = SMART_HOME_PARAMETERIZED_ACTIONS[domain] ?? [];
+  return [...new Set([...base, ...extra])];
+}
+
+export const SMART_HOME_ACTION_LABELS: Record<SmartHomeAction, string> = {
+  start: '开始清扫',
+  pause: '暂停',
+  return_to_base: '回充',
+  open: '打开',
+  stop: '停',
+  close: '关上',
+  turn_on: '打开',
+  turn_off: '关掉',
+  activate: '执行',
+  mode_cool: '制冷',
+  mode_heat: '制热',
+  mode_fan_only: '送风',
+  mode_auto: '自动',
+  temperature_up: '调高 1°',
+  temperature_down: '调低 1°',
+  set_position: '调位置',
+  set_temperature: '设温度',
+  set_hvac_mode: '换模式',
+  set_fan_mode: '调风速',
+  set_swing_mode: '调摆风',
+  set_fan_speed: '调吸力',
+  clean_area: '分房间清扫',
+  select_option: '换选项',
+  set_value: '调数值',
+  press: '按一下',
+};
+
+export function formatSmartHomeActionValue(
+  action: SmartHomeAction,
+  value: string | number | string[] | null | undefined,
+): string | null {
+  if (value === null || value === undefined) return null;
+  if (Array.isArray(value)) return value.join('、');
+  if (action === 'set_temperature') return `${value}°C`;
+  if (action === 'set_position') return `${value}%`;
+  return String(value);
+}
+
 /** 一次控制。requestId 是幂等键：同一次点击重发（网络抖动、连点）只执行一次，返回第一次的结果。 */
 export const smartHomeCommandValue = z.union([
   z.string().trim().min(1).max(100),
@@ -337,7 +394,7 @@ export type SmartHomeCommandBody = z.infer<typeof smartHomeCommandBody>;
 export const smartHomeCommandStatus = z.enum(['pending', 'succeeded', 'failed']);
 
 /** 控制审计：谁、什么时候、按了什么、HA 回了什么（home-assistant-plan §6.3）。 */
-export const SMART_HOME_COMMAND_SOURCES = ['manual', 'link'] as const;
+export const SMART_HOME_COMMAND_SOURCES = ['manual', 'link', 'assistant'] as const;
 export const smartHomeCommandSource = z.enum(SMART_HOME_COMMAND_SOURCES);
 export type SmartHomeCommandSource = z.infer<typeof smartHomeCommandSource>;
 
@@ -654,6 +711,8 @@ export const smartHomeRulesSchema = z.object({
     dryer: smartHomeEntityRef.nullable(),
     /** 实体是文字状态时，变成哪个值算完成（比如「完成」）；二元传感器 on→off、数值降到 0 以下不用填 */
     doneValue: z.string().trim().max(40).nullable(),
+    /** 自动建「晾衣服」时附带的积分奖励（0 为普通家务不带积分） */
+    rewardPoints: z.number().int().min(0).max(10_000).default(0),
   }),
   vacuum: z.object({ enabled: z.boolean(), trigger: smartHomeEntityRef.nullable() }),
   filter: z.object({
@@ -661,13 +720,15 @@ export const smartHomeRulesSchema = z.object({
     trigger: smartHomeEntityRef.nullable(),
     /** 剩余低于多少（%）算低 */
     threshold: z.number().int().min(1).max(99),
+    /** 自动建「换净水器滤芯」时附带的积分奖励（0 为普通家务不带积分） */
+    rewardPoints: z.number().int().min(0).max(10_000).default(0),
   }),
 });
 export type SmartHomeRules = z.infer<typeof smartHomeRulesSchema>;
 export const DEFAULT_SMART_HOME_RULES: SmartHomeRules = {
-  laundry: { enabled: true, washer: null, dryer: null, doneValue: null },
+  laundry: { enabled: true, washer: null, dryer: null, doneValue: null, rewardPoints: 0 },
   vacuum: { enabled: true, trigger: null },
-  filter: { enabled: true, trigger: null, threshold: 10 },
+  filter: { enabled: true, trigger: null, threshold: 10, rewardPoints: 0 },
 };
 
 export const smartHomeWebhookSettingsSchema = z.object({
@@ -744,7 +805,7 @@ export const smartHomeWebhook = {
  * R1 起按设备 id 引用；targetEntityId 是那台设备当时的主实体，只做显示。
  * 同一次发生（那一天的那件家务 / 那一场日程）只跑一次；失败不影响家务和日程本身，只在家庭动态里记一句。
  */
-export const SMART_HOME_LINK_TRIGGERS = ['task_done', 'calendar_before'] as const;
+export const SMART_HOME_LINK_TRIGGERS = ['task_done', 'calendar_before', 'meal_done'] as const;
 export const smartHomeLinkTrigger = z.enum(SMART_HOME_LINK_TRIGGERS);
 export type SmartHomeLinkTrigger = z.infer<typeof smartHomeLinkTrigger>;
 export const SMART_HOME_LINK_MAX_OFFSET_MINUTES = 720;
@@ -765,6 +826,7 @@ export const smartHomeLinkSchema = z.object({
   targetDeviceId: uuid.nullable(),
   targetEntityId: smartHomeEntityId,
   action: smartHomeAction,
+  value: smartHomeCommandValue.nullable(),
   enabled: z.boolean(),
   lastRun: smartHomeLinkRunSchema.nullable(),
   createdAt: isoDateTime,
@@ -779,10 +841,16 @@ const linkFields = {
   offsetMinutes: z.number().int().min(0).max(SMART_HOME_LINK_MAX_OFFSET_MINUTES),
   targetDeviceId: uuid,
   action: smartHomeAction,
+  value: smartHomeCommandValue.nullable(),
   enabled: z.boolean(),
 };
 export const createSmartHomeLinkBody = z
-  .object({ ...linkFields, offsetMinutes: linkFields.offsetMinutes.optional(), enabled: linkFields.enabled.optional() })
+  .object({
+    ...linkFields,
+    offsetMinutes: linkFields.offsetMinutes.optional(),
+    value: linkFields.value.optional(),
+    enabled: linkFields.enabled.optional(),
+  })
   .strict();
 export type CreateSmartHomeLinkBody = z.infer<typeof createSmartHomeLinkBody>;
 export const updateSmartHomeLinkBody = z.object(linkFields).partial().strict();
@@ -808,6 +876,13 @@ export const smartHomeLinks = {
     summary: '改联动 / 开关',
     params: z.object({ id: uuid }),
     body: updateSmartHomeLinkBody,
+    response: smartHomeLinkSchema,
+  }),
+  testRun: defineEndpoint({
+    method: 'POST',
+    path: '/smart-home/links/:id/run',
+    summary: '手动试跑一条联动规则（管理员）',
+    params: z.object({ id: uuid }),
     response: smartHomeLinkSchema,
   }),
   remove: defineEndpoint({

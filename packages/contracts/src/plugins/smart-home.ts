@@ -20,6 +20,7 @@ export const smartHomeManifest = {
       reason: '洗衣机洗完建「晾衣服」任务、门锁 / 联动完成任务；留意里查今天的晾衣服是否打勾',
     },
     { plugin: 'tasks', via: 'event', uses: ['tasks.completed'], optional: true, reason: '家务打勾触发设备联动（smart-home-links.service.ts）' },
+    { plugin: 'menus', via: 'event', uses: ['menus.completed'], optional: true, reason: '厨房整餐做完触发设备联动（比如扫地机清扫餐厅厨房）' },
     { plugin: 'reminders', via: 'contract', uses: ['POST /reminders'], optional: true, reason: '滤芯到期建提醒' },
     { plugin: 'shopping', via: 'contract', uses: ['POST /shopping-items'], optional: true, reason: '耗材快用完加进购物清单' },
     { plugin: 'today', via: 'kernel', uses: ['AttentionRegistry', 'ModuleHasDataRegistry'], reason: '往今天页挂留意、向模块开关提供 hasData 判定' },
@@ -65,6 +66,28 @@ export const smartHomeManifest = {
       managerOnly: true,
     },
   ],
+  actions: [
+    {
+      id: 'smart-home.control',
+      label: '查看与控制智能家居设备',
+      keywords: ['智能家居', '家电', '设备', '扫地机', '空调', '窗帘', '场景', 'Home Assistant'],
+      deepLink: '/house/smart-home',
+      propose: {
+        toolName: 'propose_smart_home_command',
+        actionType: 'smart_home',
+        label: '智能家居控制',
+        grouped: false,
+      },
+    },
+    {
+      id: 'smart-home.settings',
+      label: '智能家居连接与联动设置',
+      keywords: ['智能家居设置', 'Home Assistant', '联动', '白名单'],
+      deepLink: '/house/smart-home/settings',
+      capability: 'manage_integrations',
+      managerOnly: true,
+    },
+  ],
   queries: [
     { id: 'smart-home.device-status', label: '设备状态', server: 'smart-home.device-status', toolName: 'get_device_status' },
   ],
@@ -73,6 +96,7 @@ export const smartHomeManifest = {
     // 控制按来源分开数：联动按的记在家庭主人名下（联动以他的名义执行），不是他本人按的
     tables: [
       { label: '智能家居（手动控制）', table: 'smart_home_commands', memberColumn: 'memberId', createdColumn: 'createdAt', where: "source = 'manual'", note: 'source = manual' },
+      { label: '智能家居（小管家控制）', table: 'smart_home_commands', memberColumn: 'memberId', createdColumn: 'createdAt', where: "source = 'assistant'", note: 'source = assistant，成员确认提案后执行' },
       { label: '智能家居（联动控制）', table: 'smart_home_commands', memberColumn: 'memberId', createdColumn: 'createdAt', where: "source = 'link'", note: 'source = link，记在家庭主人名下' },
       { label: '智能家居（HA 回报）', table: 'smart_home_events', memberColumn: null, createdColumn: 'receivedAt', where: "event <> 'ping'", note: 'HA 打来的，没有成员' },
     ],

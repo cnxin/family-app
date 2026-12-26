@@ -283,3 +283,15 @@ export function useUpdateSmartHomeLink() {
 export function useDeleteSmartHomeLink() {
   return useLinkMutation((id: string) => api<{ id: string }>(`/smart-home/links/${id}`, { method: 'DELETE' }));
 }
+
+export function useRunSmartHomeLink() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<SmartHomeLink>(`/smart-home/links/${id}/run`, { method: 'POST' }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: smartHomeLinksKey });
+      void client.invalidateQueries({ queryKey: smartHomeKeys.commands });
+      void client.invalidateQueries({ queryKey: smartHomeKeys.states });
+    },
+  });
+}

@@ -99,15 +99,31 @@ function RulesCard({ settings }: { settings: SmartHomeWebhookSettings }) {
               onChange={(value) => patch('laundry', { dryer: value })}
             />
           </div>
-          <Field label="完成时显示的状态（文字状态才要填；运行中 → 停止、剩余时间归零不用填）">
-            <Input
-              aria-label="完成时显示的状态"
-              placeholder="比如：完成"
-              maxLength={40}
-              value={rules.laundry.doneValue ?? ''}
-              onChange={(event) => patch('laundry', { doneValue: event.target.value.trim() || null })}
-            />
-          </Field>
+          <div className="grid gap-2 sm:grid-cols-[2fr_1fr]">
+            <Field label="完成时显示的状态（文字状态才要填；运行中 → 停止、剩余时间归零不用填）">
+              <Input
+                aria-label="完成时显示的状态"
+                placeholder="比如：完成"
+                maxLength={40}
+                value={rules.laundry.doneValue ?? ''}
+                onChange={(event) => patch('laundry', { doneValue: event.target.value.trim() || null })}
+              />
+            </Field>
+            <Field label="奖励积分（0 为不设）">
+              <Input
+                aria-label="晾衣服奖励积分"
+                type="number"
+                min={0}
+                max={10000}
+                value={rules.laundry.rewardPoints ?? 0}
+                onChange={(event) =>
+                  patch('laundry', {
+                    rewardPoints: Math.min(10000, Math.max(0, Math.round(Number(event.target.value) || 0))),
+                  })
+                }
+              />
+            </Field>
+          </div>
         </section>
 
         <section data-smart-home-rule="vacuum" className="flex flex-col gap-2">
@@ -130,7 +146,7 @@ function RulesCard({ settings }: { settings: SmartHomeWebhookSettings }) {
             checked={rules.filter.enabled}
             onChange={() => patch('filter', { enabled: !rules.filter.enabled })}
           />
-          <div className="grid gap-2 sm:grid-cols-[2fr_1fr]">
+          <div className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr]">
             <EntitySelect
               label="滤芯寿命"
               value={rules.filter.trigger}
@@ -146,6 +162,20 @@ function RulesCard({ settings }: { settings: SmartHomeWebhookSettings }) {
                 value={rules.filter.threshold}
                 onChange={(event) =>
                   patch('filter', { threshold: Math.min(99, Math.max(1, Math.round(Number(event.target.value) || 1))) })
+                }
+              />
+            </Field>
+            <Field label="奖励积分（0 为不设）">
+              <Input
+                aria-label="换滤芯奖励积分"
+                type="number"
+                min={0}
+                max={10000}
+                value={rules.filter.rewardPoints ?? 0}
+                onChange={(event) =>
+                  patch('filter', {
+                    rewardPoints: Math.min(10000, Math.max(0, Math.round(Number(event.target.value) || 0))),
+                  })
                 }
               />
             </Field>

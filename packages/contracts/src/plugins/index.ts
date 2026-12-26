@@ -20,6 +20,7 @@ export * from './calendar.facade';
 export * from './locations.facade';
 export * from './inventory.facade';
 export * from './menus.facade';
+export * from './menus.events';
 export * from './tasks.hooks';
 export * from './tasks.events';
 export * from './smart-home.hooks';

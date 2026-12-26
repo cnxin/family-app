@@ -170,6 +170,7 @@ export class AgentSetting {
       'propose_shopping_items',
       'propose_plan',
       'propose_finance_transaction',
+      'propose_smart_home_command',
     ],
   })
   proposalToolsEnabled: string[];

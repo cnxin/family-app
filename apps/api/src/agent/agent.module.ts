@@ -36,9 +36,11 @@ import {
   ROUTINE_CALENDAR,
   ROUTINE_INVENTORY,
   ROUTINE_SHOPPING,
+  ROUTINE_SMART_HOME,
   type RoutineCalendarReader,
   type RoutineInventoryReader,
   type RoutineShoppingReader,
+  type RoutineSmartHomeReader,
 } from './agent-routine.service';
 import { AgentProposalGroupsService } from './agent-proposal-groups.service';
 
@@ -102,6 +104,14 @@ import { AgentProposalGroupsService } from './agent-proposal-groups.service';
       inject: [PluginFacadeRegistry],
       useFactory: (facades: PluginFacadeRegistry): RoutineInventoryReader => ({
         list: (householdId) => facades.get('inventory').listStockStatus(householdId),
+      }),
+    },
+    {
+      provide: ROUTINE_SMART_HOME,
+      inject: [PluginFacadeRegistry],
+      useFactory: (facades: PluginFacadeRegistry): RoutineSmartHomeReader => ({
+        inspect: (householdId, timezone, today, now) =>
+          facades.get('smart-home').nightlyInspection(householdId, timezone, today, now),
       }),
     },
   ],

@@ -5,7 +5,17 @@ import { homeAssistantAutomations, homeAssistantRestCommand } from './smart-home
 // 生成的 YAML 已在一次性的 HA 2026.9.4 容器里真跑过：模板实体翻转触发自动化，签名与服务端算法逐字节一致。
 // 这里钉住结构，免得以后改坏。
 
-const rules = (patch: Partial<SmartHomeRules> = {}): SmartHomeRules => ({ ...DEFAULT_SMART_HOME_RULES, ...patch });
+const rules = (
+  patch: {
+    laundry?: Partial<SmartHomeRules['laundry']>;
+    vacuum?: Partial<SmartHomeRules['vacuum']>;
+    filter?: Partial<SmartHomeRules['filter']>;
+  } = {},
+): SmartHomeRules => ({
+  laundry: { ...DEFAULT_SMART_HOME_RULES.laundry, ...patch.laundry },
+  vacuum: { ...DEFAULT_SMART_HOME_RULES.vacuum, ...patch.vacuum },
+  filter: { ...DEFAULT_SMART_HOME_RULES.filter, ...patch.filter },
+});
 
 describe('homeAssistantRestCommand', () => {
   const yaml = homeAssistantRestCommand({

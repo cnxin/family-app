@@ -9,7 +9,9 @@ import { startFakeHomeAssistant } from './fake-ha.mjs';
 
 const BASE = process.env.API_URL || 'http://127.0.0.1:3100';
 const PASSWORD = process.env.SEED_ACCOUNT_PASSWORD || 'family1234';
+const MCP_KEY = process.env.AGENT_MCP_KEY || 'family-app-local-agent-mcp-key';
 const TOKEN = `ha-long-lived-${randomUUID()}`;
+const MEAL_TEST_DATE = '2099-11-15';
 
 function assert(condition, message) {
   if (!condition) throw new Error(`断言失败: ${message}`);
@@ -30,6 +32,32 @@ async function login(loginName) {
   const response = await request('/auth/login', null, 'POST', { loginName, password: PASSWORD });
   if (response.status !== 201) throw new Error(`${loginName} 登录失败 ${response.status}`);
   return response.body.data;
+}
+
+async function mcpCall(id, name, runId, args = {}) {
+  const response = await fetch(`${BASE}/internal/agent/mcp`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: `Bearer ${MCP_KEY}`,
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id,
+      method: 'tools/call',
+      params: { name, arguments: { runId, ...args } },
+    }),
+  });
+  const text = await response.text();
+  const dataLine = text.split(/\r?\n/).find((line) => line.startsWith('data: '));
+  const payload = JSON.parse(dataLine ? dataLine.slice(6) : text);
+  const contentText = payload?.result?.content?.[0]?.text;
+  return {
+    isError: payload?.result?.isError === true,
+    rawText: contentText,
+    data: !payload?.result?.isError && typeof contentText === 'string' ? JSON.parse(contentText) : null,
+  };
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -53,11 +81,13 @@ await db.connect();
 const ha = await startFakeHomeAssistant({ token: TOKEN });
 const titles = ['打扫卫生', '洗碗', '扫地（联动自激测试）', '打扫阳台', '打扫厨房'];
 const eventTitles = [];
+const cleanupConversationIds = [];
 
 try {
   const ownerSession = await login('爸爸');
   const owner = ownerSession.accessToken;
-  const member = (await login('妈妈')).accessToken;
+  const memberSession = await login('妈妈');
+  const member = memberSession.accessToken;
   const householdId = ownerSession.member.householdId;
   const [{ timezone }] = (await db.query('SELECT timezone FROM households WHERE id = $1', [householdId])).rows;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: timezone || 'Asia/Shanghai' }).format(new Date());
@@ -225,6 +255,174 @@ try {
   assert(moved.status === 200 && (await until(() => scene() === 2, 3_000)), '日程改了时间：按新时间再跑一次');
   await request(`/calendar-events/${later.id}`, owner, 'PATCH', { startsAt: new Date(Date.now() + 60 * 60_000).toISOString() });
 
+  console.log('5b. 带参数动作、手动试跑（POST /smart-home/links/:id/run）与整餐做完触发（meal_done）');
+  const acId = await add({ haDeviceId: 'dev_ac' }, { displayName: '卧室空调', area: '卧室', controllable: true, minRole: 'member' });
+  const badParamLink = await link({
+    name: '超界温度', trigger: 'meal_done', keyword: '晚餐', targetDeviceId: acId, action: 'set_temperature', value: 60,
+  });
+  assert(badParamLink.status === 400, '带参动作超界（60°C）在保存联动时就被拒');
+  const mealLink = await link({
+    name: '晚餐后调温', trigger: 'meal_done', keyword: '晚餐', targetDeviceId: acId, action: 'set_temperature', value: 25,
+  });
+  const memberTestRun = await request(`/smart-home/links/${mealLink.body.data.id}/run`, member, 'POST');
+  const manualRun = await request(`/smart-home/links/${mealLink.body.data.id}/run`, owner, 'POST');
+  const temp25Calls = () =>
+    ha.serviceCalls.filter((call) => call.domain === 'climate' && call.service === 'set_temperature' && call.data.temperature === 25);
+  assert(
+    mealLink.status === 201 &&
+      mealLink.body.data.value === 25 &&
+      memberTestRun.status === 403 &&
+      manualRun.status === 201 &&
+      manualRun.body.data.lastRun?.status === 'succeeded' &&
+      manualRun.body.data.lastRun.message.includes('手动试跑') &&
+      temp25Calls().length === 1,
+    '管理员可手动试跑带参联动（set_temperature=25°C），普通成员 403',
+  );
+  const [{ id: seedDishId }] = (
+    await db.query(`SELECT id FROM dishes WHERE "householdId" = $1 AND NOT "isArchived" LIMIT 1`, [householdId])
+  ).rows;
+  const dinnerMenu = (await request(`/menus?date=${MEAL_TEST_DATE}&mealType=dinner`, owner)).body.data;
+  const addedMenu = await request(`/menus/${dinnerMenu.id}/items`, owner, 'POST', { dishIds: [seedDishId] });
+  const menuItemId = addedMenu.body.data.items[0].id;
+  for (const nextStatus of ['accepted', 'cooking', 'done']) {
+    const step = await request(`/menu-items/${menuItemId}`, owner, 'PATCH', { status: nextStatus });
+    assert(step.status === 200, `测试菜品状态推进到 ${nextStatus}`);
+  }
+  const completedMenu = await request(`/menus/${dinnerMenu.id}/complete`, owner, 'POST');
+  assert(
+    completedMenu.status === 201 &&
+      (await until(async () => {
+        if (temp25Calls().length < 2) return false;
+        const rows = await db.query(
+          `SELECT status FROM smart_home_link_runs WHERE "linkId" = $1 AND "occurrenceKey" = $2`,
+          [mealLink.body.data.id, `meal:${dinnerMenu.id}:${MEAL_TEST_DATE}:dinner`],
+        );
+        return rows.rows[0]?.status === 'succeeded';
+      }, 3_000)),
+    '厨房整餐做完（menus.completed）自动触发 meal_done 带参联动，向 HA 发送 25°C 调温指令',
+  );
+
+  console.log('5c. 小管家智能家居查控闭环（get_device_status + propose_smart_home_command → 确认执行 → source=assistant 审计）与夜间例行巡检');
+  const conv = (await request('/agent/conversations', member, 'POST', { title: '智能家居提案黑盒' })).body.data;
+  cleanupConversationIds.push(conv.id);
+  await request('/agent/profile', member);
+  const profileRow = (
+    await db.query(`SELECT id FROM agent_member_profiles WHERE "householdId" = $1 AND "memberId" = $2`, [
+      householdId,
+      memberSession.member.id,
+    ])
+  ).rows[0];
+  const agentRunId = randomUUID();
+  await db.query(
+    `INSERT INTO agent_runs (
+       id, "householdId", "conversationId", "requestedByMemberId", "agentProfileId",
+       "clientRequestId", "runtimeKind", "runtimeVersion", "modelAlias", status,
+       "allowedTools", "authorizationExpiresAt", "startedAt"
+     ) VALUES ($1, $2, $3, $4, $5, $6, 'fake', 'sh-linkage-test', 'hermes-agent',
+       'running', $7, now() + interval '10 minutes', now())`,
+    [
+      agentRunId,
+      householdId,
+      conv.id,
+      memberSession.member.id,
+      profileRow.id,
+      `sh-linkage:${agentRunId}`,
+      JSON.stringify(['get_device_status', 'propose_smart_home_command']),
+    ],
+  );
+  const statusView = await mcpCall(1, 'get_device_status', agentRunId, {});
+  const acEntry = statusView.data?.devices?.find((d) => d.id === acId);
+  const sceneEntry = statusView.data?.devices?.find((d) => d.id === sceneId);
+  const curtainEntry = statusView.data?.devices?.find((d) => d.id === curtainId);
+  assert(
+    !statusView.isError &&
+      acEntry?.canControl === true &&
+      acEntry?.availableActions?.includes('set_temperature') &&
+      sceneEntry?.kind === 'scene' &&
+      sceneEntry?.availableActions?.includes('activate') &&
+      curtainEntry?.canControl === false,
+    'get_device_status 同时返回设备与场景，并准确标注当前成员的 canControl 与 availableActions',
+  );
+  const deniedProposal = await mcpCall(2, 'propose_smart_home_command', agentRunId, {
+    deviceId: curtainId,
+    action: 'close',
+  });
+  assert(deniedProposal.isError === true, '未开放控制的窗帘在生成提案阶段即被拒绝');
+  const temp24Calls = () =>
+    ha.serviceCalls.filter((call) => call.domain === 'climate' && call.service === 'set_temperature' && call.data.temperature === 24);
+  const createdProposal = await mcpCall(3, 'propose_smart_home_command', agentRunId, {
+    deviceId: acId,
+    action: 'set_temperature',
+    value: 24,
+  });
+  assert(
+    !createdProposal.isError &&
+      createdProposal.data?.actionType === 'smart_home' &&
+      createdProposal.data?.status === 'pending' &&
+      temp24Calls().length === 0,
+    'propose_smart_home_command 只生成待确认提案，确认前不触碰 Home Assistant 硬件',
+  );
+  const confirmedProposal = await request(
+    `/agent/proposals/${createdProposal.data.id}/confirm`,
+    member,
+    'POST',
+    { expectedVersion: createdProposal.data.version, clientRequestId: randomUUID() },
+  );
+  const assistantCommands = (await request('/smart-home/commands?source=assistant', owner)).body.data;
+  const reportAfterAssistant = await usageReport(1);
+  const assistantSection = reportAfterAssistant.split('\n## ').find((part) => part.startsWith(`${householdName}（`)) ?? '';
+  const assistantUsageLine = assistantSection.split('\n').find((row) => row.startsWith('| 智能家居（小管家控制） |'));
+  const assistantUsageCount = assistantUsageLine ? Number(assistantUsageLine.split('|').at(-3).trim()) : 0;
+  assert(
+    confirmedProposal.status === 201 &&
+      confirmedProposal.body.data.status === 'executed' &&
+      temp24Calls().length === 1 &&
+      assistantCommands.length === 1 &&
+      assistantCommands[0].source === 'assistant' &&
+      assistantCommands[0].memberName === '妈妈' &&
+      assistantUsageCount === 1,
+    '成员确认提案后执行 HA 控制并记入审计（source=assistant）与用量统计',
+  );
+
+  ha.setState('climate.bedroom_ac', 'cool', { temperature: 24 });
+  const prevAgentSetting = (
+    await db.query(`SELECT "routineNotificationsEnabled" FROM agent_settings WHERE "householdId" = $1`, [householdId])
+  ).rows[0];
+  await request('/agent/routines', owner);
+  await db.query(`UPDATE agent_settings SET "routineNotificationsEnabled" = true WHERE "householdId" = $1`, [householdId]);
+  await db.query(
+    `DELETE FROM notifications WHERE "householdId" = $1 AND type = 'agent_nightly_digest'`,
+    [householdId],
+  );
+  await db.query(
+    `UPDATE agent_routines SET enabled = true, "nextRunAt" = now() - interval '1 minute'
+      WHERE "householdId" = $1 AND kind = 'nightly_digest'`,
+    [householdId],
+  );
+  let digestBody = '';
+  const gotDigest = await until(async () => {
+    const rows = await db.query(
+      `SELECT body FROM notifications WHERE "householdId" = $1 AND type = 'agent_nightly_digest' ORDER BY "createdAt" DESC LIMIT 1`,
+      [householdId],
+    );
+    digestBody = rows.rows[0]?.body ?? '';
+    return Boolean(digestBody);
+  }, 5_000);
+  await db.query(
+    `UPDATE agent_routines SET enabled = false WHERE "householdId" = $1 AND kind = 'nightly_digest'`,
+    [householdId],
+  );
+  if (prevAgentSetting) {
+    await db.query(
+      `UPDATE agent_settings SET "routineNotificationsEnabled" = $2 WHERE "householdId" = $1`,
+      [householdId, prevAgentSetting.routineNotificationsEnabled],
+    );
+  }
+  assert(
+    gotDigest && digestBody.includes('智能家居仍在运行') && digestBody.includes('卧室空调'),
+    `小管家每晚例行汇总包含智能家居夜间巡检状态（${digestBody.replace(/\n/g, ' / ')}）`,
+  );
+
   console.log('6. HA 停掉：联动失败，日历提醒照常');
   const [{ id: momId }] = (await db.query(`SELECT id FROM members WHERE "householdId" = $1 AND role = 'member' AND "disabledAt" IS NULL LIMIT 1`, [householdId])).rows;
   await ha.stop();
@@ -266,6 +464,22 @@ try {
   console.log('\n智能家居 E4 联动黑盒全部通过');
 } finally {
   await db.query('DELETE FROM smart_home_links');
+  await db.query(
+    `DELETE FROM menu_events WHERE "menuId" IN (SELECT id FROM menus WHERE date = $1)`,
+    [MEAL_TEST_DATE],
+  );
+  await db.query(
+    `DELETE FROM menu_items WHERE "menuId" IN (SELECT id FROM menus WHERE date = $1)`,
+    [MEAL_TEST_DATE],
+  );
+  await db.query(`DELETE FROM menus WHERE date = $1`, [MEAL_TEST_DATE]);
+  if (cleanupConversationIds.length) {
+    await db.query(`DELETE FROM agent_action_proposals WHERE "conversationId" = ANY($1)`, [cleanupConversationIds]);
+    await db.query(`DELETE FROM agent_tool_events WHERE "runId" IN (SELECT id FROM agent_runs WHERE "conversationId" = ANY($1))`, [cleanupConversationIds]);
+    await db.query(`DELETE FROM agent_runs WHERE "conversationId" = ANY($1)`, [cleanupConversationIds]);
+    await db.query(`DELETE FROM agent_conversations WHERE id = ANY($1)`, [cleanupConversationIds]);
+  }
+  await db.query(`DELETE FROM notifications WHERE type = 'agent_nightly_digest'`);
   const tasks = await db.query('SELECT id FROM household_tasks WHERE title = ANY($1)', [titles]);
   if (tasks.rows.length) {
     await db.query('UPDATE household_tasks SET "isArchived" = true WHERE id = ANY($1)', [tasks.rows.map((row) => row.id)]);

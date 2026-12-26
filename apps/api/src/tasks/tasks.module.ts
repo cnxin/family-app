@@ -39,9 +39,14 @@ export class TasksLinkHooks implements OnModuleInit {
   onModuleInit() {
     this.hooks.on('smart-home.link-fired', 'tasks', async (payload, manager) => {
       if (!payload.task) return;
-      const { id, title, startsOn, note } = payload.task;
+      const { id, title, startsOn, note, rewardPoints } = payload.task;
       await this.tasks.createWithinTransaction(
-        { title, startsOn, ...(note === undefined ? {} : { note }) },
+        {
+          title,
+          startsOn,
+          ...(note === undefined ? {} : { note }),
+          ...(rewardPoints && rewardPoints > 0 ? { rewardPoints } : {}),
+        },
         payload.actor as JwtUser,
         manager,
         id,
