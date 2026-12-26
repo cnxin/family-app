@@ -279,7 +279,7 @@ try {
     '管理员可手动试跑带参联动（set_temperature=25°C），普通成员 403',
   );
   const [{ id: seedDishId }] = (
-    await db.query(`SELECT id FROM dishes WHERE "householdId" = $1 AND NOT "isArchived" LIMIT 1`, [householdId])
+    await db.query(`SELECT id FROM dishes WHERE "householdId" = $1 AND "isActive" = true LIMIT 1`, [householdId])
   ).rows;
   const dinnerMenu = (await request(`/menus?date=${MEAL_TEST_DATE}&mealType=dinner`, owner)).body.data;
   const addedMenu = await request(`/menus/${dinnerMenu.id}/items`, owner, 'POST', { dishIds: [seedDishId] });
@@ -385,6 +385,10 @@ try {
   );
 
   ha.setState('climate.bedroom_ac', 'cool', { temperature: 24 });
+  await until(async () => {
+    const states = (await request('/smart-home/states', owner)).body.data.devices;
+    return states.find((d) => d.id === acId)?.primary?.state === 'cool';
+  }, 3_000);
   const prevAgentSetting = (
     await db.query(`SELECT "routineNotificationsEnabled" FROM agent_settings WHERE "householdId" = $1`, [householdId])
   ).rows[0];
@@ -474,8 +478,15 @@ try {
   );
   await db.query(`DELETE FROM menus WHERE date = $1`, [MEAL_TEST_DATE]);
   if (cleanupConversationIds.length) {
-    await db.query(`DELETE FROM agent_action_proposals WHERE "conversationId" = ANY($1)`, [cleanupConversationIds]);
-    await db.query(`DELETE FROM agent_tool_events WHERE "runId" IN (SELECT id FROM agent_runs WHERE "conversationId" = ANY($1))`, [cleanupConversationIds]);
+    await db.query(
+      `DELETE FROM agent_action_proposals WHERE "runId" IN (SELECT id FROM agent_runs WHERE "conversationId" = ANY($1))`,
+      [cleanupConversationIds],
+    );
+    await db.query(
+      `DELETE FROM agent_tool_events WHERE "runId" IN (SELECT id FROM agent_runs WHERE "conversationId" = ANY($1))`,
+      [cleanupConversationIds],
+    );
+    await db.query(`DELETE FROM agent_messages WHERE "conversationId" = ANY($1)`, [cleanupConversationIds]);
     await db.query(`DELETE FROM agent_runs WHERE "conversationId" = ANY($1)`, [cleanupConversationIds]);
     await db.query(`DELETE FROM agent_conversations WHERE id = ANY($1)`, [cleanupConversationIds]);
   }
