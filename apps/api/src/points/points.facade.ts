@@ -1,7 +1,14 @@
 import type { PointsFacade } from '@family/contracts';
 import { addDays, householdToday, startOfHouseholdDay } from '@family/shared';
 import { DataSource, In } from 'typeorm';
-import { Household, Member, PointsAccount, PointsLedger, RewardRedemption } from '../entities';
+import {
+  Household,
+  Member,
+  PointsAccount,
+  PointsLedger,
+  RewardRedemption,
+  TaskPointsApproval,
+} from '../entities';
 
 /** 家庭时区里这一周的周一（YYYY-MM-DD）。 */
 function mondayOf(today: string) {
@@ -52,6 +59,14 @@ export function pointsFacade(db: DataSource): PointsFacade {
             take: 20,
           })
         : [];
+      const pendingTasks = ids.length
+        ? await db.getRepository(TaskPointsApproval).find({
+            where: { householdId: actor.householdId, status: 'pending', memberId: In(ids) },
+            relations: { member: true },
+            order: { createdAt: 'ASC' },
+            take: 20,
+          })
+        : [];
       return {
         weekStart,
         members: active
@@ -69,6 +84,15 @@ export function pointsFacade(db: DataSource): PointsFacade {
           rewardName: redemption.rewardName,
           cost: Number(redemption.cost),
           requestedAt: redemption.createdAt.toISOString(),
+        })),
+        pendingTaskApprovals: pendingTasks.map((approval) => ({
+          id: approval.id,
+          memberId: approval.memberId,
+          memberName: approval.member?.name ?? '',
+          taskTitle: approval.taskTitle,
+          rewardPoints: Number(approval.rewardPoints),
+          dueDate: approval.dueDate,
+          submittedAt: approval.createdAt.toISOString(),
         })),
       };
     },

@@ -11,21 +11,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ToolRegistry, providerQuirks, supportsVisionModel, toJsonSchema, type ModelEvent } from '@family/agent-core';
 import {
-  AGENT_PROVIDER_KINDS,
-  AGENT_PROVIDER_PRESETS,
-  AGENT_MEMORY_TOOLS,
-  AGENT_PROPOSAL_TOOLS,
-  AGENT_READ_TOOLS,
-  agentToolAliases,
-  defaultProposalToolName,
-  defaultQueryToolName,
-  pluginProposals,
-  proposalToolName,
-  queryToolName,
-  supportsProviderVisionModel,
-  type AgentMemoryToolName,
-  type AgentProposalToolName,
-  type AgentReadToolName,
+  AGENT_MEMORY_TOOLS, AGENT_PROPOSAL_TOOLS, AGENT_PROVIDER_KINDS, AGENT_PROVIDER_PRESETS, AGENT_READ_TOOLS,
+  agentToolAliases, defaultProposalToolName, defaultQueryToolName, pluginProposals, proposalToolName, queryToolName,
+  supportsProviderVisionModel, type AgentMemoryToolName, type AgentProposalToolName, type AgentReadToolName,
 } from '@family/contracts';
 import { getMetadataArgsStorage } from 'typeorm';
 import { AgentMcpController } from '../src/agent/agent-mcp.controller';
@@ -263,6 +251,7 @@ void (async () => {
           weekStart: '2026-10-05',
           members: [{ memberId: 'm1', name: memberId ? '只看一人' : '妈妈', balance: 120, earnedThisWeek: 30 }],
           pendingRedemptions: [{ id: 'x', memberId: 'm1', memberName: '妈妈', rewardName: '看电影', cost: 100, requestedAt: '2026-10-09T00:00:00.000Z' }],
+          pendingTaskApprovals: [{ id: 'ta1', memberId: 'm1', memberName: '妈妈', taskTitle: '洗碗', rewardPoints: 15, dueDate: '2026-10-09', submittedAt: '2026-10-09T01:00:00.000Z' }],
         }),
       },
       guests: {
@@ -284,9 +273,8 @@ void (async () => {
     assert.deepEqual((await tools.invoke('get_polls', ctx, {})).result, [
       { title: '周末去哪（open）', status: 'open', closesAt: null, totalVoters: 2, voted: false, options: [{ label: '公园', votes: 2 }, { label: '商场', votes: 0 }], targetPath: '/schedule/polls?pollId=p1' },
     ]);
-    const points = (await tools.invoke('get_points_summary', ctx, {})).result as { members: { balance: number }[]; pendingRedemptions: { reward: string }[] };
-    assert.equal(points.members[0].balance, 120);
-    assert.equal(points.pendingRedemptions[0].reward, '看电影');
+    const points = (await tools.invoke('get_points_summary', ctx, {})).result as { members: { balance: number }[]; pendingRedemptions: { reward: string }[]; pendingTaskApprovals: { task: string }[] };
+    assert.deepEqual([points.members[0].balance, points.pendingRedemptions[0].reward, points.pendingTaskApprovals[0].task], [120, '看电影', '洗碗']);
     const visits = (await tools.invoke('get_upcoming_visits', ctx, {})).result as { title: string; menuPlanned: boolean }[];
     assert.deepEqual(visits.map((visit) => [visit.title, visit.menuPlanned]), [['外婆来（14 天内）', false]]);
     await assert.rejects(tools.invoke('get_upcoming_visits', ctx, { days: 61 }));
@@ -338,6 +326,18 @@ void (async () => {
     assert.equal(second[0].type === 'text_delta' && second[0].text, step.kind === 'tool' ? step.render(result) : '');
     const closed = await collect({ messages: [{ role: 'user', content: '今天吃什么' }], tools: [] });
     assert.deepEqual(closed.map((event) => event.type), ['text_delta', 'done']);
+    const taskStep = fakeAgentScript('帮我新增任务：2026-12-28 每天洗碗 15积分', () => true);
+    assert.equal(taskStep.kind, 'tool');
+    if (taskStep.kind === 'tool') {
+      assert.equal(taskStep.tool, 'propose_task');
+      assert.deepEqual(taskStep.args, { title: '洗碗', startsOn: '2026-12-28', recurrence: 'daily', rewardPoints: 15 });
+    }
+    const ptsStep = fakeAgentScript('家里现在有多少积分', () => true);
+    assert.equal(ptsStep.kind, 'tool');
+    if (ptsStep.kind === 'tool') {
+      assert.equal(ptsStep.tool, 'get_points_summary');
+      assert.match(ptsStep.render({ members: [{ name: '妈妈', balance: 80, earnedThisWeek: 15 }], pendingRedemptions: [], pendingTaskApprovals: [{ member: '妈妈', task: '洗碗', rewardPoints: 15 }] }), /待确认任务积分 1 笔：妈妈完成「洗碗」\(\+15\)/);
+    }
   });
 
   console.log('云端档服务商（J4.3）');

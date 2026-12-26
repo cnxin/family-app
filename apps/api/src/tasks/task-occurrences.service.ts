@@ -10,7 +10,12 @@ import { DataSource, Repository } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
 import { EventBus } from '../events/event-bus';
 import { HouseholdTask, HouseholdTaskInstance, Notification } from '../entities';
-import { isHouseholdManager, parseDateOnly, taskOccursOn } from '@family/shared';
+import {
+  isHouseholdManager,
+  normalizedText,
+  parseDateOnly,
+  taskOccursOn,
+} from '@family/shared';
 import { type UpdateTaskInstanceBody } from '@family/contracts';
 import { presentOccurrence } from './tasks.helpers';
 import { TasksService } from './tasks.service';
@@ -99,6 +104,11 @@ export class TaskOccurrencesService {
         });
       }
       if (assignmentProvided) instance.assigneeId = assignee?.id ?? null;
+      if (Object.prototype.hasOwnProperty.call(dto, 'proofImageUrl')) {
+        instance.proofImageUrl = normalizedText(dto.proofImageUrl);
+      } else if (dto.status === 'pending') {
+        instance.proofImageUrl = null;
+      }
       if (dto.status !== undefined) {
         instance.status = dto.status;
         instance.resolvedAt = dto.status === 'pending' ? null : new Date();
@@ -121,6 +131,7 @@ export class TaskOccurrencesService {
             title: task.title,
             rewardPoints: task.rewardPoints,
             requiresPointsApproval: task.requiresPointsApproval,
+            proofImageUrl: instance.proofImageUrl,
             memberId: instance.assigneeId ?? user.memberId,
             completedAt: instance.resolvedAt!,
             actor: user,

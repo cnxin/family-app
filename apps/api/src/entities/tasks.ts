@@ -203,6 +203,9 @@ export class HouseholdTaskInstance {
   @Column({ type: 'varchar', length: 24, nullable: true })
   pointsApprovalStatus: TaskPointsApprovalState | null;
 
+  @Column({ type: 'varchar', length: 2000, nullable: true })
+  proofImageUrl: string | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

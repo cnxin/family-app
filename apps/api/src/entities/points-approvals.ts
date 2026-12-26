@@ -104,6 +104,9 @@ export class TaskPointsApproval {
   @Column({ type: 'varchar', length: 180 })
   submissionIdempotencyKey: string;
 
+  @Column({ type: 'varchar', length: 2000, nullable: true })
+  proofImageUrl: string | null;
+
   @ManyToOne(() => PointsLedger, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({
     name: 'creditLedgerId',

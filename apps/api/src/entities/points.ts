@@ -190,6 +190,11 @@ export class PointsLedger {
 
 @Entity('rewards')
 @Check('CHK_rewards_cost', `"cost" >= 1 AND "cost" <= 1000000`)
+@Check('CHK_rewards_stock', `"stock" IS NULL OR "stock" >= 0`)
+@Check(
+  'CHK_rewards_weekly_limit',
+  `"weeklyLimitPerMember" IS NULL OR ("weeklyLimitPerMember" >= 1 AND "weeklyLimitPerMember" <= 100)`,
+)
 @Unique('UQ_rewards_household_name', ['householdId', 'name'])
 @Index('IDX_rewards_household_active', ['householdId', 'isActive', 'createdAt'])
 export class Reward {
@@ -217,6 +222,12 @@ export class Reward {
 
   @Column({ type: 'int' })
   cost: number;
+
+  @Column({ type: 'int', nullable: true })
+  stock: number | null;
+
+  @Column({ type: 'int', nullable: true })
+  weeklyLimitPerMember: number | null;
 
   @Column({ default: true })
   isActive: boolean;

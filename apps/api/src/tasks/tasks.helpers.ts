@@ -84,6 +84,7 @@ export function presentOccurrence(
       canManageTask || assigneeId == null || assigneeId === user.memberId,
     pointsAwarded: Boolean(instance?.pointsLedgerId),
     pointsApprovalStatus: instance?.pointsApprovalStatus ?? null,
+    proofImageUrl: instance?.proofImageUrl ?? null,
     task: {
       id: task.id,
       title: task.title,

@@ -6,7 +6,6 @@ import type {
   Reward,
   RewardRedemption,
   RewardRedemptionStatus,
-  TaskPointsApproval,
 } from '@family/contracts';
 import {
   shiftDays,
@@ -27,6 +26,7 @@ import { useAuth } from '../lib/auth';
 import { useHouseholdToday } from '../lib/use-household-today';
 import { pushToast } from '../lib/toast';
 import { AdjustmentForm, RewardForm } from '../components/reward-form';
+import { PointsAskDialog, type PointsAsk } from '../components/points-ask-dialog';
 import { PointsTaskForm } from '../components/points-task-form';
 import { PointsTasksSection } from '../components/points-tasks';
 import {
@@ -37,16 +37,10 @@ import {
 } from '../components/points-lists';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
-import { Button, Dialog, Page, Panel, Segmented } from '../components/ui';
+import { Button, Page, Panel, Segmented } from '../components/ui';
 
 type Mode = 'rewards' | 'tasks' | 'redemptions' | 'ledger';
 type RedemptionFilter = 'all' | RewardRedemptionStatus;
-type Ask =
-  | { kind: 'redeem'; reward: Reward }
-  | { kind: 'approve' | 'reject' | 'cancel' | 'reverse-redemption'; redemption: RewardRedemption }
-  | { kind: 'approve-task'; approval: TaskPointsApproval }
-  | { kind: 'reject-task'; approval: TaskPointsApproval }
-  | { kind: 'reverse-ledger'; entry: PointsLedger };
 
 const NO_REWARDS: Reward[] = [];
 const NO_REDEMPTIONS: RewardRedemption[] = [];
@@ -82,7 +76,7 @@ export function PointsPage() {
   const [rewardForm, setRewardForm] = useState<Reward | 'new' | null>(null);
   const [taskForm, setTaskForm] = useState<HouseholdTask | 'new' | null>(null);
   const [adjustOpen, setAdjustOpen] = useState(false);
-  const [ask, setAsk] = useState<Ask | null>(null);
+  const [ask, setAsk] = useState<PointsAsk | null>(null);
   const [consumed, setConsumed] = useState<string | null>(null);
 
   // 通知或留意卡带 ?redemptionId= 或 ?taskApprovalId= 过来，直接切到对应标签页
@@ -116,19 +110,20 @@ export function PointsPage() {
     reverseRedemption.isPending ||
     reverseLedger.isPending;
 
-  const copy = askCopy(ask, accountRows, balance);
-
-  function confirm() {
+  function confirm(note: string | null) {
     if (!ask) return;
     const done = (text: string) => () => {
       setAsk(null);
       pushToast(text, undefined, 'success');
     };
     if (ask.kind === 'redeem') {
-      redeem.mutate({ rewardId: ask.reward.id }, { onSuccess: done(`已申请兑换「${ask.reward.name}」，等确认`) });
+      redeem.mutate(
+        { rewardId: ask.reward.id, note },
+        { onSuccess: done(`已申请兑换「${ask.reward.name}」，等确认`) },
+      );
     } else if (ask.kind === 'approve' || ask.kind === 'reject') {
       decide.mutate(
-        { id: ask.redemption.id, decision: ask.kind === 'approve' ? 'approve' : 'reject' },
+        { id: ask.redemption.id, decision: ask.kind === 'approve' ? 'approve' : 'reject', note },
         { onSuccess: done(ask.kind === 'approve' ? '兑换已确认' : '已拒绝并退回积分') },
       );
     } else if (ask.kind === 'approve-task' || ask.kind === 'reject-task') {
@@ -136,6 +131,7 @@ export function PointsPage() {
         {
           id: ask.approval.id,
           decision: ask.kind === 'approve-task' ? 'approve' : 'reject',
+          note,
         },
         {
           onSuccess: done(
@@ -146,11 +142,14 @@ export function PointsPage() {
         },
       );
     } else if (ask.kind === 'cancel') {
-      cancel.mutate({ id: ask.redemption.id }, { onSuccess: done('兑换已取消，积分退回') });
+      cancel.mutate({ id: ask.redemption.id, note }, { onSuccess: done('兑换已取消，积分退回') });
     } else if (ask.kind === 'reverse-redemption') {
-      reverseRedemption.mutate({ id: ask.redemption.id }, { onSuccess: done('兑换已撤销，积分退回') });
+      reverseRedemption.mutate(
+        { id: ask.redemption.id, note },
+        { onSuccess: done('兑换已撤销，积分退回') },
+      );
     } else if (ask.kind === 'reverse-ledger') {
-      reverseLedger.mutate({ id: ask.entry.id }, { onSuccess: done('已写入反向流水') });
+      reverseLedger.mutate({ id: ask.entry.id, note }, { onSuccess: done('已写入反向流水') });
     }
   }
 
@@ -293,92 +292,15 @@ export function PointsPage() {
       ) : null}
 
       {ask ? (
-        <Dialog
-          title={copy.title}
+        <PointsAskDialog
+          ask={ask}
+          accounts={accountRows}
+          myBalance={balance}
+          busy={busy}
           onClose={() => setAsk(null)}
-          maxWidth={420}
-          footer={
-            <div className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={() => setAsk(null)}>
-                再想想
-              </Button>
-              <Button
-                className={'flex-1 ' + (copy.destructive ? 'bg-danger text-on-danger hover:brightness-110' : '')}
-                disabled={busy}
-                onClick={confirm}
-              >
-                {busy ? '处理中…' : copy.confirmLabel}
-              </Button>
-            </div>
-          }
-        >
-          <p className="text-sm leading-relaxed text-ink-soft">{copy.message}</p>
-        </Dialog>
+          onConfirm={confirm}
+        />
       ) : null}
     </Page>
   );
-}
-
-/** 每种确认都把「预计积分变化」算给人看——这是旧客户端里最值得保留的一处体贴。 */
-function askCopy(
-  ask: Ask | null,
-  accounts: { memberId: string; balance: number }[],
-  myBalance: number,
-) {
-  if (!ask) return { title: '', message: '', confirmLabel: '确认', destructive: false };
-  if (ask.kind === 'redeem') {
-    return {
-      title: `兑换「${ask.reward.name}」？`,
-      message: `预计积分变化：${myBalance} - ${ask.reward.cost} = ${myBalance - ask.reward.cost}。提交后先扣分，没通过会自动退回。`,
-      confirmLabel: '确认兑换',
-      destructive: false,
-    };
-  }
-  if (ask.kind === 'approve') {
-    return {
-      title: '确认这笔兑换？',
-      message: `「${ask.redemption.rewardName}」在申请时已经扣了 ${ask.redemption.cost} 分，确认后进入已完成，不会再扣。`,
-      confirmLabel: '确认通过',
-      destructive: false,
-    };
-  }
-  if (ask.kind === 'approve-task') {
-    const before = accounts.find((one) => one.memberId === ask.approval.memberId)?.balance ?? 0;
-    return {
-      title: '确认发放任务积分？',
-      message: `确认 ${ask.approval.member.name} 已完成「${ask.approval.taskTitle}」？预计积分变化：${before} + ${ask.approval.rewardPoints} = ${before + ask.approval.rewardPoints}。`,
-      confirmLabel: '确认发放',
-      destructive: false,
-    };
-  }
-  if (ask.kind === 'reject-task') {
-    return {
-      title: '退回这笔任务积分？',
-      message: `「${ask.approval.taskTitle}」会退回待办状态且暂不发分，${ask.approval.member.name} 完成后可以再次打卡提交。`,
-      confirmLabel: '退回重做',
-      destructive: true,
-    };
-  }
-  if (ask.kind === 'reverse-ledger') {
-    const before = accounts.find((one) => one.memberId === ask.entry.memberId)?.balance ?? 0;
-    const delta = -ask.entry.delta;
-    return {
-      title: '撤销这笔积分流水？',
-      message: `会写一条反向流水。预计积分变化：${before} ${delta >= 0 ? '+' : '-'} ${Math.abs(delta)} = ${before + delta}，原流水永久保留。`,
-      confirmLabel: '确认撤销',
-      destructive: true,
-    };
-  }
-  const before = accounts.find((one) => one.memberId === ask.redemption.memberId)?.balance ?? 0;
-  return {
-    title:
-      ask.kind === 'reject'
-        ? '拒绝这笔兑换？'
-        : ask.kind === 'cancel'
-          ? '取消这笔兑换？'
-          : '撤销已确认的兑换？',
-    message: `会写反向流水并退回积分。预计变化：${before} + ${ask.redemption.cost} = ${before + ask.redemption.cost}，历史记录不删。`,
-    confirmLabel: ask.kind === 'reject' ? '拒绝并退回' : '撤销并退回',
-    destructive: true,
-  };
 }

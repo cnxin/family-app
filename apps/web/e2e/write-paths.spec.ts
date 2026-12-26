@@ -327,25 +327,38 @@ test('积分：新增奖励、申请兑换、确认、撤销', async ({ page, re
   }
 });
 
-test('积分：奖励配图上传与积分任务打卡审批发分', async ({ page, request }) => {
+test('积分：奖励配图限额、积分任务拍照打卡审批与管理员自做免审', async ({ page, request }) => {
   const api = apiClient(request);
+  const momApi = apiClient(request, '妈妈');
+  const today = householdToday('Asia/Shanghai');
   const rewardName = stamp('e2e配图奖励');
   const taskTitle = stamp('e2e积分任务');
+  const selfTaskTitle = stamp('e2e自做免审');
   const tinyPng = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
     'base64',
   );
   let rewardId: string | null = null;
   let taskId: string | null = null;
+  const selfTask = await api.post<{ id: string }>('/tasks', {
+    title: selfTaskTitle,
+    startsOn: today,
+    recurrence: 'once',
+    defaultAssigneeId: api.memberId,
+    rewardPoints: 12,
+    requiresPointsApproval: true,
+  });
 
   try {
     await page.goto('/house/points');
 
-    // 1. 新建带配图的奖励
+    // 1. 新建带配图、库存上限与每人每周限兑的奖励
     await page.getByRole('button', { name: '+ 新增奖励' }).click();
     const rewardDialog = page.getByRole('dialog', { name: '新增奖励' });
     await rewardDialog.getByPlaceholder('比如：选一次周末电影').fill(rewardName);
     await rewardDialog.getByLabel('需要多少积分').fill('15');
+    await rewardDialog.getByLabel('剩余库存（选填）').fill('2');
+    await rewardDialog.getByLabel('每人每周限兑（选填）').fill('1');
     const uploaded = waitFor(page, 'POST', /\/upload$/);
     await rewardDialog.getByLabel('选择奖励图片').setInputFiles({
       name: 'reward.png',
@@ -358,14 +371,18 @@ test('积分：奖励配图上传与积分任务打卡审批发分', async ({ pa
     const rewardRes = await createdReward;
     expect(rewardRes.status(), await rewardRes.text()).toBe(201);
     rewardId = ((await rewardRes.json()) as { data: { id: string } }).data.id;
-    await expect(page.getByRole('article', { name: rewardName }).locator('img')).toBeVisible();
+    const rewardCard = page.getByRole('article', { name: rewardName });
+    await expect(rewardCard.locator('img')).toBeVisible();
+    await expect(rewardCard.getByText('剩 2 份')).toBeVisible();
+    await expect(rewardCard.getByText('每周限兑 1 次')).toBeVisible();
 
-    // 2. 新建积分任务 -> 打卡进入待确认 -> 管理员确认发放积分
+    // 2. 新建分配给妈妈的积分任务 -> 拍照打卡进入待确认 -> 管理员查看凭证并填备注确认发放
     await page.getByRole('button', { name: '+ 新增积分任务' }).click();
     const taskDialog = page.getByRole('dialog', { name: '新增积分任务' });
     await taskDialog.getByPlaceholder('比如：倒垃圾、洗碗、整理玩具').fill(taskTitle);
     await taskDialog.getByLabel('奖励多少积分').fill('15');
     await taskDialog.getByRole('button', { name: '只做一次' }).click();
+    await taskDialog.getByLabel('谁来做').selectOption(momApi.memberId);
     const createdTask = waitFor(page, 'POST', /\/tasks$/);
     await taskDialog.getByRole('button', { name: '保存积分任务' }).click();
     const taskRes = await createdTask;
@@ -373,20 +390,40 @@ test('积分：奖励配图上传与积分任务打卡审批发分', async ({ pa
     taskId = ((await taskRes.json()) as { data: { id: string } }).data.id;
 
     await page.getByRole('tab', { name: /^积分任务/ }).click();
+    await expect(page.getByRole('button', { name: /^今日（/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^未来两周（/ })).toBeVisible();
+
+    // 管理员本人打卡自己的积分任务：自动免审直接到账
+    const selfChecked = waitFor(page, 'PATCH', /\/tasks\/[^/]+\/instances\/\d{4}-\d{2}-\d{2}$/);
+    await page.getByRole('checkbox', { name: `打卡${selfTaskTitle}` }).click();
+    expect((await selfChecked).status()).toBe(200);
+    await expect(page.getByText('已发 +12 分').first()).toBeVisible();
+
+    // 成员任务拍照打卡：进入待确认并附上凭证缩略图
+    const proofUploaded = waitFor(page, 'POST', /\/upload$/);
     const checked = waitFor(page, 'PATCH', /\/tasks\/[^/]+\/instances\/\d{4}-\d{2}-\d{2}$/);
-    await page.getByRole('checkbox', { name: `打卡${taskTitle}` }).click();
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: `拍照打卡${taskTitle}` }).click();
+    await (await chooserPromise).setFiles({
+      name: 'proof.png',
+      mimeType: 'image/png',
+      buffer: tinyPng,
+    });
+    expect((await proofUploaded).status()).toBe(201);
     expect((await checked).status()).toBe(200);
+    await expect(page.getByRole('button', { name: `查看${taskTitle}打卡照片` })).toBeVisible();
     await expect(page.getByText('待确认 +15 分').first()).toBeVisible();
 
     await page.getByRole('button', { name: `确认发放${taskTitle}积分` }).click();
+    const approveDialog = page.getByRole('dialog', { name: '确认发放任务积分？' });
+    await expect(approveDialog.getByAltText('任务打卡凭证')).toBeVisible();
+    await approveDialog.getByLabel('鼓励或备注（选填）').fill('收拾得很干净');
     const approved = waitFor(page, 'POST', /\/task-points-approvals\/[^/]+\/decision$/);
-    await page
-      .getByRole('dialog', { name: '确认发放任务积分？' })
-      .getByRole('button', { name: '确认发放' })
-      .click();
+    await approveDialog.getByRole('button', { name: '确认发放' }).click();
     expect((await approved).status()).toBe(201);
     await expect(page.getByText('已发 +15 分').first()).toBeVisible();
   } finally {
+    await api.delete(`/tasks/${selfTask.id}`);
     if (taskId) await api.delete(`/tasks/${taskId}`);
     if (rewardId) await api.patch(`/rewards/${rewardId}`, { isActive: false });
   }
