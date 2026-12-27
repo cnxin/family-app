@@ -38,6 +38,10 @@ export default defineConfig({
         changeOrigin: true,
         ...(stripPrefix ? { rewrite: (path: string) => path.replace(/^\/api/, '') } : {}),
       },
+      '/uploads': {
+        target: apiOrigin,
+        changeOrigin: true,
+      },
     },
   },
 });

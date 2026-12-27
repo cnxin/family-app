@@ -4,7 +4,7 @@
 > 用途：重构迁移时逐条对照；`--check` 模式在 CI 里保证清单与代码一致。
 > 权限列只反映装饰器（`@Public` / `@RequireCapabilities`）；标"登录"的端点仍可能在 Service 内部用 `assertCapability` 或角色判断做二次校验。
 
-共 362 个端点（POST 144 / GET 120 / PATCH 50 / DELETE 36 / PUT 12），公开端点 31 个，已定义契约 362 个。
+共 363 个端点（POST 144 / GET 120 / PATCH 51 / DELETE 36 / PUT 12），公开端点 31 个，已定义契约 363 个。
 
 | 模块 | 端点数 | 已有契约 |
 | --- | ---: | ---: |
@@ -22,7 +22,7 @@
 | households | 1 | 1 |
 | inventory | 14 | 14 |
 | knowledge | 8 | 8 |
-| locations | 17 | 17 |
+| locations | 18 | 18 |
 | media | 32 | 32 |
 | memories | 8 | 8 |
 | menus | 15 | 15 |
@@ -286,7 +286,7 @@
 | GET | `/knowledge-articles/:id/revisions` | `KnowledgeController.revisions` | 登录 | ✓ | `apps/api/src/knowledge/knowledge.controller.ts` |
 | POST | `/knowledge-articles/:id/revisions/:version/restore` | `KnowledgeController.restoreRevision` | 登录 | ✓ | `apps/api/src/knowledge/knowledge.controller.ts` |
 
-## locations（17）
+## locations（18）
 
 | 方法 | 路径 | 处理函数 | 权限 | 契约 | 文件 |
 | --- | --- | --- | --- | :-: | --- |
@@ -297,6 +297,7 @@
 | POST | `/locations/:id/archive` | `LocationsController.archive` | 登录 | ✓ | `apps/api/src/locations/locations.module.ts` |
 | GET | `/locations/:id/contents` | `LocationsController.contents` | 登录 | ✓ | `apps/api/src/locations/locations.module.ts` |
 | POST | `/locations/:id/merge` | `LocationsController.merge` | 登录 | ✓ | `apps/api/src/locations/locations.module.ts` |
+| PATCH | `/locations/:id/photo` | `LocationsController.setPhoto` | 登录 | ✓ | `apps/api/src/locations/locations.module.ts` |
 | PATCH | `/locations/:id/shape` | `LocationsController.setShape` | 登录 | ✓ | `apps/api/src/locations/locations.module.ts` |
 | POST | `/locations/:id/split` | `LocationsController.split` | 登录 | ✓ | `apps/api/src/locations/locations.module.ts` |
 | GET | `/locations/find` | `LocationsController.find` | 登录 | ✓ | `apps/api/src/locations/locations.module.ts` |

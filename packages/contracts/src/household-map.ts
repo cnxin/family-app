@@ -104,6 +104,7 @@ export const householdMapExportSchema = z.object({
       kind: z.enum(['room', 'zone', 'container', 'slot']),
       name: z.string(),
       pathLabel: z.string(),
+      imageUrl: z.string().nullable(),
       mapShape: mapShapeSchema.nullable(),
       archivedAt: isoDateTime.nullable(),
     }),

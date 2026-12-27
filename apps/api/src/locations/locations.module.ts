@@ -5,6 +5,7 @@ import {
   createStorageLocationBody,
   itemLocationQuery,
   mergeLocationBody,
+  setLocationPhotoBody,
   setLocationShapeBody,
   splitLocationBody,
   storageLocationSearchQuery,
@@ -13,6 +14,7 @@ import {
   uuid,
   type CreateStorageLocationBody,
   type MergeLocationBody,
+  type SetLocationPhotoBody,
   type SetLocationShapeBody,
   type SplitLocationBody,
   type UpdateStorageLocationBody,
@@ -80,6 +82,15 @@ export class LocationsController {
     @CurrentUser() user: JwtUser,
   ) {
     return this.locations.setShape(id, body, user);
+  }
+
+  @Patch(':id/photo')
+  setPhoto(
+    @ZodParam('id', uuid) id: string,
+    @ZodBody(setLocationPhotoBody) body: SetLocationPhotoBody,
+    @CurrentUser() user: JwtUser,
+  ) {
+    return this.locations.setPhoto(id, body, user);
   }
 
   @Post(':id/split')

@@ -19,6 +19,16 @@ export const UNSORTED_LOCATION_NAME = '未整理';
 
 const locationName = z.string().trim().min(1).max(40);
 
+export const storageLocationImageUrl = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2000)
+  .refine(
+    (value) => /^(\/uploads\/[A-Za-z0-9._-]+|https?:\/\/\S+)$/i.test(value),
+    { message: '图片地址必须是上传图片或 HTTP/HTTPS 链接' },
+  );
+
 export const storageLocationSchema = z.object({
   id: uuid,
   parentId: uuid.nullable(),
@@ -27,6 +37,8 @@ export const storageLocationSchema = z.object({
   icon: z.string().nullable(),
   sortOrder: z.number().int(),
   note: z.string().nullable(),
+  /** I4 柜内实拍照片（柜子 / 区域 / 层格支持；房间与系统节点为 null） */
+  imageUrl: z.string().nullable(),
   /** 在家庭地图上的形状；层格（slot）不上图，永远是 null */
   mapShape: mapShapeSchema.nullable(),
   /** 'unsorted' = 系统节点「未整理」（不能改名、移动、归档、删除） */
@@ -60,10 +72,11 @@ export const createStorageLocationBody = z.object({
   /** 家具类型（地图编辑器 v2：收纳类家具就是带类型的柜子）；null = 自定义柜子 / 普通位置 */
   icon: mapStorageFurnitureSchema.nullish(),
   note: z.string().trim().max(500).nullish(),
+  imageUrl: storageLocationImageUrl.nullish(),
 }).strict();
 export type CreateStorageLocationBody = z.infer<typeof createStorageLocationBody>;
 
-/** 管理员：改名、换图标 / 备注、排序、挪到别的上级（整棵子树一起挪，深度仍不超过 3） */
+/** 管理员：改名、换图标 / 备注 / 实拍照片、排序、挪到别的上级（整棵子树一起挪，深度仍不超过 3） */
 export const updateStorageLocationBody = z.object({
   parentId: uuid.nullish(),
   kind: storageLocationKind.optional(),
@@ -71,6 +84,7 @@ export const updateStorageLocationBody = z.object({
   /** 家具类型（地图编辑器 v2：收纳类家具就是带类型的柜子）；null = 自定义柜子 / 普通位置 */
   icon: mapStorageFurnitureSchema.nullish(),
   note: z.string().trim().max(500).nullish(),
+  imageUrl: storageLocationImageUrl.nullish(),
   sortOrder: z.number().int().min(0).max(9999).optional(),
 }).strict();
 export type UpdateStorageLocationBody = z.infer<typeof updateStorageLocationBody>;
@@ -106,6 +120,10 @@ export type StorageLocationContents = z.infer<typeof storageLocationContentsSche
 /** 地图编辑器改形状（管理员）：null = 从地图上拿掉（位置本身不动） */
 export const setLocationShapeBody = z.object({ mapShape: mapShapeSchema.nullable() }).strict();
 export type SetLocationShapeBody = z.infer<typeof setLocationShapeBody>;
+
+/** 柜内实拍照片（I4）：全家都能拍、换、移除；传 null 清掉照片 */
+export const setLocationPhotoBody = z.object({ imageUrl: storageLocationImageUrl.nullable() }).strict();
+export type SetLocationPhotoBody = z.infer<typeof setLocationPhotoBody>;
 
 /**
  * 拆分房间（地图编辑器 v2 §2.3）：客户端按画的线切好两块，大的留给原房间（原名原 id），小的建成新房间。
@@ -223,6 +241,14 @@ export const locations = {
     summary: '改位置在地图上的形状（管理员；地图编辑器高频调用）',
     params: idParams,
     body: setLocationShapeBody,
+    response: storageLocationSchema,
+  }),
+  photo: defineEndpoint({
+    method: 'PATCH',
+    path: '/locations/:id/photo',
+    summary: '上传、更换或移除柜内实拍照片（全家可用；柜子 / 区域 / 层格支持，房间与系统位置不支持）',
+    params: idParams,
+    body: setLocationPhotoBody,
     response: storageLocationSchema,
   }),
   split: defineEndpoint({

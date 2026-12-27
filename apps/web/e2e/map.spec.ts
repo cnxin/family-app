@@ -411,6 +411,63 @@ test('家人只有看模式：没有「编辑」和「重新导入」', async ({
   }
 });
 
+test('柜内实拍照片：家人看模式点柜子上传照片、点开看大图、回房间见相机标、移除照片', async ({ page, request, isMobile }) => {
+  const errors = watchPageErrors(page);
+  const tag = randomUUID().slice(0, 4);
+  const places = await setupMap(request, tag);
+  try {
+    const session = JSON.parse(readFileSync(authFiles.sessions, 'utf8'))['妈妈'];
+    await page.addInitScript((value) => localStorage.setItem('family-app.session', JSON.stringify(value)), session);
+    await page.goto('/house/map');
+    await page.locator(`[data-map-room="${places.living.id}"]`).click();
+    if (isMobile) await expect(page.locator('[data-sheet-settled="true"]')).toBeVisible();
+    const roomDrawer = page.locator(`[data-map-drawer="${places.living.id}"]`);
+    await expect(roomDrawer.locator(`[data-location-photo-badge="${places.cabinet.id}"]`)).toHaveCount(0);
+    await expect(roomDrawer.locator('[data-location-photo-empty]')).toHaveCount(0);
+
+    await roomDrawer.getByRole('button', { name: /电视柜/ }).click();
+    if (isMobile) await expect(page.locator('[data-sheet-settled="true"]')).toBeVisible();
+    const cabinetDrawer = page.locator(`[data-map-drawer="${places.cabinet.id}"]`);
+    await expect(cabinetDrawer.locator(`[data-location-photo-empty="${places.cabinet.id}"]`)).toBeVisible();
+
+    const uploaded = page.waitForResponse(
+      (response) => response.url().includes('/upload') && response.request().method() === 'POST',
+    );
+    const savedPhoto = page.waitForResponse(
+      (response) => response.url().includes(`/locations/${places.cabinet.id}/photo`) && response.request().method() === 'PATCH',
+    );
+    await cabinetDrawer.getByLabel('上传「电视柜」柜内实拍照片').setInputFiles(sample);
+    expect((await uploaded).status()).toBe(201);
+    expect((await savedPhoto).status()).toBe(200);
+
+    const previewImg = cabinetDrawer.locator(`[data-location-photo="${places.cabinet.id}"] img`);
+    await expect(previewImg).toBeVisible();
+    await expect.poll(() => previewImg.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+
+    await cabinetDrawer.getByRole('button', { name: '查看「电视柜」柜内实拍大图' }).click();
+    const lightbox = page.getByRole('dialog', { name: `${places.cabinet.pathLabel} · 柜内实拍` });
+    await expect(lightbox.locator(`[data-location-photo-full="${places.cabinet.id}"]`)).toBeVisible();
+    await lightbox.getByRole('button', { name: '关闭' }).click();
+    await expect(lightbox).toHaveCount(0);
+
+    await cabinetDrawer.getByRole('button', { name: `回到客厅${tag}` }).click();
+    if (isMobile) await expect(page.locator('[data-sheet-settled="true"]')).toBeVisible();
+    await expect(page.locator(`[data-map-drawer="${places.living.id}"] [data-location-photo-badge="${places.cabinet.id}"]`)).toBeVisible();
+    if (!isMobile) {
+      await expect(page.locator(`[data-location-node="${places.cabinet.id}"]`)).toContainText('📷');
+    }
+
+    await page.locator(`[data-map-drawer="${places.living.id}"]`).getByRole('button', { name: /电视柜/ }).click();
+    if (isMobile) await expect(page.locator('[data-sheet-settled="true"]')).toBeVisible();
+    await cabinetDrawer.getByRole('button', { name: '移除' }).click();
+    await expect(cabinetDrawer.locator(`[data-location-photo-empty="${places.cabinet.id}"]`)).toBeVisible();
+    await expect(cabinetDrawer.locator(`[data-location-photo="${places.cabinet.id}"]`)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await cleanup(request, [places.living.id, places.bedroom.id], places.item.id);
+  }
+});
+
 test('管理员导出地图：下载一个 JSON，带房间形状和底图', async ({ page, request, isMobile }) => {
   test.skip(isMobile, '导出按钮在电脑上');
   const tag = randomUUID().slice(0, 4);

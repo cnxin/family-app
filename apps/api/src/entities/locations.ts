@@ -71,6 +71,10 @@ export class StorageLocation {
   @Column({ type: 'text', nullable: true })
   note: string | null;
 
+  /** I4 柜内实拍照片（/uploads/... 或 http(s)://...）；房间与系统位置不挂照片 */
+  @Column({ type: 'varchar', length: 2000, nullable: true })
+  imageUrl: string | null;
+
   @Column({ type: 'varchar', length: 16, nullable: true })
   systemKey: 'unsorted' | null;
 

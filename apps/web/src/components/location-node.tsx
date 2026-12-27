@@ -82,6 +82,7 @@ export function LocationNode({
           <span className="shrink-0 text-[11.5px] text-ink-soft">
             {system ? '家人新建的先放这儿' : KIND_LABEL[location.kind]}
             {archived ? ' · 已归档' : ''}
+            {location.imageUrl ? ' · 📷' : ''}
             {location.itemCount ? ` · ${location.itemCount} 样` : ''}
           </span>
         </button>

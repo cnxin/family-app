@@ -228,11 +228,13 @@ try {
   await upload(owner, finalImage, 'image/png');
   await shape(room.id, roomShape);
   await shape(cabinet.id, { type: 'rect', x: 120, y: 120, w: 80, h: 40 });
+  await request(`/locations/${cabinet.id}/photo`, member, 'PATCH', { imageUrl: '/uploads/tv-cabinet.png' });
   const memberExport = await request('/map/export', member);
   const exported = await request('/map/export', owner);
   const noMap = await request('/map/export', fresh.token);
   const data = exported.body.data;
   const roomRow = data.locations.find((one) => one.id === room.id);
+  const cabinetRow = data.locations.find((one) => one.id === cabinet.id);
   const slotRow = data.locations.find((one) => one.id === slot.id);
   const archivedRow = data.locations.find((one) => one.id === archived.id);
   assert(
@@ -241,9 +243,10 @@ try {
     '导出只给管理员（家人 403）；没地图 404；带上地图本身',
   );
   assert(
-    roomRow?.mapShape?.points.length === 6 && roomRow.pathLabel === `客厅${tag}` && slotRow?.mapShape === null &&
+    roomRow?.mapShape?.points.length === 6 && roomRow.pathLabel === `客厅${tag}` && roomRow.imageUrl === null &&
+      cabinetRow?.imageUrl === '/uploads/tv-cabinet.png' && slotRow?.mapShape === null &&
       slotRow.pathLabel === `客厅${tag} / 电视柜 / 第二层` && Boolean(archivedRow?.archivedAt),
-    '所有位置都在（含归档的），带路径和形状，层格形状为 null',
+    '所有位置都在（含归档的），带路径、形状和柜内实拍地址，层格形状为 null',
   );
   assert(
     data.background?.contentType === 'image/png' && Buffer.from(data.background.base64, 'base64').equals(finalImage),
