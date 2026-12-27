@@ -4,7 +4,9 @@ import {
   type AgentProviderKind,
   type AgentRuntimeKind,
   type AgentSettings,
+  type AssistantTier1CheckResult,
 } from '@family/contracts';
+import { useCheckTier1 } from '../lib/queries';
 import {
   CloudProvider,
   checkStatus,
@@ -82,6 +84,8 @@ export function AssistantTiers({
   const [baseUrl, setBaseUrl] = useState(settings.tier1BaseUrl ?? '');
   const [model, setModel] = useState(settings.tier1Model ?? '');
   const [limit, setLimit] = useState(String(settings.tier2DailyLimit));
+  const [tier1Check, setTier1Check] = useState<AssistantTier1CheckResult | null>(null);
+  const probeTier1 = useCheckTier1();
   if (draftVersion !== settings.version) {
     setDraftVersion(settings.version);
     setBaseUrl(settings.tier1BaseUrl ?? '');
@@ -120,22 +124,86 @@ export function AssistantTiers({
                 aria-label="本地模型地址"
                 inputMode="url"
                 placeholder="地址，比如 http://192.168.1.10:11434"
-                onChange={(event) => setBaseUrl(event.target.value)}
+                onChange={(event) => {
+                  setBaseUrl(event.target.value);
+                  setTier1Check(null);
+                }}
               />
               <Input
                 value={model}
                 aria-label="本地模型名"
                 placeholder="模型名，比如 qwen2.5:7b"
-                onChange={(event) => setModel(event.target.value)}
+                onChange={(event) => {
+                  setModel(event.target.value);
+                  setTier1Check(null);
+                }}
               />
-              <Button
-                variant="outline"
-                className="h-8 self-end whitespace-nowrap px-3 text-[13px]"
-                disabled={!tier1Dirty || pending}
-                onClick={() => onChange({ tier1BaseUrl: baseUrl.trim() || null, tier1Model: model.trim() || null })}
-              >
-                保存地址
-              </Button>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  variant="outline"
+                  className="h-8 whitespace-nowrap px-3 text-[13px]"
+                  disabled={!baseUrl.trim() || probeTier1.isPending || pending}
+                  onClick={() =>
+                    probeTier1.mutate(
+                      { baseUrl: baseUrl.trim() || null, model: model.trim() || null },
+                      {
+                        onSuccess: (res) => setTier1Check(res),
+                        onError: (err) =>
+                          setTier1Check({
+                            ok: false,
+                            models: [],
+                            modelVerified: false,
+                            message: err instanceof Error ? err.message : '探测失败',
+                          }),
+                      },
+                    )
+                  }
+                >
+                  {probeTier1.isPending ? '探测中…' : '探测模型'}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-8 whitespace-nowrap px-3 text-[13px]"
+                  disabled={!tier1Dirty || pending}
+                  onClick={() => onChange({ tier1BaseUrl: baseUrl.trim() || null, tier1Model: model.trim() || null })}
+                >
+                  保存地址
+                </Button>
+              </div>
+              {tier1Check ? (
+                <div className="flex flex-col gap-1.5">
+                  <p
+                    data-tier1-check={tier1Check.ok ? 'ok' : 'fail'}
+                    className={'text-[12px] ' + (tier1Check.ok ? 'text-accent' : 'text-danger')}
+                  >
+                    {tier1Check.ok && tier1Check.modelVerified
+                      ? `已连通，模型「${model.trim()}」响应正常`
+                      : tier1Check.message}
+                  </p>
+                  {tier1Check.models.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {tier1Check.models.slice(0, 12).map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => {
+                            setModel(item);
+                            onChange({ tier1BaseUrl: baseUrl.trim() || null, tier1Model: item });
+                          }}
+                          className={
+                            'rounded-full border px-2.5 py-0.5 text-[12px] transition-colors duration-150 ' +
+                            (model.trim() === item
+                              ? 'border-accent bg-accent-soft text-accent'
+                              : 'border-border text-ink-soft hover:bg-muted')
+                          }
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </>
           ) : (
             <p className="text-[12px] text-ink-soft">

@@ -34,6 +34,21 @@ test('管理员：打开第 1 档并填地址，刷新后还在', async ({ page,
     expect((await saved).status()).toBe(200);
     await expect(tier1).toHaveAttribute('aria-checked', 'true');
     await dialog.getByLabel('本地模型地址').fill('http://192.168.1.10:11434');
+    await page.route('**/api/assistant/tier1/check', (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            ok: true,
+            models: ['qwen2.5:7b', 'qwen3:4b'],
+            modelVerified: false,
+            message: '已连上，发现 2 个本地模型',
+          },
+        },
+      }),
+    );
+    await dialog.getByRole('button', { name: '探测模型' }).click();
+    await expect(dialog.locator('[data-tier1-check="ok"]')).toContainText('已连上，发现 2 个本地模型');
+    await expect(dialog.getByRole('button', { name: 'qwen3:4b' })).toBeVisible();
     await dialog.getByLabel('本地模型名').fill('qwen2.5:7b');
     const savedUrl = page.waitForResponse((response) => response.request().method() === 'PATCH' && response.url().endsWith('/agent/settings'));
     await dialog.getByRole('button', { name: '保存地址' }).click();

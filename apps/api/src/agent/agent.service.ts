@@ -107,6 +107,7 @@ export class AgentService {
       readToolsEnabled: setting.readToolsEnabled,
       proposalToolsEnabled: setting.proposalToolsEnabled,
       tier0Enabled: setting.tier0Enabled,
+      tier1Available: Boolean(setting.tier1Enabled && setting.tier1BaseUrl && setting.tier1Model),
       captureUtterances: setting.captureUtterances,
     };
   }

@@ -19,7 +19,7 @@
     "test:external-access": "node scripts/build-scripts.mjs && node dist-scripts/scripts/external-access.contract.js",
     "test:isolation": "node scripts/household-isolation.mjs",
     "test:schema": "node scripts/build-scripts.mjs && node dist-scripts/scripts/check-schema-drift.js",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"src/**/*.ts\" \"scripts/**/*.{ts,mjs}\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"scripts/**/*.{ts,mjs}\"",

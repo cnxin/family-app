@@ -98,7 +98,83 @@ export const clearAssistantUtterancesQuery = z.object({ memberId: z.literal('me'
 
 export const assistantUtteranceDeletedSchema = z.object({ deleted: z.number().int() });
 
+const localHttpUrl = z
+  .string()
+  .trim()
+  .min(1)
+  .max(300)
+  .refine((value) => /^https?:\/\/\S+$/i.test(value), {
+    message: '本地模型地址必须以 http:// 或 https:// 开头',
+  });
+
+export const assistantTier1CheckBody = z
+  .object({
+    baseUrl: localHttpUrl.nullable().optional(),
+    model: z.string().trim().max(120).nullable().optional(),
+  })
+  .strict();
+export type AssistantTier1CheckBody = z.infer<typeof assistantTier1CheckBody>;
+
+export const assistantTier1CheckResultSchema = z.object({
+  ok: z.boolean(),
+  models: z.array(z.string()),
+  modelVerified: z.boolean(),
+  message: z.string().nullable(),
+});
+export type AssistantTier1CheckResult = z.infer<typeof assistantTier1CheckResultSchema>;
+
+export const ASSISTANT_TIER1_INTENT_IDS = [
+  'locations.find-item',
+  'finance.record-expense',
+  'finance.record-income',
+  'menus.order',
+  'shopping.add',
+  'calendar.create',
+  'tasks.create',
+] as const;
+export const assistantTier1IntentId = z.enum(ASSISTANT_TIER1_INTENT_IDS);
+export type AssistantTier1IntentId = z.infer<typeof assistantTier1IntentId>;
+
+export const assistantTier1IntentBody = z
+  .object({
+    text: z.string().trim().min(2).max(120),
+    today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  })
+  .strict();
+export type AssistantTier1IntentBody = z.infer<typeof assistantTier1IntentBody>;
+
+export const assistantTier1MatchSchema = z.object({
+  intentId: assistantTier1IntentId,
+  confidence: z.number().min(0).max(1),
+  kind: z.enum(['action', 'find-item']),
+  label: z.string(),
+  hint: z.string(),
+  to: z.string(),
+  itemKeyword: z.string().optional(),
+});
+export type AssistantTier1Match = z.infer<typeof assistantTier1MatchSchema>;
+
+export const assistantTier1IntentResultSchema = z.object({
+  matched: z.boolean(),
+  match: assistantTier1MatchSchema.nullable(),
+});
+export type AssistantTier1IntentResult = z.infer<typeof assistantTier1IntentResultSchema>;
+
 export const assistant = {
+  checkTier1: defineEndpoint({
+    method: 'POST',
+    path: '/assistant/tier1/check',
+    summary: '探测第 1 档本地模型（Ollama / OpenAI 兼容）连通与可用模型列表（manage_agent，纯读）',
+    body: assistantTier1CheckBody,
+    response: assistantTier1CheckResultSchema,
+  }),
+  resolveTier1Intent: defineEndpoint({
+    method: 'POST',
+    path: '/assistant/tier1/intent',
+    summary: '用第 1 档本地模型把自然短句翻译成意图与预填槽位（仅做意图 + 槽位，不可用静默回空）',
+    body: assistantTier1IntentBody,
+    response: assistantTier1IntentResultSchema,
+  }),
   createUtterance: defineEndpoint({
     method: 'POST',
     path: '/assistant/utterances',
