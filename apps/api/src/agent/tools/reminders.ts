@@ -1,15 +1,17 @@
-import { addDays, startOfHouseholdDay, todayInShanghai } from '@family/shared';
+import { addDays, startOfHouseholdDay } from '@family/shared';
 import { z } from 'zod';
-import { defineTool, MAX_RESULT_ITEMS, requireHouseholdMember, type AgentToolDeps } from './context';
+import { contextClock, defineTool, MAX_RESULT_ITEMS, requireHouseholdMember, type AgentToolDeps } from './context';
 
-const localTime = new Intl.DateTimeFormat('zh-CN', {
-  timeZone: 'Asia/Shanghai',
-  month: 'numeric',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-});
+function localTimeFormatter(timezone: string) {
+  return new Intl.DateTimeFormat('zh-CN', {
+    timeZone: timezone,
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
 
 /** J4 第四批：今天或接下来 7 天要提醒的事（不含已取消），可按被提醒的成员筛。 */
 export const getRemindersTool = (deps: AgentToolDeps) =>
@@ -21,20 +23,22 @@ export const getRemindersTool = (deps: AgentToolDeps) =>
       range: z.enum(['today', 'week']).optional(),
       memberId: z.string().uuid().optional(),
     }),
-    async execute({ user }, input) {
+    async execute(ctx, input) {
+      const { user } = ctx;
+      const { timezone, today } = contextClock(ctx);
       const memberId = typeof input.memberId === 'string' ? input.memberId : null;
       if (memberId) await requireHouseholdMember(deps, memberId, user);
-      const today = todayInShanghai();
-      const from = startOfHouseholdDay('Asia/Shanghai', today);
-      const to = startOfHouseholdDay('Asia/Shanghai', addDays(today, input.range === 'week' ? 7 : 1));
+      const from = startOfHouseholdDay(timezone, today);
+      const to = startOfHouseholdDay(timezone, addDays(today, input.range === 'week' ? 7 : 1));
       const rows = await deps.facades.get('reminders').listWindow(from.toISOString(), to.toISOString(), user);
+      const formatter = localTimeFormatter(timezone);
       return rows
         .filter((row) => !memberId || row.recipients.some((recipient) => recipient.id === memberId))
         .slice(0, MAX_RESULT_ITEMS)
         .map((row) => ({
           title: row.title ?? '（关联的事项已经不在了）',
           remindAt: row.remindAt,
-          localTime: localTime.format(new Date(row.remindAt)),
+          localTime: formatter.format(new Date(row.remindAt)),
           status: row.status,
           sourceModule: row.sourceModule,
           recipients: row.recipients.map((recipient) => recipient.name),

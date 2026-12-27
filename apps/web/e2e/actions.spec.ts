@@ -252,6 +252,42 @@ test('⌘K 第 1 档本地模型兜底：第 0 档未命中时走本地模型提
   await expect(financeDialog.getByLabel('账目名称', { exact: true })).toHaveValue('加油');
 });
 
+test('今天页快捷搜索条：点开后自然语言直达并把原话来源记为 today_search，设置页显示「今天页搜索」', async ({ page }) => {
+  await page.goto('/');
+  const searchBar = page.locator('[data-today-search]');
+  await expect(searchBar).toBeVisible();
+  const status = page.waitForResponse((res) => res.url().endsWith('/agent/status') && res.ok());
+  await searchBar.click();
+  expect((await status).ok()).toBeTruthy();
+  const palette = page.getByRole('dialog', { name: '快速跳转' });
+  const input = palette.getByRole('textbox');
+  await input.fill('买两提卷纸');
+  await expect(palette.getByRole('button').first()).toContainText('加进购物清单：卷纸 ×2');
+  const recorded = page.waitForResponse(
+    (res) => res.request().method() === 'POST' && new URL(res.url()).pathname.endsWith('/assistant/utterances'),
+  );
+  await input.press('Enter');
+  const utterance = (await (await recorded).json()) as {
+    data: { source: string; tier: number; intentId: string; outcome: string };
+  };
+  expect(utterance.data).toMatchObject({
+    source: 'today_search',
+    tier: 0,
+    intentId: 'shopping.add',
+    outcome: 'navigated',
+  });
+  await expect(page).toHaveURL(/\/house\/shopping$/);
+  await expect(page.getByPlaceholder('要买什么？')).toHaveValue('卷纸');
+  await expect(page.getByLabel('数量', { exact: true })).toHaveValue('2');
+
+  await page.goto('/me/assistant?settings=1');
+  const dialog = page.getByRole('dialog', { name: '小管家设置' });
+  const log = dialog.getByRole('list', { name: '原话记录' });
+  const row = log.getByRole('listitem').filter({ hasText: '买两提卷纸' }).first();
+  await expect(row).toContainText('今天页搜索');
+  await expect(row).toContainText('第 0 档');
+});
+
 test('小管家未启用时无交给小管家', async ({ page, isMobile }) => {
   test.setTimeout(120_000);
   let reads = 0;

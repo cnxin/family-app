@@ -5,7 +5,7 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { runLoop, type AgentEvent, type AgentLimits, type AgentToolset } from '@family/agent-core';
-import { todayInShanghai } from '@family/shared';
+import { householdToday, normalizeHouseholdTimezone } from '@family/shared';
 import { AgentRun, AgentSetting } from '../../entities';
 import { AgentToolsService } from '../agent-tools.service';
 import type { AgentChatInput, AgentChatResult, AgentRuntime, AgentRuntimeHealth } from '../agent.types';
@@ -47,9 +47,10 @@ const ERROR_TEXT: Record<Extract<AgentEvent, { type: 'error' }>['code'], [string
   provider_error: ['AGENT_PROVIDER_ERROR', '云端模型暂时不可用'],
 };
 
-function nativeInstructions() {
+function nativeInstructions(rawTimezone?: string) {
+  const timezone = normalizeHouseholdTimezone(rawTimezone);
   return (
-    `你是家庭管理软件中的小管家。当前日期为 ${todayInShanghai()}（Asia/Shanghai）。` +
+    `你是家庭管理软件中的小管家。当前日期为 ${householdToday(timezone)}（${timezone}）。` +
     '涉及家庭事实时优先调用工具，不使用模型记忆猜测；需要的工具不在可用列表里时应明确说明。' +
     '写操作只能调用 propose_* 工具生成提案，提案要成员在 Family App 内确认后才会执行。' +
     '查询家庭收支、余额或预算，以及生成记账提案前，必须先调用 get_finance_summary；财务信息不明确时先追问，财务提案不得放入 propose_plan。' +
@@ -110,7 +111,7 @@ export class NativeAgentRuntime implements AgentRuntime {
         provider,
         toolset,
         {
-          system: nativeInstructions(),
+          system: nativeInstructions(input.timezone),
           history: input.history.slice(-12).map((entry) => ({ role: entry.role, content: entry.content })),
           message: input.message,
           untrusted: input.untrusted ?? [],

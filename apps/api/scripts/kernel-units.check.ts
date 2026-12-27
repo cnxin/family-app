@@ -2,10 +2,20 @@
 // 内核的门面注册表、事务内钩子注册表，以及从插件目录搬进 @family/shared 的两个纯函数。
 // run-api-tests.mjs 全量模式里执行；单独跑：node scripts/build-scripts.mjs && node dist-scripts/scripts/kernel-units.check.js
 import assert from 'node:assert/strict';
+import type { ModelEvent } from '@family/agent-core';
 import { buildRecipeSnapshot, taskOccursOn, type TaskRecurrenceRule } from '@family/shared';
 import type { EntityManager } from 'typeorm';
 import { InProcessEventBus } from '../src/events/event-bus';
+import {
+  householdDayBounds,
+  nextScheduledAt,
+  nextWeeklyAfter,
+} from '../src/agent/agent-routine.helpers';
+import { fakeAgentScript } from '../src/agent/fake-script';
+import { ScriptedModelProvider } from '../src/agent/native/scripted-provider';
 import { normalizeLocalModelUrl, parseTier1ModelReply } from '../src/assistant/assistant-tier1.parser';
+import type { AgentRoutine, InventoryBatch } from '../src/entities';
+import { presentAllocation } from '../src/inventory/inventory-batches.rules';
 import { PluginFacadeRegistry } from '../src/system/plugin-facades.registry';
 import { TransactionHookRegistry } from '../src/system/transaction-hooks.registry';
 
@@ -204,6 +214,76 @@ void (async () => {
       null,
     );
     assert.equal(parseTier1ModelReply('{"intent":"none","confidence":0.99,"slots":{}}', '2026-12-27'), null);
+  });
+
+  console.log('全域家庭时区收口（T3）');
+  await check('小管家剧本与例行任务排期按家庭 IANA 时区计算，跨夏令时保持本地时刻不漂移', async () => {
+    const laStep = fakeAgentScript(
+      '帮我新增日程：2026-07-15 下午3点 家庭牙医检查',
+      () => true,
+      'America/Los_Angeles',
+    );
+    assert.equal(laStep.kind, 'tool');
+    if (laStep.kind === 'tool') {
+      assert.deepEqual(laStep.args, {
+        date: '2026-07-15',
+        title: '家庭牙医检查',
+        startsAt: '2026-07-15T15:00:00-07:00',
+      });
+    }
+    const provider = new ScriptedModelProvider();
+    const events: ModelEvent[] = [];
+    for await (const ev of provider.chat({
+      messages: [
+        { role: 'system', content: '你是家庭管理软件中的小管家。当前日期为 2026-12-28（Asia/Kathmandu）。' },
+        { role: 'user', content: '帮我新增日程：2026-12-28 上午9点半 物业检修' },
+      ],
+      tools: [{ name: 'propose_calendar_event', description: 'd', parameters: {} }],
+    })) {
+      events.push(ev);
+    }
+    assert.equal(events[0]?.type, 'tool_call');
+    if (events[0]?.type === 'tool_call') {
+      assert.deepEqual(JSON.parse(events[0].call.arguments), {
+        date: '2026-12-28',
+        title: '物业检修',
+        startsAt: '2026-12-28T09:30:00+05:45',
+      });
+    }
+    // 洛杉矶 2026-03-08 夏令时拨快（23 小时日）：日界起止差 23 小时，周日 20:00 周报推进一周仍保持当地 20:00 PDT
+    const dstDay = householdDayBounds('America/Los_Angeles', new Date('2026-03-08T18:00:00.000Z'));
+    assert.equal(dstDay.date, '2026-03-08');
+    assert.equal(dstDay.end.getTime() - dstDay.start.getTime(), 23 * 3_600_000);
+    const beforeSpring = as<AgentRoutine>({
+      scheduleHour: 20,
+      scheduleMinute: 0,
+      nextRunAt: new Date('2026-03-02T04:00:00.000Z'), // 2026-03-01 20:00 PST (-08:00)
+    });
+    const afterSpring = nextWeeklyAfter(
+      beforeSpring,
+      new Date('2026-03-02T04:01:00.000Z'),
+      'America/Los_Angeles',
+    );
+    assert.equal(afterSpring.toISOString(), '2026-03-09T03:00:00.000Z'); // 2026-03-08 20:00 PDT (-07:00)
+    const nightlyLa = nextScheduledAt(
+      21,
+      0,
+      new Date('2026-07-15T10:00:00.000Z'),
+      'America/Los_Angeles',
+    );
+    assert.equal(nightlyLa.toISOString(), '2026-07-16T04:00:00.000Z'); // 2026-07-15 21:00 PDT
+  });
+  await check('库存 presentAllocation 按家庭今日日期判定批次临期与过期状态', () => {
+    const batch = as<InventoryBatch>({
+      id: 'b1',
+      receivedOn: '2026-12-20',
+      productionDate: null,
+      expiresOn: '2026-12-28',
+      openedOn: null,
+    });
+    assert.equal(presentAllocation(batch, 2, 1, 1, '2026-12-20').status, 'fresh');
+    assert.equal(presentAllocation(batch, 2, 1, 1, '2026-12-27').status, 'expiring');
+    assert.equal(presentAllocation(batch, 2, 1, 1, '2026-12-29').status, 'expired');
   });
 
   console.log(`内核与共享纯函数单测全部通过（${passed} 条）`);

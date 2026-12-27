@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { isUniqueViolation, todayInShanghai } from '@family/shared';
+import { householdToday, isUniqueViolation } from '@family/shared';
 import { JwtUser } from '../auth/jwt.guard';
 import {
   AgentRoutine,
@@ -24,9 +24,11 @@ import {
   DEFAULT_SCHEDULE_MINUTE,
   DEFAULT_WEEKLY_HOUR,
   type EnqueueRoutineNotificationInput,
+  localTimeParts,
   nextScheduledAt,
   nextWeeklyScheduledAt,
   presentRoutine,
+  queryHouseholdTimezone,
   ROUTINE_CALENDAR,
   ROUTINE_INVENTORY,
   ROUTINE_KINDS,
@@ -36,9 +38,8 @@ import {
   type RoutineInventoryReader,
   type RoutineShoppingReader,
   type RoutineSmartHomeReader,
-  shanghaiTimeParts,
   type UpdateAgentRoutineInput,
-  weekdayForShanghaiDate,
+  weekdayForDate,
 } from './agent-routine.helpers';
 import {
   dispatchDueRoutineRow,
@@ -120,6 +121,10 @@ export class AgentRoutineService
     if (current.version !== input.expectedVersion) {
       throw new ConflictException('例行任务设置已被其他成员更新，请刷新后重试');
     }
+    const timezone = await queryHouseholdTimezone(
+      this.routines.manager,
+      user.householdId,
+    );
     let scheduleHour = input.scheduleHour ?? current.scheduleHour;
     let scheduleMinute = input.scheduleMinute ?? current.scheduleMinute;
     let nextRunAt: Date;
@@ -132,7 +137,7 @@ export class AgentRoutineService
         ) {
           throw new BadRequestException('周报下次执行时间必须晚于当前时间');
         }
-        const parts = shanghaiTimeParts(nextRunAt);
+        const parts = localTimeParts(nextRunAt, timezone);
         if (
           (input.scheduleHour != null && input.scheduleHour !== parts.hour) ||
           (input.scheduleMinute != null && input.scheduleMinute !== parts.minute)
@@ -150,7 +155,8 @@ export class AgentRoutineService
           scheduleHour,
           scheduleMinute,
           new Date(),
-          weekdayForShanghaiDate(todayInShanghai(current.nextRunAt)),
+          weekdayForDate(householdToday(timezone, current.nextRunAt)),
+          timezone,
         );
       } else {
         nextRunAt = current.nextRunAt;
@@ -159,7 +165,7 @@ export class AgentRoutineService
       if (input.nextRunAt) {
         throw new BadRequestException('每晚汇总请使用小时和分钟设置时间');
       }
-      nextRunAt = nextScheduledAt(scheduleHour, scheduleMinute);
+      nextRunAt = nextScheduledAt(scheduleHour, scheduleMinute, new Date(), timezone);
     }
     const result = await this.routines.update(
       { id: current.id, version: input.expectedVersion },
@@ -209,6 +215,7 @@ export class AgentRoutineService
       ) {
         throw new ConflictException('提醒设置已被其他成员更新，请刷新后重试');
       }
+      const timezone = await queryHouseholdTimezone(manager, user.householdId);
       setting.routineNotificationsEnabled = input.enabled;
       setting.updatedByMemberId = user.memberId;
       setting.version += 1;
@@ -216,6 +223,8 @@ export class AgentRoutineService
       routine.nextRunAt = nextScheduledAt(
         routine.scheduleHour,
         routine.scheduleMinute,
+        new Date(),
+        timezone,
       );
       routine.version += 1;
       await manager.getRepository(AgentSetting).save(setting);
@@ -281,12 +290,16 @@ export class AgentRoutineService
       kind,
     });
     if (existing) return existing;
+    const timezone = await queryHouseholdTimezone(
+      this.routines.manager,
+      user.householdId,
+    );
     const scheduleHour =
       kind === 'weekly_report' ? DEFAULT_WEEKLY_HOUR : DEFAULT_NIGHTLY_HOUR;
     const nextRunAt =
       kind === 'weekly_report'
-        ? nextWeeklyScheduledAt(scheduleHour, DEFAULT_SCHEDULE_MINUTE)
-        : nextScheduledAt(scheduleHour, DEFAULT_SCHEDULE_MINUTE);
+        ? nextWeeklyScheduledAt(scheduleHour, DEFAULT_SCHEDULE_MINUTE, new Date(), undefined, timezone)
+        : nextScheduledAt(scheduleHour, DEFAULT_SCHEDULE_MINUTE, new Date(), timezone);
     try {
       return await this.routines.save(
         this.routines.create({

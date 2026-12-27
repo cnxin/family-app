@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDays, compare, diffDays, householdToday, monthRange, startOfHouseholdDay } from '../dist/index.js';
+import {
+  addDays,
+  compare,
+  diffDays,
+  formatHouseholdOffsetIso,
+  householdDateTime,
+  householdTimeParts,
+  householdToday,
+  monthRange,
+  normalizeHouseholdTimezone,
+  startOfHouseholdDay,
+} from '../dist/index.js';
 
 const instant = (value) => new Date(value);
 test('上海家庭零点前后 1 分钟、异地设备不影响家庭今天', () => {
@@ -27,4 +38,24 @@ test('UTC+13 与 UTC−11 极端时区，日期不受设备时区左右', () => 
   assert.equal(householdToday('Pacific/Pago_Pago', now), '2026-09-21');
   assert.equal(startOfHouseholdDay('Pacific/Apia', '2026-09-22').toISOString(), '2026-09-21T11:00:00.000Z');
   assert.equal(startOfHouseholdDay('Pacific/Pago_Pago', '2026-09-21').toISOString(), '2026-09-21T11:00:00.000Z');
+});
+test('householdDateTime 与 formatHouseholdOffsetIso 支持非整点时区与夏令时跳变', () => {
+  assert.equal(normalizeHouseholdTimezone(''), 'Asia/Shanghai');
+  assert.equal(normalizeHouseholdTimezone('Invalid/Zone'), 'Asia/Shanghai');
+  assert.equal(normalizeHouseholdTimezone('America/New_York'), 'America/New_York');
+  assert.equal(householdDateTime('Asia/Shanghai', '2026-12-28', 21, 15).toISOString(), '2026-12-28T13:15:00.000Z');
+  assert.equal(formatHouseholdOffsetIso('Asia/Kathmandu', '2026-12-28', 9, 30), '2026-12-28T09:30:00+05:45');
+  assert.equal(formatHouseholdOffsetIso('America/Los_Angeles', '2026-07-15', 15, 0), '2026-07-15T15:00:00-07:00');
+  // 夏令时拨快不存在的 02:30 顺延到 03:00（10:00Z），不抛异常也不漂移日期
+  const springForward = householdDateTime('America/Los_Angeles', '2026-03-08', 2, 30);
+  assert.equal(springForward.toISOString(), '2026-03-08T10:00:00.000Z');
+  assert.deepEqual(householdTimeParts('America/Los_Angeles', springForward), {
+    date: '2026-03-08',
+    hour: 3,
+    minute: 0,
+    second: 0,
+  });
+  // 夏令时拨慢重复的 01:30 取第一次出现的夏令时 01:30-07:00（08:30Z）
+  const fallBack = householdDateTime('America/Los_Angeles', '2026-11-01', 1, 30);
+  assert.equal(fallBack.toISOString(), '2026-11-01T08:30:00.000Z');
 });

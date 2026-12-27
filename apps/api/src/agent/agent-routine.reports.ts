@@ -1,5 +1,5 @@
 import { EntityManager, IsNull } from 'typeorm';
-import { todayInShanghai } from '@family/shared';
+import { householdToday, startOfHouseholdDay } from '@family/shared';
 import {
   AgentRoutine,
   AgentRoutineItem,
@@ -11,14 +11,15 @@ import {
   addDateDays,
   buildRoutineDigest,
   type EnqueueRoutineNotificationInput,
+  householdDayBounds,
+  householdWeekBounds,
   nextScheduledAt,
   nextWeeklyAfter,
   ownerUser,
+  queryHouseholdTimezone,
   queuePendingRoutineItem,
   type RoutineReaders,
   SHANGHAI_TIME_ZONE,
-  shanghaiDayBounds,
-  shanghaiWeekBounds,
   untrustedText,
 } from './agent-routine.helpers';
 
@@ -26,10 +27,10 @@ export async function collectRoutineExpiryItems(
   manager: EntityManager,
   householdId: string,
   now: Date,
+  timezone = SHANGHAI_TIME_ZONE,
 ) {
-  const today = todayInShanghai(now);
+  const { date: today, start, end } = householdDayBounds(timezone, now);
   const through = addDateDays(today, 14);
-  const { start, end } = shanghaiDayBounds(now);
 
   await manager.query(
     `INSERT INTO agent_routine_items (
@@ -121,8 +122,9 @@ export async function sendNightlyDigestReport(
   owner: Member,
   now: Date,
   readers: Pick<RoutineReaders, 'calendar' | 'smartHome'>,
+  timezone = SHANGHAI_TIME_ZONE,
 ) {
-  await collectRoutineExpiryItems(manager, routine.householdId, now);
+  await collectRoutineExpiryItems(manager, routine.householdId, now, timezone);
   const pending = await manager.getRepository(AgentRoutineItem).find({
     where: {
       householdId: routine.householdId,
@@ -132,15 +134,11 @@ export async function sendNightlyDigestReport(
     order: { createdAt: 'ASC' },
     take: 100,
   });
-  const date = todayInShanghai(now);
-  const [hh]: { timezone: string | null }[] = await manager.query(
-    'SELECT timezone FROM households WHERE id = $1',
-    [routine.householdId],
-  );
+  const date = householdToday(timezone, now);
   const [calendarEntries, smartHomeNotes] = await Promise.all([
     readers.calendar.list(date, date, ownerUser(owner)),
     readers.smartHome
-      .inspect(routine.householdId, hh?.timezone || SHANGHAI_TIME_ZONE, date, now)
+      .inspect(routine.householdId, timezone, date, now)
       .catch(() => []),
   ]);
   const { body, digestedIds } = buildRoutineDigest(
@@ -178,14 +176,15 @@ export async function sendWeeklyRoutineReport(
   owner: Member,
   now: Date,
   readers: Pick<RoutineReaders, 'calendar' | 'shopping' | 'inventory'>,
+  timezone = SHANGHAI_TIME_ZONE,
 ) {
-  const endDate = todayInShanghai(now);
+  const endDate = householdToday(timezone, now);
   const startDate = addDateDays(endDate, -6);
   const dates = Array.from({ length: 7 }, (_, index) =>
     addDateDays(startDate, index),
   );
-  const start = new Date(`${startDate}T00:00:00+08:00`);
-  const end = new Date(`${addDateDays(endDate, 1)}T00:00:00+08:00`);
+  const start = startOfHouseholdDay(timezone, startDate);
+  const end = startOfHouseholdDay(timezone, addDateDays(endDate, 1));
   const [calendarEntries, shoppingLists, inventoryItems, blockedCount] =
     await Promise.all([
       readers.calendar.list(startDate, endDate, ownerUser(owner)),
@@ -268,7 +267,8 @@ export async function enqueueRoutineNotificationTx(
     return { delivered: false, queued, duplicate: !queued };
   }
 
-  const { start, end } = shanghaiDayBounds();
+  const timezone = await queryHouseholdTimezone(manager, input.householdId);
+  const { start, end } = householdDayBounds(timezone);
   const sentToday = await notifications
     .createQueryBuilder('notification')
     .where('notification.householdId = :householdId', {
@@ -319,12 +319,13 @@ export async function dispatchDueRoutineRow(
 ) {
   const routines = manager.getRepository(AgentRoutine);
   const notifications = manager.getRepository(Notification);
+  const timezone = await queryHouseholdTimezone(manager, routine.householdId);
   const advance = async () => {
     routine.lastRunAt = now;
     routine.nextRunAt =
       routine.kind === 'weekly_report'
-        ? nextWeeklyAfter(routine, now)
-        : nextScheduledAt(routine.scheduleHour, routine.scheduleMinute, now);
+        ? nextWeeklyAfter(routine, now, timezone)
+        : nextScheduledAt(routine.scheduleHour, routine.scheduleMinute, now, timezone);
     await routines.save(routine);
   };
   try {
@@ -355,8 +356,8 @@ export async function dispatchDueRoutineRow(
     }
     const window =
       routine.kind === 'weekly_report'
-        ? shanghaiWeekBounds(now)
-        : shanghaiDayBounds(now);
+        ? householdWeekBounds(timezone, now)
+        : householdDayBounds(timezone, now);
     const notificationType =
       routine.kind === 'weekly_report'
         ? 'agent_weekly_report'
@@ -374,9 +375,9 @@ export async function dispatchDueRoutineRow(
       .getOne();
     if (!duplicate) {
       if (routine.kind === 'weekly_report') {
-        await sendWeeklyRoutineReport(manager, routine, owner, now, readers);
+        await sendWeeklyRoutineReport(manager, routine, owner, now, readers, timezone);
       } else {
-        await sendNightlyDigestReport(manager, routine, owner, now, readers);
+        await sendNightlyDigestReport(manager, routine, owner, now, readers, timezone);
       }
     }
     await advance();

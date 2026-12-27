@@ -1,6 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { todayInShanghai } from '@family/shared';
+import {
+  householdDateTime,
+  householdTimeParts,
+  householdToday,
+  normalizeHouseholdTimezone,
+  SHANGHAI_TIME_ZONE,
+  startOfHouseholdDay,
+} from '@family/shared';
 import { JwtUser } from '../auth/jwt.guard';
 import {
   AgentRoutine,
@@ -47,7 +54,7 @@ export const ROUTINE_SHOPPING = 'AGENT_ROUTINE_SHOPPING';
 export const ROUTINE_INVENTORY = 'AGENT_ROUTINE_INVENTORY';
 export const ROUTINE_SMART_HOME = 'AGENT_ROUTINE_SMART_HOME';
 
-export const SHANGHAI_TIME_ZONE = 'Asia/Shanghai';
+export { SHANGHAI_TIME_ZONE };
 export const DAY_MS = 86_400_000;
 export const DEFAULT_NIGHTLY_HOUR = 21;
 export const DEFAULT_WEEKLY_HOUR = 20;
@@ -89,31 +96,66 @@ export function addDateDays(date: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
-export function shanghaiDayBounds(now = new Date()) {
-  const date = todayInShanghai(now);
-  const start = new Date(`${date}T00:00:00+08:00`);
-  return { start, end: new Date(start.getTime() + DAY_MS) };
+export async function queryHouseholdTimezone(
+  executor: Pick<EntityManager, 'query'>,
+  householdId: string,
+): Promise<string> {
+  const [row]: { timezone: string | null }[] = await executor.query(
+    'SELECT timezone FROM households WHERE id = $1',
+    [householdId],
+  );
+  return normalizeHouseholdTimezone(row?.timezone);
 }
 
-export function weekdayForShanghaiDate(date: string) {
+export function weekdayForDate(date: string) {
   return new Date(`${date}T00:00:00.000Z`).getUTCDay();
 }
 
-export function shanghaiWeekBounds(now = new Date()) {
-  const date = todayInShanghai(now);
-  const weekday = weekdayForShanghaiDate(date);
-  const daysSinceMonday = weekday === SUNDAY ? 6 : weekday - 1;
-  const startDate = addDateDays(date, -daysSinceMonday);
-  const start = new Date(`${startDate}T00:00:00+08:00`);
-  return { start, end: new Date(start.getTime() + 7 * DAY_MS) };
+export const weekdayForShanghaiDate = weekdayForDate;
+
+export function householdDayBounds(timezone = SHANGHAI_TIME_ZONE, now = new Date()) {
+  const tz = normalizeHouseholdTimezone(timezone);
+  const date = householdToday(tz, now);
+  return {
+    date,
+    start: startOfHouseholdDay(tz, date),
+    end: startOfHouseholdDay(tz, addDateDays(date, 1)),
+  };
 }
 
-export function nextScheduledAt(hour: number, minute: number, now = new Date()) {
-  const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-  const date = todayInShanghai(now);
-  const todayCandidate = new Date(`${date}T${time}:00+08:00`);
+export function shanghaiDayBounds(now = new Date()) {
+  return householdDayBounds(SHANGHAI_TIME_ZONE, now);
+}
+
+export function householdWeekBounds(timezone = SHANGHAI_TIME_ZONE, now = new Date()) {
+  const tz = normalizeHouseholdTimezone(timezone);
+  const date = householdToday(tz, now);
+  const weekday = weekdayForDate(date);
+  const daysSinceMonday = weekday === SUNDAY ? 6 : weekday - 1;
+  const startDate = addDateDays(date, -daysSinceMonday);
+  return {
+    startDate,
+    endDate: addDateDays(startDate, 6),
+    start: startOfHouseholdDay(tz, startDate),
+    end: startOfHouseholdDay(tz, addDateDays(startDate, 7)),
+  };
+}
+
+export function shanghaiWeekBounds(now = new Date()) {
+  return householdWeekBounds(SHANGHAI_TIME_ZONE, now);
+}
+
+export function nextScheduledAt(
+  hour: number,
+  minute: number,
+  now = new Date(),
+  timezone = SHANGHAI_TIME_ZONE,
+) {
+  const tz = normalizeHouseholdTimezone(timezone);
+  const date = householdToday(tz, now);
+  const todayCandidate = householdDateTime(tz, date, hour, minute);
   if (todayCandidate.getTime() > now.getTime()) return todayCandidate;
-  return new Date(`${addDateDays(date, 1)}T${time}:00+08:00`);
+  return householdDateTime(tz, addDateDays(date, 1), hour, minute);
 }
 
 export function nextWeeklyScheduledAt(
@@ -121,34 +163,40 @@ export function nextWeeklyScheduledAt(
   minute: number,
   now = new Date(),
   weekday = SUNDAY,
+  timezone = SHANGHAI_TIME_ZONE,
 ) {
-  const date = todayInShanghai(now);
-  const currentWeekday = weekdayForShanghaiDate(date);
+  const tz = normalizeHouseholdTimezone(timezone);
+  const date = householdToday(tz, now);
+  const currentWeekday = weekdayForDate(date);
   const daysAhead = (weekday - currentWeekday + 7) % 7;
   const targetDate = addDateDays(date, daysAhead);
-  const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-  const candidate = new Date(`${targetDate}T${time}:00+08:00`);
+  const candidate = householdDateTime(tz, targetDate, hour, minute);
   if (candidate.getTime() > now.getTime()) return candidate;
-  return new Date(`${addDateDays(targetDate, 7)}T${time}:00+08:00`);
+  return householdDateTime(tz, addDateDays(targetDate, 7), hour, minute);
+}
+
+export function localTimeParts(value: Date, timezone = SHANGHAI_TIME_ZONE) {
+  const tz = normalizeHouseholdTimezone(timezone);
+  const parts = householdTimeParts(tz, value);
+  return { date: parts.date, hour: parts.hour, minute: parts.minute };
 }
 
 export function shanghaiTimeParts(value: Date) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: SHANGHAI_TIME_ZONE,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(value);
-  return {
-    hour: Number(parts.find((part) => part.type === 'hour')?.value),
-    minute: Number(parts.find((part) => part.type === 'minute')?.value),
-  };
+  return localTimeParts(value, SHANGHAI_TIME_ZONE);
 }
 
-export function nextWeeklyAfter(routine: AgentRoutine, now: Date) {
-  let next = new Date(routine.nextRunAt.getTime() + 7 * DAY_MS);
+export function nextWeeklyAfter(
+  routine: AgentRoutine,
+  now: Date,
+  timezone = SHANGHAI_TIME_ZONE,
+) {
+  const tz = normalizeHouseholdTimezone(timezone);
+  const previous = householdTimeParts(tz, routine.nextRunAt);
+  let targetDate = addDateDays(previous.date, 7);
+  let next = householdDateTime(tz, targetDate, routine.scheduleHour, routine.scheduleMinute);
   while (next.getTime() <= now.getTime()) {
-    next = new Date(next.getTime() + 7 * DAY_MS);
+    targetDate = addDateDays(targetDate, 7);
+    next = householdDateTime(tz, targetDate, routine.scheduleHour, routine.scheduleMinute);
   }
   return next;
 }

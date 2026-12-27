@@ -1,5 +1,6 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 import { DataSource, Repository } from 'typeorm';
+import { normalizeHouseholdTimezone } from '@family/shared';
 import { AGENT_RUN_EVENT, type AgentRunStreamPayload } from '@family/contracts';
 import { EventBus } from '../events/event-bus';
 import {
@@ -143,6 +144,11 @@ async function processRunUnpublished(
     if (history.at(-1)?.role === 'user' && history.at(-1)?.content === message) {
       history.pop();
     }
+    const [hh]: { timezone: string | null }[] = await deps.dataSource.query(
+      'SELECT timezone FROM households WHERE id = $1',
+      [run.householdId],
+    );
+    const timezone = normalizeHouseholdTimezone(hh?.timezone);
     let result;
     let fallback = false;
     try {
@@ -152,6 +158,7 @@ async function processRunUnpublished(
         message,
         allowedTools: run.allowedTools,
         history,
+        timezone,
         onEvent: (payload) => push(run, payload),
       });
     } catch (error) {
@@ -165,6 +172,7 @@ async function processRunUnpublished(
         message,
         allowedTools: run.allowedTools,
         history,
+        timezone,
       });
       result.content = `Hermes 暂时不可用，下面由本地家庭摘要回答。\n\n${result.content}`;
     }

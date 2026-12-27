@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { CORE_TOOL_SOURCES, pluginToolSources } from '@family/contracts';
+import { householdToday, normalizeHouseholdTimezone } from '@family/shared';
 import { ToolInvocationError, type ToolOutcome, type ToolRegistry } from '@family/agent-core';
 import { hasCapability, type Capability } from '../auth/capabilities';
 import { JwtUser } from '../auth/jwt.guard';
@@ -140,11 +141,17 @@ export class AgentToolsService {
     run: AgentRun,
   ) {
     const { runId: _runId, ...args } = input;
+    const [hh]: { timezone: string | null }[] = await this.dataSource.query(
+      'SELECT timezone FROM households WHERE id = $1',
+      [run.householdId],
+    );
+    const timezone = normalizeHouseholdTimezone(hh?.timezone);
+    const today = householdToday(timezone);
     let presented: unknown;
     try {
       const outcome = await this.registry.invoke(
         toolName,
-        { user, run, onProposal: (value) => (presented = value) },
+        { user, run, timezone, today, onProposal: (value) => (presented = value) },
         args,
       );
       return outcome.kind === 'propose'

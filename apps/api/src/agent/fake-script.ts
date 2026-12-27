@@ -1,7 +1,12 @@
 // 本地确定性助理的「剧本」：看成员原话决定调哪个工具（至多一个），再按工具结果拼回答。
 // FakeAgentRuntime 直接照它执行；native 运行时的剧本 provider（native/scripted-provider.ts）把它翻成
 // 模型的 tool_call / 正文，所以同一批黑盒在 fake 与 native 两种运行时下得到逐字相同的回答（J4.2）。
-import { addDays, todayInShanghai } from '@family/shared';
+import {
+  addDays,
+  formatHouseholdOffsetIso,
+  householdToday,
+  normalizeHouseholdTimezone,
+} from '@family/shared';
 
 export type FakeScriptStep =
   | { readonly kind: 'answer'; readonly content: string }
@@ -16,23 +21,23 @@ function asRows(value: unknown) {
   return Array.isArray(value) ? value : value ? [value] : [];
 }
 
-function dateFrom(text: string) {
+function dateFrom(text: string, timezone: string) {
   const explicit = text.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
   if (explicit) return explicit;
-  const today = todayInShanghai();
+  const today = householdToday(timezone);
   if (text.includes('后天')) return addDays(today, 2);
   if (text.includes('明天') || text.includes('明日')) return addDays(today, 1);
   return today;
 }
 
-function clockIsoFrom(text: string, date: string): string | undefined {
+function clockIsoFrom(text: string, date: string, timezone: string): string | undefined {
   const hm = text.match(/(?:(上午|早上|下午|晚上)\s*)?(\d{1,2})\s*(?:[:：](\d{2})|点(?:半|(\d{1,2})分?)?)/);
   if (!hm) return undefined;
   let hour = Number(hm[2]);
   const minute = hm[3] ? Number(hm[3]) : hm[0].includes('点半') ? 30 : hm[4] ? Number(hm[4]) : 0;
   if ((hm[1] === '下午' || hm[1] === '晚上') && hour < 12) hour += 12;
   if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return undefined;
-  return `${date}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+08:00`;
+  return formatHouseholdOffsetIso(timezone, date, hour, minute);
 }
 
 const answer = (content: string): FakeScriptStep => ({ kind: 'answer', content });
@@ -45,13 +50,15 @@ const tool = (
 export function fakeAgentScript(
   message: string,
   canUse: (tool: string) => boolean,
+  rawTimezone?: string,
 ): FakeScriptStep {
+  const tz = normalizeHouseholdTimezone(rawTimezone);
   const text = message.toLocaleLowerCase('zh-CN');
   if (/(创建|新增|安排|记一项).{0,8}任务|任务[：:]/.test(text)) {
     if (!canUse('propose_task')) {
       return answer('当前家庭没有开放任务提案，请联系家庭管理员。');
     }
-    const startsOn = dateFrom(message);
+    const startsOn = dateFrom(message, tz);
     let cleaned = message
       .replace(/\b\d{4}-\d{2}-\d{2}\b/g, '')
       .replace(/^(请|帮我|给我|我们)?\s*(创建|新增|安排|记一项)?\s*(一个|一项)?\s*(带积分的|积分)?(家庭)?任务\s*[：:]?/i, '');
@@ -90,8 +97,8 @@ export function fakeAgentScript(
     if (!canUse('propose_calendar_event')) {
       return answer('当前家庭没有开放日历日程提案，请联系家庭管理员。');
     }
-    const date = dateFrom(message);
-    const startsAt = clockIsoFrom(message, date);
+    const date = dateFrom(message, tz);
+    const startsAt = clockIsoFrom(message, date, tz);
     const title = message
       .replace(/\b\d{4}-\d{2}-\d{2}\b/g, '')
       .replace(/^(请|帮我|在日历上|在日历里|我们)?\s*(创建|新增|添加|记一下|记一条)?\s*(一个|一条)?\s*(家庭)?(日程|日历事件|事件|日历)\s*[：:]?/i, '')
@@ -164,13 +171,13 @@ export function fakeAgentScript(
     if (names.length) {
       return tool(
         'propose_shopping_items',
-        { date: dateFrom(message), items: names.map((customName) => ({ customName })) },
+        { date: dateFrom(message, tz), items: names.map((customName) => ({ customName })) },
         () => `我整理了 ${names.length} 个购物清单项。它们不会直接修改库存，请核对后确认。`,
       );
     }
   }
   if (canUse('get_tasks') && /任务|待办|家务/.test(text)) {
-    return tool('get_tasks', { start: dateFrom(message), limit: 12 }, (result) => {
+    return tool('get_tasks', { start: dateFrom(message, tz), limit: 12 }, (result) => {
       const rows = asRows(result) as { title?: string; dueDate?: string; assigneeName?: string | null }[];
       return rows.length
         ? `近期有 ${rows.length} 项待完成任务：\n${rows
@@ -185,7 +192,7 @@ export function fakeAgentScript(
     });
   }
   if (canUse('get_shopping_list') && /购物清单|采购清单|买什么|要买/.test(text)) {
-    return tool('get_shopping_list', { date: dateFrom(message), limit: 20 }, (result) => {
+    return tool('get_shopping_list', { date: dateFrom(message, tz), limit: 20 }, (result) => {
       const rows = asRows(result) as { name?: string; quantity?: number | null; unit?: string | null }[];
       return rows.length
         ? `购物清单还有 ${rows.length} 项：\n${rows
@@ -200,7 +207,7 @@ export function fakeAgentScript(
     });
   }
   if (canUse('get_meal_plan') && /菜单|吃什么|早餐|午餐|晚餐|三餐/.test(text)) {
-    return tool('get_meal_plan', { date: dateFrom(message) }, (result) => {
+    return tool('get_meal_plan', { date: dateFrom(message, tz) }, (result) => {
       const rows = asRows(result) as { mealType?: string; chefName?: string | null; items?: { dishName?: string }[] }[];
       const mealLabel: Record<string, string> = {
         breakfast: '早餐',
@@ -277,12 +284,10 @@ export function fakeAgentScript(
     });
   }
   if (canUse('get_calendar') && /日历|安排|这周|明天|接下来/.test(text)) {
-    const start = new Date().toISOString().slice(0, 10);
-    const endDate = new Date(`${start}T00:00:00.000Z`);
-    endDate.setUTCDate(endDate.getUTCDate() + 6);
+    const start = householdToday(tz);
     return tool(
       'get_calendar',
-      { start, end: endDate.toISOString().slice(0, 10) },
+      { start, end: addDays(start, 6) },
       (result) => {
         const rows = asRows(result) as { date?: string; title?: string }[];
         return rows.length

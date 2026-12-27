@@ -3,12 +3,15 @@ import type { AssistantUtteranceChosenKind } from '@family/contracts';
 import { newId } from '../lib/ids';
 import { recordUtterance } from '../lib/queries';
 
+export type PaletteOpenSource = 'command_palette' | 'today_search';
+
 /**
- * 一次打开 = 一次会话（J2 原话落表，docs/architecture.md §2.3）：只在这次输入结束时记一条，不记每次按键。
- * clientId 打开时生成，同一次会话再交也落同一条；J3/J5 起一并带上命中的档位、意图、置信度与纠偏动作。
+ * 一次打开 = 一次会话（J2 原话落表，docs/architecture.md §2.3 & §8.8）：只在这次输入结束时记一条，不记每次按键。
+ * clientId 打开时生成，同一次会话再交也落同一条；source 区分 ⌘K / 家里页（command_palette）与今天页搜索条（today_search）。
  */
 interface CaptureSession {
   clientId: string;
+  source: PaletteOpenSource;
   lastText: string;
   done: boolean;
 }
@@ -48,9 +51,9 @@ export function usePaletteCapture(options: {
     if (capture.current && value.trim()) capture.current.lastText = value.trim();
   }, []);
 
-  const startCapture = useCallback(() => {
+  const startCapture = useCallback((source: PaletteOpenSource = 'command_palette') => {
     latest.current.query = '';
-    capture.current = { clientId: newId(), lastText: '', done: false };
+    capture.current = { clientId: newId(), source, lastText: '', done: false };
   }, []);
 
   const hasOpenCapture = useCallback(() => Boolean(capture.current && !capture.current.done), []);
@@ -75,7 +78,7 @@ export function usePaletteCapture(options: {
         recordUtterance({
           clientId: session.clientId,
           text,
-          source: 'command_palette',
+          source: session.source,
           outcome: 'navigated',
           chosenKind: chosen.kind,
           chosenId: chosen.id,
@@ -88,12 +91,12 @@ export function usePaletteCapture(options: {
       recordUtterance({
         clientId: session.clientId,
         text,
-        source: 'command_palette',
+        source: session.source,
         outcome: latest.current.candidates > 0 ? 'candidates' : 'no_match',
         ...tierMeta,
       });
     } else if (session.lastText.length >= 2) {
-      recordUtterance({ clientId: session.clientId, text: session.lastText, source: 'command_palette', outcome: 'dismissed' });
+      recordUtterance({ clientId: session.clientId, text: session.lastText, source: session.source, outcome: 'dismissed' });
     }
   }, []);
 

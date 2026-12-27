@@ -2,12 +2,13 @@
 // 个人记忆两件、propose_plan。
 import { BadRequestException } from '@nestjs/common';
 import { pluginProposals } from '@family/contracts';
-import { addDays, todayInShanghai } from '@family/shared';
+import { addDays } from '@family/shared';
 import { z } from 'zod';
 import { openweatherApiKey, openweatherBaseUrl } from '../../common/config';
 import { AGENT_MEMORY_KEYS, type AgentMemoryKey } from '../agent.types';
 import {
   boundedInteger,
+  contextClock,
   dateOnly,
   defineTool,
   limited,
@@ -25,8 +26,9 @@ export const getTodaySummaryTool = (deps: AgentToolDeps) =>
     description: '读取当前家庭的今日事项摘要',
     kind: 'read',
     schema: z.object({}),
-    async execute({ user }) {
-      const date = todayInShanghai();
+    async execute(ctx) {
+      const { user } = ctx;
+      const { today: date } = contextClock(ctx);
       const [entries, alerts] = await Promise.all([
         deps.facades.get('calendar').listEntries(date, date, user),
         inventoryAlerts(deps, user.householdId, 8),
@@ -55,8 +57,10 @@ export const getFamilyScheduleTool = (deps: AgentToolDeps) =>
       startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       days: z.number().int().min(1).max(30).optional(),
     }),
-    async execute({ user }, input) {
-      const startDate = dateOnly(input.startDate, todayInShanghai());
+    async execute(ctx, input) {
+      const { user } = ctx;
+      const { today } = contextClock(ctx);
+      const startDate = dateOnly(input.startDate, today);
       const days = boundedInteger(input.days, 7, 30, '查询天数');
       const endDate = addDays(startDate, days - 1);
       const entries = await deps.facades.get('calendar').listEntries(startDate, endDate, user);

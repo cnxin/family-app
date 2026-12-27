@@ -124,3 +124,114 @@ export function startOfHouseholdDay(timezone: string, date: string): Date {
   }
   return new Date(low);
 }
+
+/** 将可空或异常的家庭时区安全归一到合法 IANA 时区（兜底 Asia/Shanghai）。 */
+export function normalizeHouseholdTimezone(timezone?: string | null): string {
+  const candidate = typeof timezone === 'string' ? timezone.trim() : '';
+  if (!candidate) return SHANGHAI_TIME_ZONE;
+  try {
+    calendarFormatter(candidate);
+    return candidate;
+  } catch {
+    return SHANGHAI_TIME_ZONE;
+  }
+}
+
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
+function dateTimeFormatter(timezone: string): Intl.DateTimeFormat {
+  let formatter = dateTimeFormatters.get(timezone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    });
+    dateTimeFormatters.set(timezone, formatter);
+  }
+  return formatter;
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+/** 提取真实时刻在家庭所在时区下的日历日期与 24 小时制时分秒。 */
+export function householdTimeParts(
+  timezone: string,
+  value: Date,
+): { date: string; hour: number; minute: number; second: number } {
+  const parts = dateTimeFormatter(timezone).formatToParts(value);
+  const pick = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? '00';
+  return {
+    date: `${pick('year')}-${pick('month')}-${pick('day')}`,
+    hour: Number(pick('hour')),
+    minute: Number(pick('minute')),
+    second: Number(pick('second')),
+  };
+}
+
+/**
+ * 家庭本地日历日期 + 时分秒对应的真实时刻（支持任意 IANA 偏移及夏令时跳变）：
+ * - 夏令时拨快跳过的不存在时刻（如 02:30 → 03:00）自动落到跳变后的第一个真实时刻；
+ * - 夏令时拨慢重复的时刻取第一次出现的时刻。
+ */
+export function householdDateTime(
+  timezone: string,
+  date: string,
+  hour: number,
+  minute: number,
+  second = 0,
+): Date {
+  parseDateOnly(date, '日期');
+  if (
+    !Number.isInteger(hour) || hour < 0 || hour > 23 ||
+    !Number.isInteger(minute) || minute < 0 || minute > 59 ||
+    !Number.isInteger(second) || second < 0 || second > 59
+  ) {
+    throw new RangeError('时分秒超出有效范围');
+  }
+  const targetKey = `${date}T${pad2(hour)}:${pad2(minute)}:${pad2(second)}`;
+  const keyAt = (ms: number) => {
+    const part = householdTimeParts(timezone, new Date(ms));
+    return `${part.date}T${pad2(part.hour)}:${pad2(part.minute)}:${pad2(part.second)}`;
+  };
+  const anchor = Date.parse(`${date}T${pad2(hour)}:${pad2(minute)}:${pad2(second)}.000Z`);
+  let low = anchor - 2 * DAY_MS;
+  let high = anchor + 2 * DAY_MS;
+  while (low < high) {
+    const middle = low + Math.floor((high - low) / 2);
+    if (keyAt(middle) < targetKey) low = middle + 1;
+    else high = middle;
+  }
+  // 夏令时拨慢重拨窗口内单调性局部回退一小时：若前一小时同一本地时刻已成立，取更早那次
+  const earlier = low - 3_600_000;
+  if (keyAt(earlier) === targetKey) return new Date(earlier);
+  return new Date(low);
+}
+
+/** 生成带家庭真实时区偏移量的 ISO 8601 字符串（如 2026-03-10T15:00:00-07:00）。 */
+export function formatHouseholdOffsetIso(
+  timezone: string,
+  date: string,
+  hour: number,
+  minute: number,
+  second = 0,
+): string {
+  const instant = householdDateTime(timezone, date, hour, minute, second);
+  const local = householdTimeParts(timezone, instant);
+  const localAsUtc = Date.parse(
+    `${local.date}T${pad2(local.hour)}:${pad2(local.minute)}:${pad2(local.second)}.000Z`,
+  );
+  const offsetMinutes = Math.round((localAsUtc - instant.getTime()) / 60_000);
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const abs = Math.abs(offsetMinutes);
+  const offH = pad2(Math.floor(abs / 60));
+  const offM = pad2(abs % 60);
+  return `${local.date}T${pad2(local.hour)}:${pad2(local.minute)}:${pad2(local.second)}${sign}${offH}:${offM}`;
+}
