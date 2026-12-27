@@ -144,9 +144,9 @@ test('⌘K 第 0 档自然语言直达：记账、购物、日程与找东西直
     );
     await secondInput.press('Enter');
     await expect(page).toHaveURL(/\/house\/shopping$/);
-    await expect(page.getByLabel('物品名称')).toHaveValue('牛奶');
-    await expect(page.getByLabel('数量')).toHaveValue('2');
-    await expect(page.getByLabel('单位')).toHaveValue('盒');
+    await expect(page.getByLabel('物品名称', { exact: true })).toHaveValue('牛奶');
+    await expect(page.getByLabel('数量', { exact: true })).toHaveValue('2');
+    await expect(page.getByLabel('单位', { exact: true })).toHaveValue('盒');
 
     // 3. 自然语言加带时刻日程 → 只开事件弹窗（不叠开某天弹层），自动勾上指定时间并填好 15:00
     const thirdInput = await openSearch(page, isMobile);
@@ -158,10 +158,11 @@ test('⌘K 第 0 档自然语言直达：记账、购物、日程与找东西直
     await expect(page).toHaveURL(/\/schedule\/calendar$/);
     await expect(page.getByRole('dialog')).toHaveCount(1);
     const eventDialog = page.getByRole('dialog', { name: '添加家庭事件' });
-    await expect(eventDialog.getByLabel('名称')).toHaveValue('家长会');
+    await expect(eventDialog.getByLabel('名称', { exact: true })).toHaveValue('家长会');
     await expect(eventDialog.getByRole('checkbox', { name: /指定时间/ })).toHaveAttribute('aria-checked', 'true');
-    await expect(eventDialog.getByLabel('开始')).toHaveValue('15:00');
-    await eventDialog.getByRole('button', { name: '关闭' }).click();
+    await expect(eventDialog.getByLabel('开始', { exact: true })).toHaveValue('15:00');
+    await eventDialog.getByRole('button', { name: '关闭', exact: true }).click();
+    await expect(eventDialog).toHaveCount(0);
 
     // 4. 自然语言找东西（「xx放哪了」）→ 剥掉问句尾巴查出上次放的位置
     const fourthInput = await openSearch(page, isMobile);
