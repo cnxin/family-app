@@ -6,10 +6,10 @@ import { ACTIONS } from '../lib/actions';
 import { coreSegments, shelfSegments, settingsSegments } from '../lib/nav';
 import { useAuth } from '../lib/auth';
 import { prefetchSearchSources } from '../lib/prefetch';
-import { newId } from '../lib/ids';
-import { matchTier0Intent } from '../lib/tier0-intent';
+import { matchTier0Intent, type Tier0IntentMatch } from '../lib/tier0-intent';
 import { useHouseholdToday } from '../lib/use-household-today';
-import { recordUtterance, useAgentStatus, useFindItemLocations, useHouseholdMap } from '../lib/queries';
+import { useAgentStatus, useFindItemLocations, useHouseholdMap, useTier1Intent } from '../lib/queries';
+import { usePaletteCapture } from './command-palette-capture';
 import { NavIcon } from './nav-icon';
 
 /** 顶栏那个按钮也要能开，用一个自定义事件把两边接起来，免得再拉一层 context。 */
@@ -30,17 +30,6 @@ function includes(text: string, keyword: string) {
 }
 
 /**
- * 一次打开 = 一次会话（J2 原话落表，docs/architecture.md §2.3）：只在这次输入结束时记一条，不记每次按键。
- * clientId 打开时生成，同一次会话再交也落同一条。
- */
-interface CaptureSession {
-  clientId: string;
-  /** 最后一次非空的输入（输了又全删掉时记它）。 */
-  lastText: string;
-  done: boolean;
-}
-
-/**
  * ⌘K：功能一多，导航再怎么分也不如直接说出名字快。
  * 除了页面，还能搜菜品（搜到就直接跳菜谱）、搜东西放在哪（I3：「上次放在 …」，跳地图高亮），以后加成员、任务也是往这里塞。
  */
@@ -56,13 +45,30 @@ export function CommandPalette() {
   const today = useHouseholdToday();
   const agent = useAgentStatus(open);
   const tier0Enabled = agent.data?.tier0Enabled !== false;
+  const tier1Available = agent.data?.tier1Available === true;
   const tier0Match = useMemo(
     () => (tier0Enabled ? matchTier0Intent(query, { today }) : null),
     [query, tier0Enabled, today],
   );
-  const effectiveItemQuery = tier0Match?.kind === 'find-item' && tier0Match.itemKeyword ? tier0Match.itemKeyword : query;
+  // J5 第 1 档本地模型兜底：第 0 档未命中、输入停手 260 ms 后再向本地模型问意图与槽位；连不上静默忽略
+  const [tier1Text, setTier1Text] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => setTier1Text(open && tier1Available && !tier0Match ? query.trim() : ''),
+      260,
+    );
+    return () => window.clearTimeout(timer);
+  }, [open, query, tier0Match, tier1Available]);
+  const tier1 = useTier1Intent(tier1Text, today, open && tier1Available && !tier0Match);
+  const tier1Match: Tier0IntentMatch | null =
+    !tier0Match && tier1Available && tier1Text === query.trim() && tier1.data?.matched
+      ? tier1.data.match
+      : null;
+  const activeMatch = tier0Match ?? tier1Match;
+  const activeTier: 0 | 1 | null = tier0Match ? 0 : tier1Match ? 1 : null;
+  const effectiveItemQuery = activeMatch?.kind === 'find-item' && activeMatch.itemKeyword ? activeMatch.itemKeyword : query;
   const inputRef = useRef<HTMLInputElement>(null);
-  // I3 找东西：按物品名搜「上次放在」，停手 200 ms 再问；第 0 档已提取出物品名（「牙膏放哪了」→「牙膏」）时按提取词查
+  // I3 找东西：按物品名搜「上次放在」，停手 200 ms 再问；第 0 / 1 档已提取出物品名时按提取词查
   const [itemQuery, setItemQuery] = useState('');
   useEffect(() => {
     const timer = window.setTimeout(() => setItemQuery(open ? effectiveItemQuery : ''), 200);
@@ -72,69 +78,17 @@ export function CommandPalette() {
   const map = useHouseholdMap(open);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // 原话落表：会话、当前输入、候选数、第 0 档命中、家里开没开「记录原话」都放 ref，关面板的那一刻读最新的
-  const capture = useRef<CaptureSession | null>(null);
-  const latest = useRef<{
-    query: string;
-    candidates: number;
-    allowed: boolean;
-    tier0: { intentId: string; confidence: number } | null;
-  }>({ query: '', candidates: 0, allowed: false, tier0: null });
-  const allowed = agent.data?.captureUtterances === true;
-  useEffect(() => {
-    latest.current.allowed = allowed;
-  }, [allowed]);
-  useEffect(() => {
-    latest.current.tier0 = tier0Match ? { intentId: tier0Match.intentId, confidence: tier0Match.confidence } : null;
-  }, [tier0Match]);
-
-  const startCapture = useCallback(() => {
-    capture.current = { clientId: newId(), lastText: '', done: false };
-  }, []);
-
-  /** 一次输入结束：点了某条 → navigated；没点就关 → 有候选 candidates / 没候选 no_match；输过字又全删 → dismissed。 */
-  const finishCapture = useCallback((chosen?: { kind: Entry['kind']; id: string }) => {
-    const session = capture.current;
-    if (!session || session.done) return;
-    session.done = true;
-    // 家里关了「记录原话」，或者还没读到这个开关，就不记
-    if (!latest.current.allowed) return;
-    const text = latest.current.query.trim();
-    const hit = latest.current.tier0;
-    const tierMeta = hit
-      ? {
-          tier: 0,
-          intentId: hit.intentId,
-          confidence: hit.confidence,
-          ...(chosen && chosen.kind === 'action' && chosen.id !== hit.intentId ? { correctedIntentId: chosen.id } : {}),
-        }
-      : {};
-    if (chosen) {
-      if (text) {
-        recordUtterance({
-          clientId: session.clientId,
-          text,
-          source: 'command_palette',
-          outcome: 'navigated',
-          chosenKind: chosen.kind,
-          chosenId: chosen.id,
-          ...tierMeta,
-        });
-      }
-      return;
-    }
-    if (text) {
-      recordUtterance({
-        clientId: session.clientId,
-        text,
-        source: 'command_palette',
-        outcome: latest.current.candidates > 0 ? 'candidates' : 'no_match',
-        ...tierMeta,
-      });
-    } else if (session.lastText.length >= 2) {
-      recordUtterance({ clientId: session.clientId, text: session.lastText, source: 'command_palette', outcome: 'dismissed' });
-    }
-  }, []);
+  const matchedIntent = useMemo(
+    () =>
+      activeMatch && activeTier !== null
+        ? { tier: activeTier, intentId: activeMatch.intentId, confidence: activeMatch.confidence }
+        : null,
+    [activeMatch, activeTier],
+  );
+  const { startCapture, finishCapture, hasOpenCapture, trackInput, setCandidates } = usePaletteCapture({
+    allowed: agent.data?.captureUtterances === true,
+    matched: matchedIntent,
+  });
 
   const close = useCallback(() => {
     finishCapture();
@@ -145,7 +99,6 @@ export function CommandPalette() {
   const show = useCallback(() => {
     setQuery('');
     setCursor(0);
-    latest.current.query = '';
     startCapture();
     setOpen(true);
   }, [startCapture]);
@@ -154,12 +107,11 @@ export function CommandPalette() {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        if (capture.current && !capture.current.done) finishCapture();
+        if (hasOpenCapture()) finishCapture();
         setOpen((value) => {
           if (value) return false;
           setQuery('');
           setCursor(0);
-          latest.current.query = '';
           startCapture();
           return true;
         });
@@ -173,7 +125,7 @@ export function CommandPalette() {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('palette:open', onOpen);
     };
-  }, [show, close, finishCapture, startCapture]);
+  }, [show, close, finishCapture, hasOpenCapture, startCapture]);
 
   useEffect(() => {
     if (!open) return;
@@ -228,27 +180,27 @@ export function CommandPalette() {
               : '/house/inventory',
         ),
     }));
-    const tier0Actions: Entry[] =
-      tier0Match?.kind === 'action' && availableActions.some((one) => one.id === tier0Match.intentId)
+    const tierActions: Entry[] =
+      activeMatch?.kind === 'action' && availableActions.some((one) => one.id === activeMatch.intentId)
         ? [{
-            id: tier0Match.intentId,
-            label: tier0Match.label,
-            hint: tier0Match.hint,
+            id: activeMatch.intentId,
+            label: activeMatch.label,
+            hint: activeMatch.hint,
             kind: 'action' as const,
-            go: () => navigate(tier0Match.to),
+            go: () => navigate(activeMatch.to),
           }]
-        : tier0Match?.kind === 'find-item' && itemSynced && !found.isFetching && itemHits.length === 0
+        : activeMatch?.kind === 'find-item' && itemSynced && !found.isFetching && itemHits.length === 0
           ? [{
-              id: tier0Match.intentId,
-              label: tier0Match.label,
-              hint: '本机直达 · 未记位置',
+              id: activeMatch.intentId,
+              label: activeMatch.label,
+              hint: `${activeMatch.hint} · 未记位置`,
               kind: 'action' as const,
-              go: () => navigate(tier0Match.to),
+              go: () => navigate(activeMatch.to),
             }]
           : [];
-    const tier0Ids = new Set(tier0Actions.map((one) => one.id));
+    const tierIds = new Set(tierActions.map((one) => one.id));
     const named = availableActions
-      .filter((action) => !tier0Ids.has(action.id) && includes(action.label, keyword))
+      .filter((action) => !tierIds.has(action.id) && includes(action.label, keyword))
       .map((action) => ({
         id: action.id,
         label: action.label,
@@ -259,7 +211,7 @@ export function CommandPalette() {
     const aliased = availableActions
       .filter(
         (action) =>
-          !tier0Ids.has(action.id) &&
+          !tierIds.has(action.id) &&
           !includes(action.label, keyword) &&
           action.keywords.some((item) => includes(item, keyword)),
       )
@@ -282,13 +234,13 @@ export function CommandPalette() {
         }]
       : [];
     // 顺序和下面分组显示的顺序一致，上下键和回车才对得上
-    return [...tier0Actions, ...named, ...aliased, ...pageHits, ...dishHits, ...itemHits, ...ask].slice(0, 20);
-  }, [agent.data?.enabled, effectiveItemQuery, entries, found.data, found.isFetching, itemQuery, map.data, navigate, query, session?.member.role, tier0Match]);
+    return [...tierActions, ...named, ...aliased, ...pageHits, ...dishHits, ...itemHits, ...ask].slice(0, 20);
+  }, [activeMatch, agent.data?.enabled, effectiveItemQuery, entries, found.data, found.isFetching, itemQuery, map.data, navigate, query, session?.member.role]);
   // 「交给小管家」那条总在，不算候选
   const candidates = results.filter((entry) => entry.kind !== 'agent').length;
   useEffect(() => {
-    latest.current.candidates = candidates;
-  }, [candidates]);
+    setCandidates(candidates);
+  }, [candidates, setCandidates]);
 
   const pick = useCallback((entry: Entry | undefined) => {
     if (!entry) return;
@@ -337,8 +289,7 @@ export function CommandPalette() {
             onChange={(event) => {
               setQuery(event.target.value);
               setCursor(0);
-              latest.current.query = event.target.value;
-              if (capture.current && event.target.value.trim()) capture.current.lastText = event.target.value.trim();
+              trackInput(event.target.value);
             }}
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown') {

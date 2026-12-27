@@ -3,6 +3,7 @@ import {
   Delete,
   ForbiddenException,
   Get,
+  HttpCode,
   Injectable,
   Module,
   NotFoundException,
@@ -13,11 +14,15 @@ import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { Response } from 'express';
 import { Brackets, Repository } from 'typeorm';
 import {
+  assistantTier1CheckBody,
+  assistantTier1IntentBody,
   assistantUtteranceFilterQuery,
   assistantUtteranceListQuery,
   clearAssistantUtterancesQuery,
   createAssistantUtteranceBody,
   uuid,
+  type AssistantTier1CheckBody,
+  type AssistantTier1IntentBody,
   type AssistantUtterance,
   type AssistantUtteranceFilterQuery,
   type AssistantUtteranceListQuery,
@@ -27,7 +32,8 @@ import {
 import { hasCapability, RequireCapabilities } from '../auth/capabilities';
 import { CurrentUser, JwtUser } from '../auth/jwt.guard';
 import { ZodBody, ZodParam, ZodQuery } from '../common/zod';
-import { AssistantUtteranceRecord, Member } from '../entities';
+import { AgentSetting, AssistantUtteranceRecord, Member } from '../entities';
+import { AssistantTier1Service } from './assistant-tier1.service';
 
 // 助理原话（J2，docs/architecture.md §2.3）。助理层不是插件：这些路由在 CORE_EVENT_ROUTE_EXEMPT 里，
 // 不推事件、不进动态流水、不进通知；原话只存本地库，不出网。保留期见 agent-retention.service.ts。
@@ -238,9 +244,27 @@ export class AssistantUtterancesController {
   }
 }
 
+@Controller('assistant/tier1')
+export class AssistantTier1Controller {
+  constructor(private readonly tier1: AssistantTier1Service) {}
+
+  @Post('check')
+  @HttpCode(200)
+  @RequireCapabilities('manage_agent')
+  check(@ZodBody(assistantTier1CheckBody) body: AssistantTier1CheckBody, @CurrentUser() user: JwtUser) {
+    return this.tier1.check(body, user);
+  }
+
+  @Post('intent')
+  @HttpCode(200)
+  resolveIntent(@ZodBody(assistantTier1IntentBody) body: AssistantTier1IntentBody, @CurrentUser() user: JwtUser) {
+    return this.tier1.resolveIntent(body, user);
+  }
+}
+
 @Module({
-  imports: [TypeOrmModule.forFeature([AssistantUtteranceRecord])],
-  controllers: [AssistantUtterancesController],
-  providers: [AssistantUtterancesService],
+  imports: [TypeOrmModule.forFeature([AssistantUtteranceRecord, AgentSetting])],
+  controllers: [AssistantUtterancesController, AssistantTier1Controller],
+  providers: [AssistantUtterancesService, AssistantTier1Service],
 })
 export class AssistantUtterancesModule {}

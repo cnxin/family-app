@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:web": "playwright test",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "test:unit": "vitest run"
   },
   "dependencies": {

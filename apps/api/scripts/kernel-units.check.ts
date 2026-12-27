@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { buildRecipeSnapshot, taskOccursOn, type TaskRecurrenceRule } from '@family/shared';
 import type { EntityManager } from 'typeorm';
 import { InProcessEventBus } from '../src/events/event-bus';
+import { normalizeLocalModelUrl, parseTier1ModelReply } from '../src/assistant/assistant-tier1.parser';
 import { PluginFacadeRegistry } from '../src/system/plugin-facades.registry';
 import { TransactionHookRegistry } from '../src/system/transaction-hooks.registry';
 
@@ -161,6 +162,48 @@ void (async () => {
     assert.deepEqual(snapshot.steps.map((one) => one.text), ['打散', '出锅']);
     assert.deepEqual(snapshot.referenceLinks, [{ title: undefined, url: 'https://example.com/a' }]);
     assert.equal(snapshot.authorName, '妈妈');
+  });
+
+  console.log('第 1 档本地模型解析器（J5）');
+  await check('Ollama 根地址自动补 /v1，已带路径原样保留，非 http(s) 拒绝', () => {
+    assert.deepEqual(normalizeLocalModelUrl('http://192.168.1.10:11434'), {
+      originRoot: 'http://192.168.1.10:11434',
+      v1BaseUrl: 'http://192.168.1.10:11434/v1',
+    });
+    assert.deepEqual(normalizeLocalModelUrl('http://127.0.0.1:1234/v1/'), {
+      originRoot: 'http://127.0.0.1:1234',
+      v1BaseUrl: 'http://127.0.0.1:1234/v1',
+    });
+    assert.equal(normalizeLocalModelUrl('ftp://nas/ollama'), null);
+  });
+  await check('剥离 <think> 思考块与 Markdown 围栏，仅由严验槽位构建安全深链；低置信度或缺必填槽位一律回 null', () => {
+    const expense = parseTier1ModelReply(
+      '<think>口语掏了三百二</think>\n```json\n{"intent":"finance.record-expense","confidence":0.92,"slots":{"amount":"320","title":"给车加油","date":"2026-12-26"}}\n```',
+      '2026-12-27',
+    );
+    assert.deepEqual(expense, {
+      intentId: 'finance.record-expense',
+      confidence: 0.92,
+      kind: 'action',
+      label: '记一笔支出：给车加油 ¥320',
+      hint: '本地模型 · 2026-12-26',
+      to: '/house/finance?create=1&kind=expense&amount=320&title=%E7%BB%99%E8%BD%A6%E5%8A%A0%E6%B2%B9&date=2026-12-26',
+    });
+    const find = parseTier1ModelReply(
+      '{"intent":"locations.find-item","confidence":0.85,"slots":{"itemKeyword":"指甲剪"}}',
+      '2026-12-27',
+    );
+    assert.equal(find?.kind, 'find-item');
+    assert.equal(find?.itemKeyword, '指甲剪');
+    assert.equal(
+      parseTier1ModelReply('{"intent":"finance.record-expense","confidence":0.5,"slots":{"amount":"10"}}', '2026-12-27'),
+      null,
+    );
+    assert.equal(
+      parseTier1ModelReply('{"intent":"finance.record-expense","confidence":0.9,"slots":{"amount":"-5"}}', '2026-12-27'),
+      null,
+    );
+    assert.equal(parseTier1ModelReply('{"intent":"none","confidence":0.99,"slots":{}}', '2026-12-27'), null);
   });
 
   console.log(`内核与共享纯函数单测全部通过（${passed} 条）`);

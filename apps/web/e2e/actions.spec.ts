@@ -185,6 +185,7 @@ test('第 0 档开关关闭时，⌘K 不再做本机自然语言直达', async 
         data: {
           enabled: false,
           tier0Enabled: false,
+          tier1Available: false,
           captureUtterances: false,
         },
       },
@@ -194,6 +195,61 @@ test('第 0 档开关关闭时，⌘K 不再做本机自然语言直达', async 
   const input = await openSearch(page, isMobile);
   await input.fill('记一笔 38 买菜');
   await expect(page.getByRole('dialog', { name: '快速跳转' })).toContainText('没找到「记一笔 38 买菜」');
+});
+
+test('⌘K 第 1 档本地模型兜底：第 0 档未命中时走本地模型提取意图与槽位，原话记 tier=1', async ({ page, isMobile }) => {
+  await page.route('**/api/agent/status', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          enabled: false,
+          tier0Enabled: true,
+          tier1Available: true,
+          captureUtterances: true,
+        },
+      },
+    }),
+  );
+  await page.route('**/api/assistant/tier1/intent', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          matched: true,
+          match: {
+            intentId: 'finance.record-expense',
+            confidence: 0.91,
+            kind: 'action',
+            label: '记一笔支出：加油 ¥320',
+            hint: '本地模型',
+            to: '/house/finance?create=1&kind=expense&amount=320&title=%E5%8A%A0%E6%B2%B9',
+          },
+        },
+      },
+    }),
+  );
+  await page.goto('/');
+  const input = await openSearch(page, isMobile);
+  const palette = page.getByRole('dialog', { name: '快速跳转' });
+  await input.fill('刚才给车加油掏了三百二');
+  await expect(palette.getByRole('button').first()).toContainText('记一笔支出：加油 ¥320');
+  await expect(palette.getByRole('button').first()).toContainText('本地模型');
+  const recorded = page.waitForResponse(
+    (res) => res.request().method() === 'POST' && new URL(res.url()).pathname.endsWith('/assistant/utterances'),
+  );
+  await input.press('Enter');
+  const utterance = (await (await recorded).json()) as {
+    data: { tier: number; intentId: string; outcome: string; chosenId: string };
+  };
+  expect(utterance.data).toMatchObject({
+    tier: 1,
+    intentId: 'finance.record-expense',
+    outcome: 'navigated',
+    chosenId: 'finance.record-expense',
+  });
+  await expect(page).toHaveURL(/\/house\/finance$/);
+  const financeDialog = page.getByRole('dialog', { name: '记一笔' });
+  await expect(financeDialog.getByLabel('金额', { exact: true })).toHaveValue('320');
+  await expect(financeDialog.getByLabel('账目名称', { exact: true })).toHaveValue('加油');
 });
 
 test('小管家未启用时无交给小管家', async ({ page, isMobile }) => {

@@ -4,14 +4,14 @@
 > 用途：重构迁移时逐条对照；`--check` 模式在 CI 里保证清单与代码一致。
 > 权限列只反映装饰器（`@Public` / `@RequireCapabilities`）；标"登录"的端点仍可能在 Service 内部用 `assertCapability` 或角色判断做二次校验。
 
-共 363 个端点（POST 144 / GET 120 / PATCH 51 / DELETE 36 / PUT 12），公开端点 31 个，已定义契约 363 个。
+共 365 个端点（POST 146 / GET 120 / PATCH 51 / DELETE 36 / PUT 12），公开端点 31 个，已定义契约 365 个。
 
 | 模块 | 端点数 | 已有契约 |
 | --- | ---: | ---: |
 | activities | 1 | 1 |
 | agent | 41 | 41 |
 | assets | 19 | 19 |
-| assistant | 5 | 5 |
+| assistant | 7 | 7 |
 | auth | 16 | 16 |
 | calendar | 4 | 4 |
 | dishes | 5 | 5 |
@@ -115,10 +115,12 @@
 | GET | `/maintenance-plans/:id/consumables-preview` | `AssetsController.consumablesPreview` | 登录 | ✓ | `apps/api/src/assets/assets.controller.ts` |
 | POST | `/maintenance-plans/:id/shopping-items` | `AssetsController.addConsumablesToShopping` | `manage_assets` `manage_shopping` | ✓ | `apps/api/src/assets/assets.controller.ts` |
 
-## assistant（5）
+## assistant（7）
 
 | 方法 | 路径 | 处理函数 | 权限 | 契约 | 文件 |
 | --- | --- | --- | --- | :-: | --- |
+| POST | `/assistant/tier1/check` | `AssistantTier1Controller.check` | `manage_agent` | ✓ | `apps/api/src/assistant/assistant-utterances.module.ts` |
+| POST | `/assistant/tier1/intent` | `AssistantTier1Controller.resolveIntent` | 登录 | ✓ | `apps/api/src/assistant/assistant-utterances.module.ts` |
 | GET | `/assistant/utterances` | `AssistantUtterancesController.list` | 登录 | ✓ | `apps/api/src/assistant/assistant-utterances.module.ts` |
 | POST | `/assistant/utterances` | `AssistantUtterancesController.create` | 登录 | ✓ | `apps/api/src/assistant/assistant-utterances.module.ts` |
 | DELETE | `/assistant/utterances` | `AssistantUtterancesController.clearMine` | 登录 | ✓ | `apps/api/src/assistant/assistant-utterances.module.ts` |

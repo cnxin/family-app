@@ -1,6 +1,5 @@
 // API 侧 ESLint（flat config）。
-// 规则刻意保守：先让现有 5 万行代码零错误通过，再逐步收紧。
-// `max-lines` 只告警，用来在 PR 里暴露巨石文件；重构期间新文件应满足 400 行以内。
+// J7 收口完成：所有源码与脚本均已控制在 400 有效行以内且零警告，`max-lines` 与存量规则统一升级为 error。
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
@@ -22,29 +21,28 @@ export default tseslint.config(
       },
     },
     rules: {
-      // 以下规则先降为 warn，等 Phase 1 清理完存量后再提升为 error
-      '@typescript-eslint/no-explicit-any': 'warn',
+      '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': [
-        'warn',
+        'error',
         {
           argsIgnorePattern: '^_',
           varsIgnorePattern: '^_',
           caughtErrorsIgnorePattern: '^_',
         },
       ],
-      '@typescript-eslint/no-unused-expressions': 'warn',
-      '@typescript-eslint/ban-ts-comment': 'warn',
-      '@typescript-eslint/no-require-imports': 'warn',
+      '@typescript-eslint/no-unused-expressions': 'error',
+      '@typescript-eslint/ban-ts-comment': 'error',
+      '@typescript-eslint/no-require-imports': 'error',
       '@typescript-eslint/no-empty-object-type': 'off',
       '@typescript-eslint/no-namespace': 'off',
-      'no-useless-escape': 'warn',
-      'no-case-declarations': 'warn',
-      'no-control-regex': 'warn',
-      'no-prototype-builtins': 'warn',
-      'prefer-const': 'warn',
+      'no-useless-escape': 'error',
+      'no-case-declarations': 'error',
+      'no-control-regex': 'error',
+      'no-prototype-builtins': 'error',
+      'prefer-const': 'error',
       'no-empty': ['error', { allowEmptyCatch: true }],
       'max-lines': [
-        'warn',
+        'error',
         { max: 400, skipBlankLines: true, skipComments: true },
       ],
     },

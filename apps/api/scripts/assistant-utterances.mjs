@@ -1,5 +1,6 @@
 // J2 助理原话黑盒：写入与幂等、成员只能删 / 看自己的、管理员列表（游标分页）与 CSV 导出、家庭隔离、不推事件、用量统计原话段。
 import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
 import pg from 'pg';
 import { usageReport } from './usage-report-probe.mjs';
 
@@ -235,6 +236,104 @@ try {
     '第 0 档原话落表保存 tier=0、intentId、confidence 与纠偏动作 correctedIntentId',
   );
   await request(`/assistant/utterances/${tier0Utterance.data.id}`, owner.accessToken, 'DELETE');
+
+  console.log('7b. 第 1 档本地模型（J5）：假 Ollama 探测、意图槽位提取与离线静默退回');
+  const ollamaServer = createServer(async (req, res) => {
+    if (req.method === 'GET' && req.url === '/api/tags') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ models: [{ name: 'qwen2.5:7b' }, { name: 'qwen3:4b' }] }));
+      return;
+    }
+    if (req.method === 'GET' && req.url === '/v1/models') {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/v1/chat/completions') {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if (payload.model !== 'qwen2.5:7b') {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: 'model not found' } }));
+        return;
+      }
+      const userMsg = payload.messages?.find((m) => m.role === 'user')?.content ?? '';
+      const reply = userMsg.includes('加油')
+        ? '<think>加油花了320</think>{"intent":"finance.record-expense","confidence":0.91,"slots":{"amount":"320","title":"加油"}}'
+        : '{"intent":"none","confidence":0.2,"slots":{}}';
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { content: reply } }] }));
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((resolve) => ollamaServer.listen(0, '127.0.0.1', resolve));
+  const ollamaPort = ollamaServer.address().port;
+  const ollamaUrl = `http://127.0.0.1:${ollamaPort}`;
+  try {
+    const memberCheck = await request('/assistant/tier1/check', member.accessToken, 'POST', { baseUrl: ollamaUrl });
+    const listOnly = await request('/assistant/tier1/check', owner.accessToken, 'POST', { baseUrl: ollamaUrl, model: null });
+    const verified = await request('/assistant/tier1/check', owner.accessToken, 'POST', { baseUrl: ollamaUrl, model: 'qwen2.5:7b' });
+    const missingModel = await request('/assistant/tier1/check', owner.accessToken, 'POST', { baseUrl: ollamaUrl, model: 'missing:1b' });
+    assert(
+      memberCheck.status === 403 &&
+        listOnly.status === 200 && listOnly.data.ok === true && listOnly.data.models.includes('qwen2.5:7b') &&
+        verified.status === 200 && verified.data.ok === true && verified.data.modelVerified === true &&
+        missingModel.status === 200 && missingModel.data.ok === false,
+      '第 1 档探测：成员 403；Ollama /api/tags 模型发现与 chat/completions 实测连通均通过，缺模型回 ok=false 不抛 5xx',
+    );
+    const disabledIntent = await request('/assistant/tier1/intent', member.accessToken, 'POST', {
+      text: '刚才加油掏了三百二',
+      today: '2026-12-27',
+    });
+    assert(disabledIntent.status === 200 && disabledIntent.data.matched === false, '第 1 档未启用时直接回 matched=false');
+
+    const enabledTier1 = await request('/agent/settings', owner.accessToken, 'PATCH', {
+      tier1Enabled: true,
+      tier1BaseUrl: ollamaUrl,
+      tier1Model: 'qwen2.5:7b',
+      expectedVersion: restored.data.version,
+    });
+    const activeStatus = await request('/agent/status', member.accessToken);
+    const hitIntent = await request('/assistant/tier1/intent', member.accessToken, 'POST', {
+      text: '刚才加油掏了三百二',
+      today: '2026-12-27',
+    });
+    const noneIntent = await request('/assistant/tier1/intent', member.accessToken, 'POST', {
+      text: '今天天气真不错啊',
+      today: '2026-12-27',
+    });
+    assert(
+      enabledTier1.status === 200 &&
+        activeStatus.data.tier1Available === true &&
+        hitIntent.status === 200 &&
+        hitIntent.data.matched === true &&
+        hitIntent.data.match.intentId === 'finance.record-expense' &&
+        hitIntent.data.match.to.includes('amount=320') &&
+        noneIntent.status === 200 &&
+        noneIntent.data.matched === false,
+      '第 1 档开启后成员可经本地模型提取意图与槽位，闲聊回 matched=false',
+    );
+    await new Promise((resolve) => ollamaServer.close(resolve));
+    const offlineIntent = await request('/assistant/tier1/intent', member.accessToken, 'POST', {
+      text: '刚才加油掏了三百二',
+      today: '2026-12-27',
+    });
+    assert(offlineIntent.status === 200 && offlineIntent.data.matched === false, '本地模型离线时静默回 matched=false，不抛错');
+  } finally {
+    if (ollamaServer.listening) {
+      await new Promise((resolve) => ollamaServer.close(resolve));
+    }
+    const cur = await request('/agent/settings', owner.accessToken);
+    await request('/agent/settings', owner.accessToken, 'PATCH', {
+      tier1Enabled: false,
+      tier1BaseUrl: null,
+      tier1Model: null,
+      expectedVersion: cur.data.version,
+    });
+  }
 
   console.log('8. 用量统计里的原话段（usage-report.mjs）');
   const searched = await request('/assistant/utterances', member.accessToken, 'POST', {

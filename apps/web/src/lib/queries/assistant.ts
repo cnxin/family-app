@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AssistantTier1CheckBody,
+  AssistantTier1CheckResult,
+  AssistantTier1IntentResult,
   AssistantUtteranceFilterQuery,
   AssistantUtterancePage,
   CreateAssistantUtteranceBody,
@@ -60,4 +63,28 @@ export function recordUtterance(body: CreateAssistantUtteranceBody) {
   } catch {
     // 静默：记不上就算了
   }
+}
+
+/** J5：管理员探测第 1 档本地模型（Ollama / OpenAI 兼容）连通与模型列表。 */
+export function useCheckTier1() {
+  return useMutation({
+    mutationFn: (body: AssistantTier1CheckBody) =>
+      api<AssistantTier1CheckResult>('/assistant/tier1/check', { method: 'POST', body }),
+  });
+}
+
+/** J5：第 0 档没命中时，向家庭配置的本地模型请求意图 + 槽位；不可用或超时时静默返回空结果。 */
+export function useTier1Intent(text: string, today: string, enabled: boolean) {
+  const trimmed = text.trim();
+  return useQuery({
+    queryKey: ['assistant-tier1-intent', today, trimmed],
+    queryFn: () =>
+      api<AssistantTier1IntentResult>('/assistant/tier1/intent', {
+        method: 'POST',
+        body: { text: trimmed, today },
+      }),
+    enabled: enabled && trimmed.length >= 2 && trimmed.length <= 120,
+    staleTime: 60_000,
+    retry: false,
+  });
 }
