@@ -250,6 +250,8 @@ export const agentStatusSchema = z.object({
   persistenceEncrypted: z.boolean(),
   readToolsEnabled: z.array(z.string()),
   proposalToolsEnabled: z.array(z.string()),
+  /** 第 0 档本机规则开关（J3）；默认 true，管理员可在小管家设置里开关。 */
+  tier0Enabled: z.boolean(),
   /** 家里是否记录助理原话（J2）；⌘K 按它决定记不记。 */
   captureUtterances: z.boolean(),
 });

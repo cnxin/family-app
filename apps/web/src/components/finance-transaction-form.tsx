@@ -1,5 +1,6 @@
 import { useHouseholdToday } from '../lib/use-household-today';
 import { useRef, useState } from 'react';
+import { isDateOnly } from '@family/shared';
 import type { FinanceAccount, FinanceCategory, FinanceScreenshotRecognition } from '@family/contracts';
 import { postForm } from '../lib/api';
 import {
@@ -21,25 +22,33 @@ const chip = (active: boolean) =>
 
 type Mode = 'expense' | 'income' | 'transfer';
 
+export interface TransactionFormDraft {
+  amount?: string;
+  title?: string;
+  occurredOn?: string;
+}
+
 export function TransactionForm({
   month,
   accounts,
   categories,
   onClose,
   initialMode = 'expense',
+  initialDraft,
 }: {
   month: string;
   accounts: FinanceAccount[];
   categories: FinanceCategory[];
   onClose: () => void;
   initialMode?: Mode;
+  initialDraft?: TransactionFormDraft;
 }) {
   const today = useHouseholdToday();
   const create = useCreateFinanceTransaction();
   const usable = accounts.filter((one) => one.isActive);
 
   const [mode, setMode] = useState<Mode>(initialMode);
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(initialDraft?.amount ?? '');
   // 从信用卡「去还款」进来是转账：默认从一张不是信用卡的账户转进第一张信用卡
   const repayTo = initialMode === 'transfer' ? usable.find((one) => one.type === 'credit') : undefined;
   const [accountId, setAccountId] = useState(
@@ -49,12 +58,24 @@ export function TransactionForm({
   const [categoryId, setCategoryId] = useState(
     categories.find((one) => one.kind === initialMode && one.isActive)?.id ?? '',
   );
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(initialDraft?.title ?? '');
   // 翻到往月记账时默认落在那个月的 1 号：旧客户端一律默认今天，
   // 结果人在 7 月的页面上记完，账却记到了 9 月，看起来像是没保存成功。
   const [occurredOn, setOccurredOn] = useState(
-    month === today.slice(0, 7) ? today : `${month}-01`,
+    initialDraft?.occurredOn && isDateOnly(initialDraft.occurredOn)
+      ? initialDraft.occurredOn
+      : month === today.slice(0, 7)
+        ? today
+        : `${month}-01`,
   );
+  if (!accountId && usable.length > 0) {
+    const fallbackAccount = repayTo ? usable.find((one) => one.type !== 'credit') : usable[0];
+    if (fallbackAccount) setAccountId(fallbackAccount.id);
+  }
+  if (mode !== 'transfer' && !categoryId) {
+    const fallbackCategory = categories.find((one) => one.kind === mode && one.isActive);
+    if (fallbackCategory) setCategoryId(fallbackCategory.id);
+  }
   const [note, setNote] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   // 一次挂载一个幂等键：网络超时后再点一次，后端认得出是同一笔，不会记成两笔

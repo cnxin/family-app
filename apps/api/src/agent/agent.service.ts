@@ -106,6 +106,7 @@ export class AgentService {
         ) != null,
       readToolsEnabled: setting.readToolsEnabled,
       proposalToolsEnabled: setting.proposalToolsEnabled,
+      tier0Enabled: setting.tier0Enabled,
       captureUtterances: setting.captureUtterances,
     };
   }

@@ -60,28 +60,13 @@ function eventTime(entry: CalendarEntry) {
 function metaOf(entry: CalendarEntry) {
   const meta = entry.metadata;
   switch (entry.module) {
-    case 'menu':
-      return entry.summary ?? '';
-    case 'task':
-      return entry.status === 'done'
-        ? '已完成'
-        : entry.status === 'skipped'
-          ? '已跳过'
-          : (meta.assigneeName ?? '待认领');
-    case 'media':
-      return entry.status === 'completed'
-        ? '已看完'
-        : entry.status === 'watching'
-          ? '观看中'
-          : '观影安排';
-    case 'guest':
-      return `${meta.guestCount ?? 0} 位访客`;
-    case 'maintenance':
-      return `每 ${meta.frequencyDays ?? '-'} 天`;
-    case 'travel':
-      return `${meta.completedItems ?? 0}/${meta.totalItems ?? 0} 项`;
-    default:
-      return eventTime(entry);
+    case 'menu': return entry.summary ?? '';
+    case 'task': return entry.status === 'done' ? '已完成' : entry.status === 'skipped' ? '已跳过' : (meta.assigneeName ?? '待认领');
+    case 'media': return entry.status === 'completed' ? '已看完' : entry.status === 'watching' ? '观看中' : '观影安排';
+    case 'guest': return `${meta.guestCount ?? 0} 位访客`;
+    case 'maintenance': return `每 ${meta.frequencyDays ?? '-'} 天`;
+    case 'travel': return `${meta.completedItems ?? 0}/${meta.totalItems ?? 0} 项`;
+    default: return eventTime(entry);
   }
 }
 
@@ -193,24 +178,33 @@ function startOfWeek(date: Date) {
 }
 
 const NO_ENTRIES: CalendarEntry[] = [];
+const CALENDAR_CREATE_KEYS = ['title', 'time'] as const;
 
 export function CalendarPage() {
   const today = toDateStr(new Date());
   const [params, setParams] = useSearchParams();
   const [fallbackView] = useState(defaultView);
   const view = (params.get('view') as View | null) ?? fallbackView;
+  const isCreating = params.get('create') === '1';
   const targetDateParam = params.get('date');
   const validTargetDate = targetDateParam && isDateOnly(targetDateParam) ? targetDateParam : null;
   const [anchor, setAnchor] = useState(() => (validTargetDate ? parseDate(validTargetDate) : new Date()));
-  const [dayOpen, setDayOpen] = useState<string | null>(() => validTargetDate);
+  const [dayOpen, setDayOpen] = useState<string | null>(() => (isCreating ? null : validTargetDate));
   const [consumedDate, setConsumedDate] = useState<string | null>(validTargetDate);
   if (validTargetDate && consumedDate !== validTargetDate) {
     setConsumedDate(validTargetDate);
     setAnchor(parseDate(validTargetDate));
-    setDayOpen(validTargetDate);
+    if (!isCreating) setDayOpen(validTargetDate);
   }
-  const [form, setForm] = useState<{ editing: CalendarEntry | null } | null>(null);
-  useCreateIntent(() => setForm({ editing: null }));
+  const [form, setForm] = useState<{ key?: number; editing: CalendarEntry | null; date?: string; title?: string; time?: string } | null>(null);
+  useCreateIntent((_kind, search) => {
+    const draftDate = search.get('date')?.trim();
+    setForm((prev) => ({
+      key: (prev?.key ?? 0) + 1, editing: null,
+      date: draftDate && isDateOnly(draftDate) ? draftDate : undefined,
+      title: search.get('title')?.trim() || undefined, time: search.get('time')?.trim() || undefined,
+    }));
+  }, CALENDAR_CREATE_KEYS);
   useEffect(() => {
     if (!params.has('date')) return;
     const next = new URLSearchParams(params);
@@ -374,9 +368,11 @@ export function CalendarPage() {
 
       {form ? (
         <EventForm
-          key={form.editing?.id ?? 'new'}
-          date={dayOpen ?? today}
+          key={form.editing?.id ?? `new-${form.key ?? 0}`}
+          date={form.date ?? dayOpen ?? today}
           editing={form.editing}
+          initialTitle={form.title}
+          initialTime={form.time}
           onClose={() => setForm(null)}
         />
       ) : null}

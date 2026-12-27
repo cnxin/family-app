@@ -15,23 +15,37 @@ function localDateTime(date: string, time: string) {
   return new Date(`${date}T${time}:00`).toISOString();
 }
 
+function plusOneHour(time: string) {
+  const [h, m] = time.split(':').map(Number);
+  if (h == null || m == null || Number.isNaN(h) || Number.isNaN(m)) return '20:00';
+  if (h >= 23) return '23:59';
+  return `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
 export function EventForm({
   date,
   editing,
+  initialTitle,
+  initialTime,
   onClose,
 }: {
   date: string;
   editing: CalendarEntry | null;
+  initialTitle?: string;
+  initialTime?: string;
   onClose: () => void;
 }) {
   const upsert = useUpsertCalendarEvent();
+  const validInitialTime = initialTime && /^\d{2}:\d{2}$/.test(initialTime) ? initialTime : undefined;
   const [day, setDay] = useState(editing?.date ?? date);
-  const [title, setTitle] = useState(editing?.title ?? '');
+  const [title, setTitle] = useState(editing?.title ?? initialTitle ?? '');
   const [note, setNote] = useState(editing?.summary ?? '');
-  // 大多数家庭事件是「这天有这么回事」，不需要几点到几点，所以默认全天
-  const [timed, setTimed] = useState(Boolean(editing?.startsAt));
-  const [startTime, setStartTime] = useState(timeValue(editing?.startsAt ?? null) || '18:00');
-  const [endTime, setEndTime] = useState(timeValue(editing?.endsAt ?? null) || '20:00');
+  // 大多数家庭事件是「这天有这么回事」，不需要几点到几点，所以默认全天；第 0 档带具体时刻时自动勾上
+  const [timed, setTimed] = useState(Boolean(editing?.startsAt || validInitialTime));
+  const [startTime, setStartTime] = useState(timeValue(editing?.startsAt ?? null) || validInitialTime || '18:00');
+  const [endTime, setEndTime] = useState(
+    timeValue(editing?.endsAt ?? null) || (validInitialTime ? plusOneHour(validInitialTime) : '20:00'),
+  );
 
   const valid = Boolean(title.trim()) && Boolean(day) && (!timed || Boolean(startTime));
 

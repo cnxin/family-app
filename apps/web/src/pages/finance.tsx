@@ -1,6 +1,7 @@
 import { useHouseholdToday } from '../lib/use-household-today';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { isDateOnly } from '@family/shared';
 import type { FinanceAccount, FinanceTransactionType } from '@family/contracts';
 import { apiBlob } from '../lib/api';
 import { useCreateIntent } from '../lib/create-intent';
@@ -25,13 +26,14 @@ import type { LedgerFilters } from '../components/finance-ledger-filters';
 import { OverviewContent } from '../components/finance-overview';
 import { ReconcileAccountDialog } from '../components/finance-reconcile';
 import { RecurringPanel } from '../components/finance-recurring';
-import { TransactionForm } from '../components/finance-transaction-form';
+import { TransactionForm, type TransactionFormDraft } from '../components/finance-transaction-form';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { Button, Page, Segmented } from '../components/ui';
 
 type View = 'overview' | 'ledger' | 'recurring' | 'budgets' | 'accounts';
 const VIEWS: readonly View[] = ['overview', 'ledger', 'recurring', 'budgets', 'accounts'];
+const FINANCE_CREATE_KEYS = ['amount', 'title', 'date'] as const;
 
 export function FinancePage() {
   const { session } = useAuth();
@@ -57,11 +59,21 @@ export function FinancePage() {
   const [exporting, setExporting] = useState(false);
   const [reconciling, setReconciling] = useState<FinanceAccount | null>(null);
   const [initialMode, setInitialMode] = useState<'expense' | 'income' | 'transfer'>('expense');
-  // 留意里信用卡「去还款」带 kind=transfer：还款就是转账
-  useCreateIntent((kind) => {
+  const [draft, setDraft] = useState<TransactionFormDraft & { key: number }>({ key: 0 });
+  // 留意里信用卡「去还款」带 kind=transfer；⌘K 第 0 档可额外带 amount / title / date 预填
+  useCreateIntent((kind, search) => {
     setInitialMode(kind === 'income' ? 'income' : kind === 'transfer' ? 'transfer' : 'expense');
+    const date = search.get('date')?.trim();
+    const validDate = date && isDateOnly(date) ? date : undefined;
+    if (validDate && validDate.slice(0, 7) <= currentMonth) setMonth(validDate.slice(0, 7));
+    setDraft((prev) => ({
+      key: prev.key + 1,
+      amount: search.get('amount')?.trim() || undefined,
+      title: search.get('title')?.trim() || undefined,
+      occurredOn: validDate,
+    }));
     setRecording(true);
-  });
+  }, FINANCE_CREATE_KEYS);
 
   const summary = useFinanceSummary(month);
   const accounts = useFinanceAccounts();
@@ -261,10 +273,12 @@ export function FinancePage() {
 
       {recording ? (
         <TransactionForm
+          key={draft.key}
           month={month}
           accounts={rows}
           categories={categories.data ?? []}
           initialMode={initialMode}
+          initialDraft={draft}
           onClose={() => setRecording(false)}
         />
       ) : null}

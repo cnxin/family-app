@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { emptyModuleHousehold } from './modules-fixture';
-import { authFiles, stamp } from './helpers';
+import { apiClient, authFiles, stamp } from './helpers';
 
 test.skip(process.env.E2E_ISOLATED !== '1', '动作搜索只在隔离库验收');
 
@@ -89,6 +89,111 @@ test('⌘K 新增的点菜与积分动作：跳到点菜页或积分任务分段
   await expect(secondPalette.getByRole('button', { name: /安排一餐点菜/ })).toBeVisible();
   await secondInput.press('Enter');
   await expect(page).toHaveURL(/\/eat\/order$/);
+});
+
+test('⌘K 第 0 档自然语言直达：记账、购物、日程与找东西直接预填并抹掉参数，原话带 tier=0', async ({ page, request, isMobile }) => {
+  test.setTimeout(120_000);
+  const admin = apiClient(request);
+  const room = await admin.post<{ id: string }>('/locations', { name: stamp('浴室') });
+  const itemName = stamp('牙线棒');
+  const item = await admin.post<{ id: string }>('/inventory-items', {
+    name: itemName,
+    category: '日用品',
+    quantity: 2,
+    unit: '盒',
+    lowStockThreshold: 0,
+    restockQuantity: 1,
+    defaultLocationId: room.id,
+  });
+  try {
+    await page.goto('/');
+    const statusReady = page.waitForResponse((res) => res.url().endsWith('/agent/status') && res.ok());
+    const firstInput = await openSearch(page, isMobile);
+    await statusReady;
+    const palette = page.getByRole('dialog', { name: '快速跳转' });
+
+    // 1. 自然语言记账 → 直达财务页并预填金额与账目名称，原话记录 tier=0
+    await firstInput.fill('记一笔 38.5 买水果');
+    await expect(palette.getByRole('button').first()).toContainText('记一笔支出：买水果 ¥38.5');
+    await expect(palette.getByRole('button').first()).toContainText('本机直达');
+    const recorded = page.waitForResponse(
+      (res) => res.request().method() === 'POST' && new URL(res.url()).pathname.endsWith('/assistant/utterances'),
+    );
+    await firstInput.press('Enter');
+    const utterance = (await (await recorded).json()) as {
+      data: { tier: number; intentId: string; outcome: string; chosenId: string };
+    };
+    expect(utterance.data).toMatchObject({
+      tier: 0,
+      intentId: 'finance.record-expense',
+      outcome: 'navigated',
+      chosenId: 'finance.record-expense',
+    });
+    await expect(page).toHaveURL(/\/house\/finance$/);
+    const financeDialog = page.getByRole('dialog', { name: '记一笔' });
+    await expect(financeDialog.getByLabel('金额')).toHaveValue('38.5');
+    await expect(financeDialog.getByLabel('账目名称')).toHaveValue('买水果');
+    await financeDialog.getByRole('button', { name: '关闭' }).click();
+    await expect(financeDialog).toHaveCount(0);
+
+    // 2. 自然语言加购物清单 → 预填物品、数量与单位
+    const secondInput = await openSearch(page, isMobile);
+    await secondInput.fill('买 2 盒牛奶');
+    await expect(page.getByRole('dialog', { name: '快速跳转' }).getByRole('button').first()).toContainText(
+      '加进购物清单：牛奶（2 盒）',
+    );
+    await secondInput.press('Enter');
+    await expect(page).toHaveURL(/\/house\/shopping$/);
+    await expect(page.getByLabel('物品名称', { exact: true })).toHaveValue('牛奶');
+    await expect(page.getByLabel('数量', { exact: true })).toHaveValue('2');
+    await expect(page.getByLabel('单位', { exact: true })).toHaveValue('盒');
+
+    // 3. 自然语言加带时刻日程 → 只开事件弹窗（不叠开某天弹层），自动勾上指定时间并填好 15:00
+    const thirdInput = await openSearch(page, isMobile);
+    await thirdInput.fill('明天下午三点家长会');
+    await expect(page.getByRole('dialog', { name: '快速跳转' }).getByRole('button').first()).toContainText(
+      '加到日历：家长会',
+    );
+    await thirdInput.press('Enter');
+    await expect(page).toHaveURL(/\/schedule\/calendar$/);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    const eventDialog = page.getByRole('dialog', { name: '添加家庭事件' });
+    await expect(eventDialog.getByLabel('名称', { exact: true })).toHaveValue('家长会');
+    await expect(eventDialog.getByRole('checkbox', { name: /指定时间/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(eventDialog.getByLabel('开始', { exact: true })).toHaveValue('15:00');
+    await eventDialog.getByRole('button', { name: '关闭', exact: true }).click();
+    await expect(eventDialog).toHaveCount(0);
+
+    // 4. 自然语言找东西（「xx放哪了」）→ 剥掉问句尾巴查出上次放的位置
+    const fourthInput = await openSearch(page, isMobile);
+    await fourthInput.fill(`${itemName}放哪了`);
+    await expect(
+      page.getByRole('dialog', { name: '快速跳转' }).getByRole('button', { name: new RegExp(itemName) }),
+    ).toContainText('上次放在');
+    await page.keyboard.press('Escape');
+  } finally {
+    await admin.patch(`/inventory-items/${item.id}`, { defaultLocationId: null }).catch(() => undefined);
+    await admin.delete(`/inventory-items/${item.id}`).catch(() => undefined);
+    await admin.post(`/locations/${room.id}/archive`, {}).catch(() => undefined);
+  }
+});
+
+test('第 0 档开关关闭时，⌘K 不再做本机自然语言直达', async ({ page, isMobile }) => {
+  await page.route('**/api/agent/status', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          enabled: false,
+          tier0Enabled: false,
+          captureUtterances: false,
+        },
+      },
+    }),
+  );
+  await page.goto('/');
+  const input = await openSearch(page, isMobile);
+  await input.fill('记一笔 38 买菜');
+  await expect(page.getByRole('dialog', { name: '快速跳转' })).toContainText('没找到「记一笔 38 买菜」');
 });
 
 test('小管家未启用时无交给小管家', async ({ page, isMobile }) => {

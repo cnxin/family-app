@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { isDateOnly } from '@family/shared';
 import type { TaskOccurrence } from '@family/contracts';
 import { useCreateIntent } from '../lib/create-intent';
 import { useTaskIntent } from '../lib/task-intent';
@@ -17,6 +18,10 @@ import { QueryFrame } from '../components/query-state';
 import { Button, Card, Checkbox, EmptyState, Input, Page, Panel, SectionTitle } from '../components/ui';
 import { ListSkeleton } from '../components/skeleton';
 
+type Recurrence = 'once' | 'daily' | 'weekly' | 'monthly';
+const RECURRENCE_LABEL: Record<Recurrence, string> = { once: '单次', daily: '每天', weekly: '每周', monthly: '每月' };
+const TASK_CREATE_KEYS = ['title', 'startsOn', 'recurrence'] as const;
+
 export function TasksPage() {
   const { session } = useAuth();
   const today = useHouseholdToday();
@@ -26,18 +31,26 @@ export function TasksPage() {
   const update = useUpdateOccurrence();
   const create = useCreateTask();
   const [title, setTitle] = useState('');
+  const [draftPlan, setDraftPlan] = useState<{ startsOn: string; recurrence: Recurrence } | null>(null);
+  const [focusSeq, setFocusSeq] = useState(0);
   const [detail, setDetail] = useState<TaskOccurrence | null>(null);
-  const armFocus = useRef(false);
-  useCreateIntent(() => {
-    armFocus.current = true;
-  });
+  useCreateIntent((_kind, search) => {
+    const nextTitle = search.get('title')?.trim();
+    const nextStart = search.get('startsOn')?.trim();
+    const nextRec = search.get('recurrence')?.trim() as Recurrence | undefined;
+    if (nextTitle) setTitle(nextTitle);
+    const startsOn = nextStart && isDateOnly(nextStart) ? nextStart : today;
+    const recurrence: Recurrence =
+      nextRec && ['once', 'daily', 'weekly', 'monthly'].includes(nextRec) ? nextRec : 'once';
+    setDraftPlan(startsOn !== today || recurrence !== 'once' ? { startsOn, recurrence } : null);
+    setFocusSeq((n) => n + 1);
+  }, TASK_CREATE_KEYS);
   useEffect(() => {
-    if (!armFocus.current) return;
-    armFocus.current = false;
+    if (!focusSeq) return;
     const node = document.getElementById('task-create');
     node?.scrollIntoView({ block: 'center' });
     node?.focus();
-  }, []);
+  }, [focusSeq]);
 
   // ?task=<id>（留意卡）或 ?taskId=<id>&date=<d>（通知、日历、提醒、动态）：滚到那一次并高亮 2 秒。
   // 等后台重取结束再挑：缓存里还没有刚指派的那件时，别拿旧列表判成「没找到」把参数抹了
@@ -59,8 +72,13 @@ export function TasksPage() {
     event.preventDefault();
     const trimmed = title.trim();
     if (!trimmed) return;
-    await create.mutateAsync({ title: trimmed, startsOn: today, recurrence: 'once' });
+    await create.mutateAsync({
+      title: trimmed,
+      startsOn: draftPlan?.startsOn ?? today,
+      recurrence: draftPlan?.recurrence ?? 'once',
+    });
     setTitle('');
+    setDraftPlan(null);
   }
 
   return (
@@ -81,6 +99,16 @@ export function TasksPage() {
               {create.isPending ? '添加中…' : '添加'}
             </Button>
           </form>
+          {draftPlan && title.trim() ? (
+            <p data-task-draft-plan className="mt-1.5 flex items-center gap-2 text-[12px] text-ink-soft">
+              <span>
+                预设：{RECURRENCE_LABEL[draftPlan.recurrence]}，{draftPlan.startsOn === today ? '今天' : draftPlan.startsOn}开始
+              </span>
+              <button type="button" className="text-accent hover:underline" onClick={() => setDraftPlan(null)}>
+                改为今天单次
+              </button>
+            </p>
+          ) : null}
           {create.isError ? (
             <p role="alert" className="mt-2 text-[13px] text-danger">
               没加上：{(create.error as Error).message}

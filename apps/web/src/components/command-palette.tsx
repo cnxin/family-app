@@ -7,6 +7,8 @@ import { coreSegments, shelfSegments, settingsSegments } from '../lib/nav';
 import { useAuth } from '../lib/auth';
 import { prefetchSearchSources } from '../lib/prefetch';
 import { newId } from '../lib/ids';
+import { matchTier0Intent } from '../lib/tier0-intent';
+import { useHouseholdToday } from '../lib/use-household-today';
 import { recordUtterance, useAgentStatus, useFindItemLocations, useHouseholdMap } from '../lib/queries';
 import { NavIcon } from './nav-icon';
 
@@ -51,25 +53,40 @@ export function CommandPalette() {
   const [cursor, setCursor] = useState(0);
   const navigate = useSoftNavigate();
   const client = useQueryClient();
+  const today = useHouseholdToday();
   const agent = useAgentStatus(open);
+  const tier0Enabled = agent.data?.tier0Enabled !== false;
+  const tier0Match = useMemo(
+    () => (tier0Enabled ? matchTier0Intent(query, { today }) : null),
+    [query, tier0Enabled, today],
+  );
+  const effectiveItemQuery = tier0Match?.kind === 'find-item' && tier0Match.itemKeyword ? tier0Match.itemKeyword : query;
   const inputRef = useRef<HTMLInputElement>(null);
-  // I3 找东西：按物品名搜「上次放在」，停手 200 ms 再问；回车跳地图对准并高亮（没有地图就去库存 / 资产）
+  // I3 找东西：按物品名搜「上次放在」，停手 200 ms 再问；第 0 档已提取出物品名（「牙膏放哪了」→「牙膏」）时按提取词查
   const [itemQuery, setItemQuery] = useState('');
   useEffect(() => {
-    const timer = window.setTimeout(() => setItemQuery(open ? query : ''), 200);
+    const timer = window.setTimeout(() => setItemQuery(open ? effectiveItemQuery : ''), 200);
     return () => window.clearTimeout(timer);
-  }, [open, query]);
+  }, [effectiveItemQuery, open]);
   const found = useFindItemLocations(itemQuery, open);
   const map = useHouseholdMap(open);
   const listRef = useRef<HTMLDivElement>(null);
 
-  // 原话落表：会话、当前输入、候选数、家里开没开「记录原话」都放 ref，关面板的那一刻读最新的
+  // 原话落表：会话、当前输入、候选数、第 0 档命中、家里开没开「记录原话」都放 ref，关面板的那一刻读最新的
   const capture = useRef<CaptureSession | null>(null);
-  const latest = useRef({ query: '', candidates: 0, allowed: false });
+  const latest = useRef<{
+    query: string;
+    candidates: number;
+    allowed: boolean;
+    tier0: { intentId: string; confidence: number } | null;
+  }>({ query: '', candidates: 0, allowed: false, tier0: null });
   const allowed = agent.data?.captureUtterances === true;
   useEffect(() => {
     latest.current.allowed = allowed;
   }, [allowed]);
+  useEffect(() => {
+    latest.current.tier0 = tier0Match ? { intentId: tier0Match.intentId, confidence: tier0Match.confidence } : null;
+  }, [tier0Match]);
 
   const startCapture = useCallback(() => {
     capture.current = { clientId: newId(), lastText: '', done: false };
@@ -83,12 +100,37 @@ export function CommandPalette() {
     // 家里关了「记录原话」，或者还没读到这个开关，就不记
     if (!latest.current.allowed) return;
     const text = latest.current.query.trim();
+    const hit = latest.current.tier0;
+    const tierMeta = hit
+      ? {
+          tier: 0,
+          intentId: hit.intentId,
+          confidence: hit.confidence,
+          ...(chosen && chosen.kind === 'action' && chosen.id !== hit.intentId ? { correctedIntentId: chosen.id } : {}),
+        }
+      : {};
     if (chosen) {
-      if (text) recordUtterance({ clientId: session.clientId, text, source: 'command_palette', outcome: 'navigated', chosenKind: chosen.kind, chosenId: chosen.id });
+      if (text) {
+        recordUtterance({
+          clientId: session.clientId,
+          text,
+          source: 'command_palette',
+          outcome: 'navigated',
+          chosenKind: chosen.kind,
+          chosenId: chosen.id,
+          ...tierMeta,
+        });
+      }
       return;
     }
     if (text) {
-      recordUtterance({ clientId: session.clientId, text, source: 'command_palette', outcome: latest.current.candidates > 0 ? 'candidates' : 'no_match' });
+      recordUtterance({
+        clientId: session.clientId,
+        text,
+        source: 'command_palette',
+        outcome: latest.current.candidates > 0 ? 'candidates' : 'no_match',
+        ...tierMeta,
+      });
     } else if (session.lastText.length >= 2) {
       recordUtterance({ clientId: session.clientId, text: session.lastText, source: 'command_palette', outcome: 'dismissed' });
     }
@@ -171,25 +213,8 @@ export function CommandPalette() {
     if (!keyword) return pages;
     const manager = session?.member.role === 'owner' || session?.member.role === 'admin';
     const availableActions = ACTIONS.filter((action) => !action.managerOnly || manager);
-    const named = availableActions.filter((action) => includes(action.label, keyword)).map((action) => ({
-      id: action.id,
-      label: action.label,
-      hint: '动作',
-      kind: 'action' as const,
-      go: () => navigate(action.to),
-    }));
-    const aliased = availableActions.filter(
-      (action) => !includes(action.label, keyword) && action.keywords.some((item) => includes(item, keyword)),
-    ).map((action) => ({
-      id: action.id,
-      label: action.label,
-      hint: '动作',
-      kind: 'action' as const,
-      go: () => navigate(action.to),
-    }));
-    const pageHits = pages.filter((entry) => includes(entry.label, keyword));
-    const dishHits = dishesOnly.filter((entry) => includes(entry.label, keyword));
-    const itemHits: Entry[] = (itemQuery.trim() === query.trim() ? found.data ?? [] : []).slice(0, 6).map((hit) => ({
+    const itemSynced = itemQuery.trim() === effectiveItemQuery.trim();
+    const itemHits: Entry[] = (itemSynced ? found.data ?? [] : []).slice(0, 6).map((hit) => ({
       id: `item-${hit.type}-${hit.id}-${hit.locationId}`,
       label: hit.name,
       hint: `上次放在 ${hit.pathLabel}`,
@@ -203,6 +228,50 @@ export function CommandPalette() {
               : '/house/inventory',
         ),
     }));
+    const tier0Actions: Entry[] =
+      tier0Match?.kind === 'action' && availableActions.some((one) => one.id === tier0Match.intentId)
+        ? [{
+            id: tier0Match.intentId,
+            label: tier0Match.label,
+            hint: tier0Match.hint,
+            kind: 'action' as const,
+            go: () => navigate(tier0Match.to),
+          }]
+        : tier0Match?.kind === 'find-item' && itemSynced && !found.isFetching && itemHits.length === 0
+          ? [{
+              id: tier0Match.intentId,
+              label: tier0Match.label,
+              hint: '本机直达 · 未记位置',
+              kind: 'action' as const,
+              go: () => navigate(tier0Match.to),
+            }]
+          : [];
+    const tier0Ids = new Set(tier0Actions.map((one) => one.id));
+    const named = availableActions
+      .filter((action) => !tier0Ids.has(action.id) && includes(action.label, keyword))
+      .map((action) => ({
+        id: action.id,
+        label: action.label,
+        hint: '动作',
+        kind: 'action' as const,
+        go: () => navigate(action.to),
+      }));
+    const aliased = availableActions
+      .filter(
+        (action) =>
+          !tier0Ids.has(action.id) &&
+          !includes(action.label, keyword) &&
+          action.keywords.some((item) => includes(item, keyword)),
+      )
+      .map((action) => ({
+        id: action.id,
+        label: action.label,
+        hint: '动作',
+        kind: 'action' as const,
+        go: () => navigate(action.to),
+      }));
+    const pageHits = pages.filter((entry) => includes(entry.label, keyword));
+    const dishHits = dishesOnly.filter((entry) => includes(entry.label, keyword));
     const ask = agent.data?.enabled
       ? [{
           id: 'ask-agent',
@@ -213,8 +282,8 @@ export function CommandPalette() {
         }]
       : [];
     // 顺序和下面分组显示的顺序一致，上下键和回车才对得上
-    return [...named, ...aliased, ...pageHits, ...dishHits, ...itemHits, ...ask].slice(0, 20);
-  }, [agent.data?.enabled, entries, found.data, itemQuery, map.data, navigate, query, session?.member.role]);
+    return [...tier0Actions, ...named, ...aliased, ...pageHits, ...dishHits, ...itemHits, ...ask].slice(0, 20);
+  }, [agent.data?.enabled, effectiveItemQuery, entries, found.data, found.isFetching, itemQuery, map.data, navigate, query, session?.member.role, tier0Match]);
   // 「交给小管家」那条总在，不算候选
   const candidates = results.filter((entry) => entry.kind !== 'agent').length;
   useEffect(() => {
