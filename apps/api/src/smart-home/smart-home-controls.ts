@@ -46,6 +46,24 @@ function features(raw: HomeAssistantRawState | undefined): number | null {
 /** HA 没报 supported_features 时当作都支持（老集成），真不支持 HA 自己会拒 */
 const has = (flags: number | null, bit: number) => flags === null || (flags & bit) === bit;
 
+/** 分房间清扫（HA 2026.3+ 通用 CLEAN_AREA）：从注册表 options.vacuum.area_mapping 提取已对应好的区域。 */
+export function vacuumCleanAreas(
+  raw: HomeAssistantRawState | undefined,
+  registry: HomeAssistantEntityRegistryEntry | undefined,
+  areaNames: Map<string, string>,
+): { id: string; name: string }[] | null {
+  const flags = features(raw);
+  const mapping = (registry?.options?.vacuum as { area_mapping?: unknown } | undefined)?.area_mapping;
+  if (flags === null || (flags & VACUUM.CLEAN_AREA) === 0 || !mapping || typeof mapping !== 'object') {
+    return null;
+  }
+  const mapped = Object.entries(mapping as Record<string, unknown>)
+    .filter(([, segments]) => Array.isArray(segments) && segments.length > 0)
+    .map(([id]) => ({ id, name: areaNames.get(id) ?? id }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+  return mapped.length ? mapped : null;
+}
+
 function choices(values: string[], keys: (value: string) => string[], translations: Map<string, string>): SmartHomeChoice[] {
   return values.map((value) => {
     const translated = keys(value)
@@ -126,17 +144,7 @@ export function describeEntity(domain: string, context: DescribeContext): SmartH
               translations,
             )
           : null;
-      // 分房间：HA 2026.3 起的通用 CLEAN_AREA；房间 = 用户在 HA 里对应好的区域（options.vacuum.area_mapping）
-      let areas: { id: string; name: string }[] | null = null;
-      const mapping = (registry?.options?.vacuum as { area_mapping?: unknown } | undefined)?.area_mapping;
-      if (flags !== null && (flags & VACUUM.CLEAN_AREA) > 0 && mapping && typeof mapping === 'object') {
-        const mapped = Object.entries(mapping as Record<string, unknown>)
-          .filter(([, segments]) => Array.isArray(segments) && segments.length > 0)
-          .map(([id]) => ({ id, name: areaNames.get(id) ?? id }))
-          .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
-        areas = mapped.length ? mapped : null;
-      }
-      return { kind: 'vacuum', actions, fanSpeeds, areas };
+      return { kind: 'vacuum', actions, fanSpeeds, areas: vacuumCleanAreas(raw, registry, areaNames) };
     }
     case 'climate': {
       const modes = (strings(attributes.hvac_modes) ?? []).filter((mode) => mode !== 'off');
@@ -280,9 +288,23 @@ export function planCommand(
         return plan(domain, 'set_fan_speed', { fan_speed: inChoices(value, control.fanSpeeds, '吸力档位') }, String(value));
       }
       if (action !== 'clean_area' || !control.areas) throw wrong();
-      const ids = Array.isArray(value) ? value : [];
-      if (!ids.length || !ids.every((id) => control.areas!.some((area) => area.id === id))) {
+      const requested = Array.isArray(value) ? value : [];
+      if (!requested.length) {
         throw new SmartHomeControlError(400, '只能选 Home Assistant 里对应过的房间');
+      }
+      const norm = (text: string) => text.trim().toLocaleLowerCase('zh-CN');
+      const ids: string[] = [];
+      for (const item of requested) {
+        if (typeof item !== 'string' || !item.trim()) {
+          throw new SmartHomeControlError(400, '只能选 Home Assistant 里对应过的房间');
+        }
+        const matched =
+          control.areas.find((area) => area.id === item) ??
+          control.areas.find((area) => norm(area.name) === norm(item));
+        if (!matched) {
+          throw new SmartHomeControlError(400, '只能选 Home Assistant 里对应过的房间');
+        }
+        if (!ids.includes(matched.id)) ids.push(matched.id);
       }
       return plan(domain, 'clean_area', { cleaning_area_id: ids }, ids.join(','));
     }

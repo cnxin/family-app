@@ -4,6 +4,7 @@ import { labelPoint, shapeBounds, straightenLine, type MapBounds, type MapPoint 
 import { pathOf, type Corner } from './canvas-drag';
 import { furnitureSpec } from './furniture-catalog';
 import { FurnitureGlyph } from './furniture-icons';
+import type { MapRoomBadge } from '../../lib/map-smart-home';
 import type { MapItem } from './map-types';
 
 // 画布上的几层：房间里的柜子 / 家具、名字和家具图标（屏幕上大小不变，放不下就不写）、编辑手柄（房间顶点、柜子四角）。
@@ -94,11 +95,13 @@ export function MapLabels({
   inner,
   shapeOf,
   scale,
+  roomBadges,
 }: {
   rooms: MapItem[];
   inner: MapItem[];
   shapeOf: (item: MapItem) => MapShape;
   scale: number;
+  roomBadges?: ReadonlyMap<string, MapRoomBadge>;
 }) {
   const unit = 1 / scale;
   /** 屏幕上 9～max px，按房间在屏幕上的宽度和字数缩 */
@@ -110,12 +113,43 @@ export function MapLabels({
     <g className="pointer-events-none" aria-hidden="true">
       {rooms.map((room) => {
         const shape = shapeOf(room);
+        const bounds = shapeBounds(shape);
         const [x, y] = cachedLabel(shape, inner.filter((one) => one.parentId === room.id).map((one) => shapeBounds(shapeOf(one))));
+        const nameSize = fontFor(bounds, room.name, 14);
+        const widthPx = (bounds.maxX - bounds.minX) * scale;
+        const heightPx = (bounds.maxY - bounds.minY) * scale;
+        const badge = widthPx >= 64 && heightPx >= 42 ? roomBadges?.get(room.id) ?? null : null;
+        if (!badge) {
+          return (
+            <text key={room.id} x={x} y={y} textAnchor="middle" dominantBaseline="central" className="fill-ink font-medium"
+              style={{ fontSize: nameSize }}>
+              {room.name}
+            </text>
+          );
+        }
+        const badgePx = Math.max(8.5, Math.min(11, (widthPx - 10) / Math.max(4, badge.text.length * 0.72)));
+        const badgeSize = badgePx * unit;
+        const badgeFill =
+          badge.tone === 'on' ? 'fill-accent font-medium' : badge.tone === 'warn' ? 'fill-warm font-medium' : 'fill-ink-soft';
         return (
-          <text key={room.id} x={x} y={y} textAnchor="middle" dominantBaseline="central" className="fill-ink font-medium"
-            style={{ fontSize: fontFor(shapeBounds(shape), room.name, 14) }}>
-            {room.name}
-          </text>
+          <g key={room.id}>
+            <text x={x} y={y - badgeSize * 0.62} textAnchor="middle" dominantBaseline="central" className="fill-ink font-medium"
+              style={{ fontSize: nameSize }}>
+              {room.name}
+            </text>
+            <text
+              data-map-room-badge={room.id}
+              data-tone={badge.tone}
+              x={x}
+              y={y + nameSize * 0.66}
+              textAnchor="middle"
+              dominantBaseline="central"
+              className={badgeFill}
+              style={{ fontSize: badgeSize }}
+            >
+              {badge.text}
+            </text>
+          </g>
         );
       })}
       {inner.map((item) => {

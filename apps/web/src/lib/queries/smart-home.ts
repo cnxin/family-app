@@ -141,10 +141,25 @@ export function useRemoveSmartHomeDevice() {
 export function useSmartHomeCommand() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ deviceId, action }: { deviceId: string; action: SmartHomeAction }) =>
+    mutationFn: ({
+      deviceId,
+      action,
+      entityId,
+      value,
+    }: {
+      deviceId: string;
+      action: SmartHomeAction;
+      entityId?: string;
+      value?: string | number | string[];
+    }) =>
       api<SmartHomeCommand>(`/smart-home/devices/${deviceId}/command`, {
         method: 'POST',
-        body: { action, requestId: newId() },
+        body: {
+          action,
+          requestId: newId(),
+          ...(entityId ? { entityId } : {}),
+          ...(value !== undefined ? { value } : {}),
+        },
       }),
     onSettled: () => {
       void client.invalidateQueries({ queryKey: smartHomeKeys.states });

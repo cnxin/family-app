@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HouseholdMap, StorageLocation } from '@family/contracts';
 import { shapeBounds } from '@family/shared';
-import { useFindItemLocations, useMapBackground } from '../../lib/queries';
+import { useFindItemLocations, useMapBackground, useSmartHomeStates } from '../../lib/queries';
+import { useModules } from '../../lib/queries/modules';
+import { roomBadgesMap, summarizeRoomSmartHome } from '../../lib/map-smart-home';
 import { pushToast } from '../../lib/toast';
+import { DeviceDetail } from '../smart-home-panel';
 import { DetentSheet } from '../ui/detent-sheet';
 import { Button } from '../ui';
 import { MapCanvas, type MapCanvasHandle } from './map-canvas';
@@ -35,7 +38,12 @@ export function MapPane({
   const background = useMapBackground(map);
   const [query, setQuery] = useState(initialQuery);
   const [debounced, setDebounced] = useState(initialQuery);
+  const [openedDevice, setOpenedDevice] = useState<{ id: string; name: string } | null>(null);
   const hits = useFindItemLocations(debounced);
+  const modules = useModules();
+  const smartHomeEnabled = !modules.initialLoading && modules.visible('smart-home');
+  const smartHome = useSmartHomeStates(smartHomeEnabled);
+  const smartHomeStates = smartHomeEnabled ? smartHome.data : undefined;
 
   useEffect(() => {
     const id = window.setTimeout(() => setDebounced(query), 250);
@@ -97,9 +105,29 @@ export function MapPane({
   };
 
   const selected = selectedId ? byId.get(selectedId) ?? null : null;
+  const mapRooms = useMemo(
+    () => locations.filter((one) => one.kind === 'room' && Boolean(one.mapShape) && !one.archivedAt),
+    [locations],
+  );
+  const roomBadges = useMemo(() => roomBadgesMap(mapRooms, smartHomeStates), [mapRooms, smartHomeStates]);
+  const selectedRoomSmartHome = useMemo(
+    () => (selected?.kind === 'room' ? summarizeRoomSmartHome(selected, mapRooms, smartHomeStates) : null),
+    [selected, mapRooms, smartHomeStates],
+  );
 
   const drawer = selected ? (
-    <MapDrawer location={selected} locations={locations} hitIds={hitIds} hitNames={hitNames} onPick={(id) => { select(id); focusOn(id); }} />
+    <MapDrawer
+      location={selected}
+      locations={locations}
+      hitIds={hitIds}
+      hitNames={hitNames}
+      roomSmartHome={selectedRoomSmartHome}
+      onOpenDevice={setOpenedDevice}
+      onPick={(id) => {
+        select(id);
+        focusOn(id);
+      }}
+    />
   ) : null;
   const drawerTitle = selected ? (selected.kind === 'room' ? selected.name : selected.pathLabel) : '';
 
@@ -130,6 +158,7 @@ export function MapPane({
           mode="view"
           selectedId={selectedId}
           highlightIds={highlightIds}
+          roomBadges={roomBadges}
           onSelect={select}
           onHint={pushToast}
           overlay={
@@ -170,6 +199,9 @@ export function MapPane({
           header={<h2 className="truncate text-[17px] font-semibold">{drawerTitle}</h2>}>
           {drawer}
         </DetentSheet>
+      ) : null}
+      {openedDevice ? (
+        <DeviceDetail deviceId={openedDevice.id} name={openedDevice.name} onClose={() => setOpenedDevice(null)} />
       ) : null}
     </div>
   );

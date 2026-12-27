@@ -4,6 +4,8 @@ import { QueryFrame } from '../query-state';
 import { ListSkeleton } from '../skeleton';
 import { SoftLink } from '../soft-link';
 import { ASSET_EMOJI } from '../location-contents';
+import type { RoomSmartHomeSummary } from '../../lib/map-smart-home';
+import { MapRoomDevices } from './map-room-devices';
 
 // 看模式点了房间 / 柜子之后的内容（手机在底部抽屉里，桌面在地图右侧）：
 // 房间列它的柜子 / 区域和直接放在房间里的东西；柜子列层格和里面的东西。口径都是「上次放在」。
@@ -56,6 +58,8 @@ export function MapDrawer({
   locations,
   hitIds,
   hitNames,
+  roomSmartHome,
+  onOpenDevice,
   onPick,
 }: {
   location: StorageLocation;
@@ -63,6 +67,8 @@ export function MapDrawer({
   /** 搜索命中的位置：子位置列表里标出来 */
   hitIds?: Set<string>;
   hitNames?: Set<string>;
+  roomSmartHome?: RoomSmartHomeSummary | null;
+  onOpenDevice?: (device: { id: string; name: string }) => void;
   onPick: (id: string) => void;
 }) {
   const contents = useLocationContents(location.id);
@@ -80,6 +86,9 @@ export function MapDrawer({
 
   return (
     <div data-map-drawer={location.id} className="flex flex-col gap-4">
+      {isRoom && roomSmartHome && onOpenDevice ? (
+        <MapRoomDevices roomName={location.name} summary={roomSmartHome} onOpenDevice={onOpenDevice} />
+      ) : null}
       {children.length ? (
         <section>
           <h3 className="mb-1 text-[12px] font-medium text-ink-soft">{isRoom ? '柜子和区域' : '层格'}</h3>
