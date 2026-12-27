@@ -797,7 +797,7 @@ try {
     member.accessToken,
   );
   await request('/agent/settings', owner.accessToken, 'PATCH', {
-    proposalToolsEnabled: proposalTools,
+    proposalToolsEnabled: proposalSettings.data.proposalToolsEnabled,
     expectedVersion: disabledProposalTools.data.version,
   });
 

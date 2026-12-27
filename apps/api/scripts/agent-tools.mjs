@@ -840,12 +840,21 @@ try {
 
   // 小管家新建日程提案（propose_calendar_event）与奖励兑换提案（propose_reward_redemption）完整确认闭环
   const scopeBefore = (await request('/agent/settings', owner.accessToken)).data;
-  if (scopeBefore.tier2Scope !== 'all') {
+  const neededProposals = [...new Set([...(scopeBefore.proposalToolsEnabled ?? []), 'propose_calendar_event', 'propose_reward_redemption'])];
+  if (
+    !scopeBefore.enabled ||
+    scopeBefore.tier2Scope !== 'all' ||
+    neededProposals.length !== (scopeBefore.proposalToolsEnabled ?? []).length
+  ) {
     await request('/agent/settings', owner.accessToken, 'PATCH', {
+      enabled: true,
       tier2Scope: 'all',
+      proposalToolsEnabled: neededProposals,
       expectedVersion: scopeBefore.version,
     });
   }
+  let createdCalendarEventId = null;
+  let createdRedemptionId = null;
   try {
     const proposalChat = await request('/agent/conversations', member.accessToken, 'POST', {});
     const calAsked = await request(`/agent/conversations/${proposalChat.data.id}/messages`, member.accessToken, 'POST', {
@@ -871,6 +880,7 @@ try {
       expectedVersion: calProposal.version,
       clientRequestId: randomUUID(),
     });
+    createdCalendarEventId = calConfirmed.data?.resultId ?? null;
     const calendarAfter = await request(`/calendar?start=${reminderDay}&end=${reminderDay}`, member.accessToken);
     assert(
       calConfirmed.status === 201 &&
@@ -902,6 +912,7 @@ try {
       expectedVersion: redeemProposal.version,
       clientRequestId: randomUUID(),
     });
+    createdRedemptionId = redeemConfirmed.data?.resultId ?? null;
     const afterRedeemPoints = await request('/points/accounts', member.accessToken);
     const memberBalanceAfter = afterRedeemPoints.data?.find((one) => one.memberId === member.member.id)?.balance;
     assert(
@@ -911,14 +922,22 @@ try {
       '确认奖励兑换提案后原子扣除 15 积分并落兑换单',
     );
   } finally {
-    await request(`/rewards/${rewardCreated.data.id}`, owner.accessToken, 'PATCH', { isActive: false });
-    if (scopeBefore.tier2Scope !== 'all') {
-      const latestScope = (await request('/agent/settings', owner.accessToken)).data;
-      await request('/agent/settings', owner.accessToken, 'PATCH', {
-        tier2Scope: scopeBefore.tier2Scope,
-        expectedVersion: latestScope.version,
+    if (createdCalendarEventId) {
+      await request(`/calendar-events/${createdCalendarEventId}`, member.accessToken, 'DELETE');
+    }
+    if (createdRedemptionId) {
+      await request(`/reward-redemptions/${createdRedemptionId}/cancel`, member.accessToken, 'POST', {
+        idempotencyKey: randomUUID(),
       });
     }
+    await request(`/rewards/${rewardCreated.data.id}`, owner.accessToken, 'PATCH', { isActive: false });
+    const latestScope = (await request('/agent/settings', owner.accessToken)).data;
+    await request('/agent/settings', owner.accessToken, 'PATCH', {
+      enabled: scopeBefore.enabled,
+      tier2Scope: scopeBefore.tier2Scope,
+      proposalToolsEnabled: scopeBefore.proposalToolsEnabled,
+      expectedVersion: latestScope.version,
+    });
   }
 
   // 访客：3 天后外婆来，那天没点菜
