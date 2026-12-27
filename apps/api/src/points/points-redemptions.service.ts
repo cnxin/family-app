@@ -6,7 +6,13 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource, In, MoreThanOrEqual, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  MoreThanOrEqual,
+  Repository,
+} from 'typeorm';
 import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
 import {
@@ -44,111 +50,120 @@ export class PointsRedemptionsService {
   ) {}
 
   async redeem(rewardId: string, dto: LedgerOperationBody, user: JwtUser) {
-    const redemptionId = await this.dataSource.transaction(async (manager) => {
-      await lockIdempotency(
-        manager,
-        user.householdId,
-        `redemption:${dto.idempotencyKey}`,
+    const redemptionId = await this.dataSource.transaction((manager) =>
+      this.redeemWithinTransaction(manager, rewardId, dto, user),
+    );
+    return this.findRedemption(redemptionId, user.householdId);
+  }
+
+  async redeemWithinTransaction(
+    manager: EntityManager,
+    rewardId: string,
+    dto: LedgerOperationBody,
+    user: JwtUser,
+  ): Promise<string> {
+    await lockIdempotency(
+      manager,
+      user.householdId,
+      `redemption:${dto.idempotencyKey}`,
+    );
+    const repository = manager.getRepository(RewardRedemption);
+    const existing = await repository.findOneBy({
+      householdId: user.householdId,
+      requestIdempotencyKey: dto.idempotencyKey,
+    });
+    if (existing) {
+      if (existing.memberId !== user.memberId || existing.rewardId !== rewardId) {
+        throw new ConflictException('幂等键已用于另一笔兑换');
+      }
+      return existing.id;
+    }
+    const rewards = manager.getRepository(Reward);
+    const reward = await rewards
+      .createQueryBuilder('reward')
+      .where('reward.id = :id', { id: rewardId })
+      .andWhere('reward.householdId = :householdId', {
+        householdId: user.householdId,
+      })
+      .andWhere('reward.isActive = true')
+      .setLock('pessimistic_write')
+      .getOne();
+    if (!reward) throw new NotFoundException('可兑换奖励不存在');
+    if (reward.stock !== null && reward.stock <= 0) {
+      throw new BadRequestException('该奖励库存已兑完');
+    }
+    if (reward.weeklyLimitPerMember !== null) {
+      const household = await manager.getRepository(Household).findOneByOrFail({
+        id: user.householdId,
+      });
+      const since = startOfHouseholdDay(
+        household.timezone,
+        mondayOf(householdToday(household.timezone)),
       );
-      const repository = manager.getRepository(RewardRedemption);
-      const existing = await repository.findOneBy({
-        householdId: user.householdId,
-        requestIdempotencyKey: dto.idempotencyKey,
-      });
-      if (existing) {
-        if (existing.memberId !== user.memberId || existing.rewardId !== rewardId) {
-          throw new ConflictException('幂等键已用于另一笔兑换');
-        }
-        return existing.id;
-      }
-      const rewards = manager.getRepository(Reward);
-      const reward = await rewards
-        .createQueryBuilder('reward')
-        .where('reward.id = :id', { id: rewardId })
-        .andWhere('reward.householdId = :householdId', {
-          householdId: user.householdId,
-        })
-        .andWhere('reward.isActive = true')
-        .setLock('pessimistic_write')
-        .getOne();
-      if (!reward) throw new NotFoundException('可兑换奖励不存在');
-      if (reward.stock !== null && reward.stock <= 0) {
-        throw new BadRequestException('该奖励库存已兑完');
-      }
-      if (reward.weeklyLimitPerMember !== null) {
-        const household = await manager.getRepository(Household).findOneByOrFail({
-          id: user.householdId,
-        });
-        const since = startOfHouseholdDay(
-          household.timezone,
-          mondayOf(householdToday(household.timezone)),
-        );
-        const usedThisWeek = await repository.count({
-          where: {
-            householdId: user.householdId,
-            rewardId: reward.id,
-            memberId: user.memberId,
-            status: In(['pending', 'approved']),
-            createdAt: MoreThanOrEqual(since),
-          },
-        });
-        if (usedThisWeek >= reward.weeklyLimitPerMember) {
-          throw new BadRequestException(
-            `该奖励每人每周最多兑换 ${reward.weeklyLimitPerMember} 次`,
-          );
-        }
-      }
-      const id = randomUUID();
-      const debit = await applyDelta(manager, {
-        householdId: user.householdId,
-        memberId: user.memberId,
-        delta: -reward.cost,
-        type: 'redemption',
-        actor: user,
-        sourceType: 'reward_redemption',
-        sourceId: id,
-        idempotencyKey: `redemption-debit:${dto.idempotencyKey}`,
-        note: `兑换「${reward.name}」`,
-      });
-      if (reward.stock !== null) {
-        reward.stock -= 1;
-        await rewards.save(reward);
-      }
-      await repository.save(
-        repository.create({
-          id,
+      const usedThisWeek = await repository.count({
+        where: {
           householdId: user.householdId,
           rewardId: reward.id,
           memberId: user.memberId,
-          rewardName: reward.name,
-          cost: reward.cost,
-          status: 'pending',
-          requestNote: normalizedText(dto.note),
-          requestIdempotencyKey: dto.idempotencyKey,
-          debitLedgerId: debit.entry.id,
-          handledById: null,
-          handledAt: null,
-          decisionNote: null,
-          resolutionIdempotencyKey: null,
-          restoreLedgerId: null,
-          reversedById: null,
-          reversedAt: null,
-          reversalNote: null,
-          reversalIdempotencyKey: null,
-        }),
-      );
-      await recordActivity(manager, user, {
-        module: 'points',
-        action: 'reward_redeemed',
-        summary: `${user.name}申请兑换「${reward.name}」`,
-        detail: `${reward.cost} 积分已扣除，等待确认`,
-        subjectMemberId: user.memberId,
-        targetPath: `/points?redemptionId=${id}`,
-        metadata: { rewardId: reward.id, redemptionId: id, cost: reward.cost },
+          status: In(['pending', 'approved']),
+          createdAt: MoreThanOrEqual(since),
+        },
       });
-      return id;
+      if (usedThisWeek >= reward.weeklyLimitPerMember) {
+        throw new BadRequestException(
+          `该奖励每人每周最多兑换 ${reward.weeklyLimitPerMember} 次`,
+        );
+      }
+    }
+    const id = randomUUID();
+    const debit = await applyDelta(manager, {
+      householdId: user.householdId,
+      memberId: user.memberId,
+      delta: -reward.cost,
+      type: 'redemption',
+      actor: user,
+      sourceType: 'reward_redemption',
+      sourceId: id,
+      idempotencyKey: `redemption-debit:${dto.idempotencyKey}`,
+      note: `兑换「${reward.name}」`,
     });
-    return this.findRedemption(redemptionId, user.householdId);
+    if (reward.stock !== null) {
+      reward.stock -= 1;
+      await rewards.save(reward);
+    }
+    await repository.save(
+      repository.create({
+        id,
+        householdId: user.householdId,
+        rewardId: reward.id,
+        memberId: user.memberId,
+        rewardName: reward.name,
+        cost: reward.cost,
+        status: 'pending',
+        requestNote: normalizedText(dto.note),
+        requestIdempotencyKey: dto.idempotencyKey,
+        debitLedgerId: debit.entry.id,
+        handledById: null,
+        handledAt: null,
+        decisionNote: null,
+        resolutionIdempotencyKey: null,
+        restoreLedgerId: null,
+        reversedById: null,
+        reversedAt: null,
+        reversalNote: null,
+        reversalIdempotencyKey: null,
+      }),
+    );
+    await recordActivity(manager, user, {
+      module: 'points',
+      action: 'reward_redeemed',
+      summary: `${user.name}申请兑换「${reward.name}」`,
+      detail: `${reward.cost} 积分已扣除，等待确认`,
+      subjectMemberId: user.memberId,
+      targetPath: `/points?redemptionId=${id}`,
+      metadata: { rewardId: reward.id, redemptionId: id, cost: reward.cost },
+    });
+    return id;
   }
 
   listRedemptions(query: RedemptionQuery, user: JwtUser) {

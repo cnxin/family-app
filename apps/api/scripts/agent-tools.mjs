@@ -25,7 +25,7 @@ const TOOL_NAMES = [
 ];
 // J4 第四批补的 5 个读工具（提醒、投票、积分、访客、智能家居），只回 JSON，不出卡片
 const BATCH4_TOOLS = ['get_reminders', 'get_polls', 'get_points_summary', 'get_upcoming_visits', 'get_device_status'];
-const ADDED_TOOLS = [...BATCH4_TOOLS, 'propose_smart_home_command'];
+const ADDED_TOOLS = [...BATCH4_TOOLS, 'propose_smart_home_command', 'propose_calendar_event', 'propose_reward_redemption'];
 // I3 的两个找东西工具只回 JSON（口径「上次放在」），不出卡片
 const PRESENTED_TOOL_NAMES = TOOL_NAMES.filter(
   (name) => !['get_travel_checklist', 'find_item', 'list_location_contents'].includes(name),
@@ -357,12 +357,13 @@ try {
   const listed = await mcp({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
   const registeredTools = listed.body?.result?.tools ?? [];
   const registeredNames = registeredTools.map((tool) => tool.name);
+  const expectedToolCount = 30 + ADDED_TOOLS.length;
   assert(
-    registeredNames.length === 36 &&
-      new Set(registeredNames).size === 36 &&
+    registeredNames.length === expectedToolCount &&
+      new Set(registeredNames).size === expectedToolCount &&
       TOOL_NAMES.every((name) => registeredNames.includes(name)) &&
       JSON.stringify(registeredNames.slice(30)) === JSON.stringify(ADDED_TOOLS),
-    'MCP 目录精确注册 36 个工具（新增读与智能家居提案工具追加在末尾）且 12 个只读工具均有 schema',
+    `MCP 目录精确注册 ${expectedToolCount} 个工具（新增读与提案工具追加在末尾）且 12 个只读工具均有 schema`,
   );
   const descriptionFor = (name) =>
     registeredTools.find((tool) => tool.name === name)?.description ?? '';
@@ -814,19 +815,130 @@ try {
     'get_polls：进行中的投票带每个选项的票数，voted 是当前成员投没投；closed 里没有它',
   );
 
-  // 积分：给妈妈加 20 分
+  // 积分：给妈妈加 20 分，并造一个限量奖励验可兑换目录 + 确认式兑换提案闭环
+  const rewardCreated = await request('/rewards', owner.accessToken, 'POST', {
+    name: `电影票${mark}`,
+    cost: 15,
+    stock: 2,
+    weeklyLimitPerMember: 1,
+  });
   const before = toolResult(await mcp(toolCall(66, 'get_points_summary', batchRun, { memberId: member.member.id })));
   const adjusted = await request('/points/adjustments', owner.accessToken, 'POST', {
     memberId: member.member.id, delta: 20, note: `第四批${mark}`, idempotencyKey: `batch4-points-${mark}`,
   });
   const after = toolResult(await mcp(toolCall(67, 'get_points_summary', batchRun, { memberId: member.member.id })));
+  const ownerAddedReward = after?.availableRewards?.find((one) => one.id === rewardCreated.data?.id);
   assert(
-    adjusted.status === 201 && after?.members?.length === 1 && after.members[0].name === '妈妈' &&
+    rewardCreated.status === 201 &&
+      adjusted.status === 201 && after?.members?.length === 1 && after.members[0].name === '妈妈' &&
       after.members[0].balance === (before?.members?.[0]?.balance ?? 0) + 20 &&
       after.members[0].earnedThisWeek === (before?.members?.[0]?.earnedThisWeek ?? 0) + 20 &&
-      Array.isArray(after.pendingRedemptions) && /^\d{4}-\d{2}-\d{2}$/.test(after.weekStart),
-    'get_points_summary：余额与本周获得各 +20，带待审批兑换列表，memberId 只看这个人',
+      Array.isArray(after.pendingRedemptions) && /^\d{4}-\d{2}-\d{2}$/.test(after.weekStart) &&
+      ownerAddedReward?.cost === 15 && ownerAddedReward?.stock === 2 && ownerAddedReward?.weeklyLimitPerMember === 1,
+    'get_points_summary：余额与本周获得各 +20，带待审批兑换列表与上架可兑奖励目录（含库存与每周上限）',
   );
+
+  // 小管家新建日程提案（propose_calendar_event）与奖励兑换提案（propose_reward_redemption）完整确认闭环
+  const scopeBefore = (await request('/agent/settings', owner.accessToken)).data;
+  const neededProposals = [...new Set([...(scopeBefore.proposalToolsEnabled ?? []), 'propose_calendar_event', 'propose_reward_redemption'])];
+  if (
+    !scopeBefore.enabled ||
+    scopeBefore.tier2Scope !== 'all' ||
+    neededProposals.length !== (scopeBefore.proposalToolsEnabled ?? []).length
+  ) {
+    await request('/agent/settings', owner.accessToken, 'PATCH', {
+      enabled: true,
+      tier2Scope: 'all',
+      proposalToolsEnabled: neededProposals,
+      expectedVersion: scopeBefore.version,
+    });
+  }
+  let createdCalendarEventId = null;
+  let createdRedemptionId = null;
+  try {
+    const proposalChat = await request('/agent/conversations', member.accessToken, 'POST', {});
+    const calAsked = await request(`/agent/conversations/${proposalChat.data.id}/messages`, member.accessToken, 'POST', {
+      message: `帮我新增日程：${reminderDay} 下午3点 亲子观影${mark}`,
+      clientRequestId: randomUUID(),
+    });
+    let calDetail = null;
+    for (let i = 0; i < 80; i += 1) {
+      const polled = await request(`/agent/conversations/${proposalChat.data.id}`, member.accessToken);
+      const run = polled.data?.runs?.find((entry) => entry.id === calAsked.data?.id);
+      if (run && ['completed', 'failed'].includes(run.status)) {
+        calDetail = polled.data;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+    const calProposal = calDetail?.proposals?.find((entry) => entry.runId === calAsked.data?.id && entry.actionType === 'calendar');
+    assert(
+      calProposal?.status === 'pending' && calProposal?.preview?.title === `亲子观影${mark}`,
+      '本地助理命中 propose_calendar_event：先生成待确认日历提案，确认前不写库',
+    );
+    const calConfirmed = await request(`/agent/proposals/${calProposal.id}/confirm`, member.accessToken, 'POST', {
+      expectedVersion: calProposal.version,
+      clientRequestId: randomUUID(),
+    });
+    createdCalendarEventId = calConfirmed.data?.resultId ?? null;
+    const calendarAfter = await request(`/calendar?start=${reminderDay}&end=${reminderDay}`, member.accessToken);
+    assert(
+      calConfirmed.status === 201 &&
+        calConfirmed.data?.status === 'executed' &&
+        calendarAfter.data?.some((entry) => entry.module === 'calendar' && entry.title === `亲子观影${mark}`),
+      '确认日程提案后真正写入家庭共享日历',
+    );
+
+    const redeemAsked = await request(`/agent/conversations/${proposalChat.data.id}/messages`, member.accessToken, 'POST', {
+      message: `帮我兑换奖励：电影票${mark}`,
+      clientRequestId: randomUUID(),
+    });
+    let redeemDetail = null;
+    for (let i = 0; i < 80; i += 1) {
+      const polled = await request(`/agent/conversations/${proposalChat.data.id}`, member.accessToken);
+      const run = polled.data?.runs?.find((entry) => entry.id === redeemAsked.data?.id);
+      if (run && ['completed', 'failed'].includes(run.status)) {
+        redeemDetail = polled.data;
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+    const redeemProposal = redeemDetail?.proposals?.find((entry) => entry.runId === redeemAsked.data?.id && entry.actionType === 'points');
+    assert(
+      redeemProposal?.status === 'pending' && redeemProposal?.preview?.title === `兑换「电影票${mark}」`,
+      '本地助理命中 propose_reward_redemption：按奖励名称解析并生成待确认兑换提案',
+    );
+    const redeemConfirmed = await request(`/agent/proposals/${redeemProposal.id}/confirm`, member.accessToken, 'POST', {
+      expectedVersion: redeemProposal.version,
+      clientRequestId: randomUUID(),
+    });
+    createdRedemptionId = redeemConfirmed.data?.resultId ?? null;
+    const afterRedeemPoints = await request('/points/accounts', member.accessToken);
+    const memberBalanceAfter = afterRedeemPoints.data?.find((one) => one.memberId === member.member.id)?.balance;
+    assert(
+      redeemConfirmed.status === 201 &&
+        redeemConfirmed.data?.status === 'executed' &&
+        memberBalanceAfter === after.members[0].balance - 15,
+      '确认奖励兑换提案后原子扣除 15 积分并落兑换单',
+    );
+  } finally {
+    if (createdCalendarEventId) {
+      await request(`/calendar-events/${createdCalendarEventId}`, member.accessToken, 'DELETE');
+    }
+    if (createdRedemptionId) {
+      await request(`/reward-redemptions/${createdRedemptionId}/cancel`, member.accessToken, 'POST', {
+        idempotencyKey: randomUUID(),
+      });
+    }
+    await request(`/rewards/${rewardCreated.data.id}`, owner.accessToken, 'PATCH', { isActive: false });
+    const latestScope = (await request('/agent/settings', owner.accessToken)).data;
+    await request('/agent/settings', owner.accessToken, 'PATCH', {
+      enabled: scopeBefore.enabled,
+      tier2Scope: scopeBefore.tier2Scope,
+      proposalToolsEnabled: scopeBefore.proposalToolsEnabled,
+      expectedVersion: latestScope.version,
+    });
+  }
 
   // 访客：3 天后外婆来，那天没点菜
   const guest = await request('/guests', owner.accessToken, 'POST', { name: `外婆${mark}` });

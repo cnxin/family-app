@@ -165,6 +165,8 @@ export const AGENT_ACTION_TYPES = [
   'shopping',
   'finance',
   'smart_home',
+  'calendar',
+  'points',
 ] as const;
 export const agentActionType = z.enum(AGENT_ACTION_TYPES);
 export type AgentActionType = z.infer<typeof agentActionType>;

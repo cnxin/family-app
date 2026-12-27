@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { isDateOnly } from '@family/shared';
 import { useCreateIntent } from '../lib/create-intent';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { CalendarEntry } from '@family/contracts';
@@ -198,10 +199,24 @@ export function CalendarPage() {
   const [params, setParams] = useSearchParams();
   const [fallbackView] = useState(defaultView);
   const view = (params.get('view') as View | null) ?? fallbackView;
-  const [anchor, setAnchor] = useState(() => new Date());
-  const [dayOpen, setDayOpen] = useState<string | null>(null);
+  const targetDateParam = params.get('date');
+  const validTargetDate = targetDateParam && isDateOnly(targetDateParam) ? targetDateParam : null;
+  const [anchor, setAnchor] = useState(() => (validTargetDate ? parseDate(validTargetDate) : new Date()));
+  const [dayOpen, setDayOpen] = useState<string | null>(() => validTargetDate);
+  const [consumedDate, setConsumedDate] = useState<string | null>(validTargetDate);
+  if (validTargetDate && consumedDate !== validTargetDate) {
+    setConsumedDate(validTargetDate);
+    setAnchor(parseDate(validTargetDate));
+    setDayOpen(validTargetDate);
+  }
   const [form, setForm] = useState<{ editing: CalendarEntry | null } | null>(null);
   useCreateIntent(() => setForm({ editing: null }));
+  useEffect(() => {
+    if (!params.has('date')) return;
+    const next = new URLSearchParams(params);
+    next.delete('date');
+    setParams(next, { replace: true });
+  }, [params, setParams]);
   const [deleting, setDeleting] = useState<CalendarEntry | null>(null);
 
   // 每种视图要的区间不一样：月看六周、周看七天、流看往后一个月

@@ -33,3 +33,28 @@ export const getCalendarTool = (deps: AgentToolDeps) =>
       }));
     },
   });
+
+export const proposeCalendarEventTool = (deps: AgentToolDeps) =>
+  defineTool({
+    name: 'propose_calendar_event',
+    description:
+      '为家庭共享日历生成一条待成员确认的新日程提案（如打疫苗、家长会、家庭聚餐、体检预约等）。不传 startsAt 表示全天日程；传 startsAt / endsAt 请使用带时区偏移的 ISO 8601 时间（如 2026-12-28T15:00:00+08:00）。成员确认前不会写入日历；本工具必须单独调用并独立确认，不能放进 propose_plan。',
+    kind: 'propose',
+    schema: z.object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      title: z.string().min(1).max(120),
+      startsAt: z.string().datetime({ offset: true }).nullable().optional(),
+      endsAt: z.string().datetime({ offset: true }).nullable().optional(),
+      note: z.string().max(1000).nullable().optional(),
+    }),
+    async execute(ctx, input) {
+      const presented = await deps.proposals.createFromRun(
+        'propose_calendar_event',
+        input,
+        ctx.run,
+        ctx.user,
+      );
+      ctx.onProposal?.(presented);
+      return ctx.receipt(presented.id);
+    },
+  });

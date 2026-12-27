@@ -171,6 +171,8 @@ export class AgentSetting {
       'propose_plan',
       'propose_finance_transaction',
       'propose_smart_home_command',
+      'propose_calendar_event',
+      'propose_reward_redemption',
     ],
   })
   proposalToolsEnabled: string[];

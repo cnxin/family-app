@@ -88,6 +88,7 @@ import { AddMenuShares1785235000000 } from './1785235000000-add-menu-shares';
 import { AddRewardImageAndTaskPointsApprovals1785235100000 } from './1785235100000-add-reward-image-and-task-points-approvals';
 import { AddRewardLimitsAndTaskProofPhoto1785235200000 } from './1785235200000-add-reward-limits-and-task-proof-photo';
 import { AddSmartHomeAssistantLinkage1785235300000 } from './1785235300000-add-smart-home-assistant-linkage';
+import { AddCalendarAndPointsProposals1785235400000 } from './1785235400000-add-calendar-and-points-proposals';
 
 export const ALL_MIGRATIONS = [
   InitialSchema1785226400000,
@@ -180,4 +181,5 @@ export const ALL_MIGRATIONS = [
   AddRewardImageAndTaskPointsApprovals1785235100000,
   AddRewardLimitsAndTaskProofPhoto1785235200000,
   AddSmartHomeAssistantLinkage1785235300000,
+  AddCalendarAndPointsProposals1785235400000,
 ];

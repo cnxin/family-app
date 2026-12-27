@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type {
   HouseholdTask,
@@ -66,11 +66,19 @@ export function PointsPage() {
   const reverseRedemption = useReverseRedemption();
   const reverseLedger = useReversePointsLedger();
 
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const focusedId = params.get('redemptionId');
   const focusedTaskApprovalId = params.get('taskApprovalId');
+  const requestedTab = params.get('tab');
+  const validTab =
+    requestedTab === 'rewards' ||
+    requestedTab === 'tasks' ||
+    requestedTab === 'redemptions' ||
+    requestedTab === 'ledger'
+      ? requestedTab
+      : null;
   const [mode, setMode] = useState<Mode>(
-    focusedTaskApprovalId ? 'tasks' : focusedId ? 'redemptions' : 'rewards',
+    validTab ?? (focusedTaskApprovalId ? 'tasks' : focusedId ? 'redemptions' : 'rewards'),
   );
   const [filter, setFilter] = useState<RedemptionFilter>('all');
   const [rewardForm, setRewardForm] = useState<Reward | 'new' | null>(null);
@@ -79,16 +87,25 @@ export function PointsPage() {
   const [ask, setAsk] = useState<PointsAsk | null>(null);
   const [consumed, setConsumed] = useState<string | null>(null);
 
-  // 通知或留意卡带 ?redemptionId= 或 ?taskApprovalId= 过来，直接切到对应标签页
-  const focusToken = focusedTaskApprovalId
-    ? `task:${focusedTaskApprovalId}`
-    : focusedId
-      ? `redemption:${focusedId}`
-      : null;
+  // ⌘K、通知或留意卡带 ?tab= / ?redemptionId= / ?taskApprovalId= 过来，直接切到对应标签页
+  const focusToken = validTab
+    ? `tab:${validTab}`
+    : focusedTaskApprovalId
+      ? `task:${focusedTaskApprovalId}`
+      : focusedId
+        ? `redemption:${focusedId}`
+        : null;
   if (focusToken && consumed !== focusToken) {
     setConsumed(focusToken);
-    setMode(focusedTaskApprovalId ? 'tasks' : 'redemptions');
+    setMode(validTab ?? (focusedTaskApprovalId ? 'tasks' : 'redemptions'));
   }
+
+  useEffect(() => {
+    if (!params.has('tab')) return;
+    const next = new URLSearchParams(params);
+    next.delete('tab');
+    setParams(next, { replace: true });
+  }, [params, setParams]);
 
   const accountRows = accounts.data ?? [];
   const balance = accountRows.find((one) => one.memberId === meId)?.balance ?? 0;

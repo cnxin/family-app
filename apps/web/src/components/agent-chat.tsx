@@ -28,9 +28,21 @@ const TOOL_LABEL: Record<string, string> = {
   get_finance_summary: '查看家庭财务',
   find_item: '找东西放在哪',
   list_location_contents: '查看位置里放着什么',
+  get_reminders: '查看家庭提醒',
+  get_polls: '查看家庭投票',
+  get_points_summary: '查看家庭积分与奖励',
+  get_upcoming_visits: '查看近期来访',
   get_device_status: '查看智能家居状态',
+  propose_task: '生成任务提案',
+  propose_reminder: '生成提醒提案',
+  propose_poll: '生成投票提案',
+  propose_menu: '生成点菜提案',
+  propose_shopping_items: '生成购物清单提案',
+  propose_plan: '生成多步组合提案',
   propose_finance_transaction: '生成记账提案',
   propose_smart_home_command: '生成设备控制提案',
+  propose_calendar_event: '生成日历日程提案',
+  propose_reward_redemption: '生成奖励兑换提案',
 };
 
 export function MessageBubble({ message }: { message: AgentMessage }) {

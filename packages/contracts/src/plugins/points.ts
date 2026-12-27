@@ -52,6 +52,26 @@ export const pointsManifest = {
       },
     ],
   },
+  actions: [
+    {
+      id: 'points.redeem',
+      label: '兑换家庭奖励',
+      keywords: ['积分兑换', '换奖励', '奖品', '花积分'],
+      deepLink: '/house/points?tab=rewards',
+      propose: {
+        toolName: 'propose_reward_redemption',
+        actionType: 'points',
+        label: '奖励兑换',
+        grouped: false,
+      },
+    },
+    {
+      id: 'points.tasks',
+      label: '积分任务打卡',
+      keywords: ['赚积分', '打卡', '积分任务'],
+      deepLink: '/house/points?tab=tasks',
+    },
+  ],
   queries: [
     { id: 'points.summary', label: '积分余额与待审批的兑换', server: 'points.summary', toolName: 'get_points_summary' },
   ],

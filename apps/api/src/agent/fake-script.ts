@@ -1,7 +1,7 @@
 // 本地确定性助理的「剧本」：看成员原话决定调哪个工具（至多一个），再按工具结果拼回答。
 // FakeAgentRuntime 直接照它执行；native 运行时的剧本 provider（native/scripted-provider.ts）把它翻成
 // 模型的 tool_call / 正文，所以同一批黑盒在 fake 与 native 两种运行时下得到逐字相同的回答（J4.2）。
-import { todayInShanghai } from '@family/shared';
+import { addDays, todayInShanghai } from '@family/shared';
 
 export type FakeScriptStep =
   | { readonly kind: 'answer'; readonly content: string }
@@ -17,7 +17,22 @@ function asRows(value: unknown) {
 }
 
 function dateFrom(text: string) {
-  return text.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] ?? todayInShanghai();
+  const explicit = text.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
+  if (explicit) return explicit;
+  const today = todayInShanghai();
+  if (text.includes('后天')) return addDays(today, 2);
+  if (text.includes('明天') || text.includes('明日')) return addDays(today, 1);
+  return today;
+}
+
+function clockIsoFrom(text: string, date: string): string | undefined {
+  const hm = text.match(/(?:(上午|早上|下午|晚上)\s*)?(\d{1,2})\s*(?:[:：](\d{2})|点(?:半|(\d{1,2})分?)?)/);
+  if (!hm) return undefined;
+  let hour = Number(hm[2]);
+  const minute = hm[3] ? Number(hm[3]) : hm[0].includes('点半') ? 30 : hm[4] ? Number(hm[4]) : 0;
+  if ((hm[1] === '下午' || hm[1] === '晚上') && hour < 12) hour += 12;
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return undefined;
+  return `${date}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+08:00`;
 }
 
 const answer = (content: string): FakeScriptStep => ({ kind: 'answer', content });
@@ -68,6 +83,46 @@ export function fakeAgentScript(
           ...(rewardPoints !== undefined ? { rewardPoints } : {}),
         },
         () => `我整理了一份「${title}」任务提案。请先核对预计变化，再在下方明确确认或放弃。`,
+      );
+    }
+  }
+  if (/(创建|新增|添加|记一下|记一条).{0,8}(日程|日历|事件)|日程[：:]/.test(text)) {
+    if (!canUse('propose_calendar_event')) {
+      return answer('当前家庭没有开放日历日程提案，请联系家庭管理员。');
+    }
+    const date = dateFrom(message);
+    const startsAt = clockIsoFrom(message, date);
+    const title = message
+      .replace(/\b\d{4}-\d{2}-\d{2}\b/g, '')
+      .replace(/^(请|帮我|在日历上|在日历里|我们)?\s*(创建|新增|添加|记一下|记一条)?\s*(一个|一条)?\s*(家庭)?(日程|日历事件|事件|日历)\s*[：:]?/i, '')
+      .replace(/^\s*(今天|明天|明日|后天)\s*/, '')
+      .replace(/^\s*(?:(上午|早上|下午|晚上)\s*)?\d{1,2}\s*(?:[:：]\d{2}|点(?:半|\d{1,2}分?)?)\s*/, '')
+      .trim()
+      .slice(0, 120);
+    if (title) {
+      return tool(
+        'propose_calendar_event',
+        { date, title, ...(startsAt ? { startsAt } : {}) },
+        () => `我整理了一份「${title}」日历日程提案。确认前不会写入日历。`,
+      );
+    }
+  }
+  if (
+    /(?:兑换|换一个|换一张|用积分换).{0,16}/.test(text) &&
+    !/进度|情况|记录|多少|列表|审批|有哪些|能换什么|怎么/.test(text)
+  ) {
+    const match = message.match(
+      /^(?:请|帮我|我想|我要)?\s*(?:用积分)?(?:申请)?(?:兑换|换一个|换一张|用积分换)\s*(?:家庭)?(?:奖励)?\s*[：:]?\s*(.+)$/,
+    );
+    const rewardName = match?.[1]?.replace(/[。！!？?]+$/, '').trim().slice(0, 120);
+    if (rewardName) {
+      if (!canUse('propose_reward_redemption')) {
+        return answer('当前家庭没有开放奖励兑换提案，请联系家庭管理员。');
+      }
+      return tool(
+        'propose_reward_redemption',
+        { rewardName },
+        () => `我整理了兑换「${rewardName}」的提案。请核对积分变化后确认或放弃。`,
       );
     }
   }
@@ -238,16 +293,25 @@ export function fakeAgentScript(
       },
     );
   }
-  if (canUse('get_points_summary') && /积分|奖励兑换/.test(text)) {
+  if (canUse('get_points_summary') && /积分|奖励兑换|能换什么|可兑奖励/.test(text)) {
     return tool('get_points_summary', {}, (result) => {
       const summary = result as {
         members?: { name?: string; balance?: number; earnedThisWeek?: number }[];
         pendingRedemptions?: { member?: string; reward?: string; cost?: number }[];
         pendingTaskApprovals?: { member?: string; task?: string; rewardPoints?: number }[];
+        availableRewards?: { name?: string; cost?: number; stock?: number | null }[];
       };
       const lines = (summary.members ?? []).map(
         (one) => `- ${one.name}：可用 ${one.balance ?? 0} 分（本周 +${one.earnedThisWeek ?? 0}）`,
       );
+      const rewards = summary.availableRewards ?? [];
+      if (rewards.length) {
+        lines.push(
+          `可兑换奖励 ${rewards.length} 项：${rewards
+            .map((r) => `${r.name}（${r.cost} 分${r.stock !== null && r.stock !== undefined ? `，余 ${r.stock}` : ''}）`)
+            .join('、')}`,
+        );
+      }
       const redemptions = summary.pendingRedemptions ?? [];
       const approvals = summary.pendingTaskApprovals ?? [];
       if (redemptions.length) {
@@ -281,6 +345,39 @@ export function fakeAgentScript(
           `- ${d.room ? `[${d.room}] ` : ''}${d.name ?? '设备'}${d.kind === 'scene' ? '（场景）' : ''}：${d.status ?? '未知'}`,
       );
       return `智能家居状态（${payload.connection ?? '已连接'}）：\n${lines.join('\n')}`;
+    });
+  }
+  if (canUse('find_item') && /放在哪|在哪儿|在哪里|放哪了|找一下/.test(text)) {
+    const itemName = message
+      .replace(/^(请|帮我|家里)?\s*(找一下|找找)?\s*/, '')
+      .replace(/\s*(上次)?(放在哪儿?|在哪儿|在哪里|放哪了)[？?。!！]*$/, '')
+      .trim()
+      .slice(0, 60);
+    if (itemName) {
+      return tool('find_item', { name: itemName }, (result) => {
+        const found = result as { items?: { name?: string; lastPlacedAt?: string }[] };
+        const rows = found.items ?? [];
+        return rows.length
+          ? rows.map((one) => `${one.name ?? itemName}：${one.lastPlacedAt ?? '还没登记位置'}`).join('\n')
+          : `还没有登记「${itemName}」上次放在哪。`;
+      });
+    }
+  }
+  if (canUse('get_finance_summary') && /财务|账本|花销|支出|收入|预算|花了多少/.test(text)) {
+    const month = message.match(/\b\d{4}-(0[1-9]|1[0-2])\b/)?.[0];
+    return tool('get_finance_summary', month ? { month } : {}, (result) => {
+      const s = result as { month?: string; totalExpense?: number; totalIncome?: number; totalBalance?: number };
+      return `${s.month ?? '本月'}家庭账本：支出 ¥${Number(s.totalExpense ?? 0).toFixed(2)}，收入 ¥${Number(s.totalIncome ?? 0).toFixed(2)}，账户总余额 ¥${Number(s.totalBalance ?? 0).toFixed(2)}。`;
+    });
+  }
+  if (canUse('get_upcoming_visits') && /访客|客人|谁来家里|来访/.test(text)) {
+    return tool('get_upcoming_visits', {}, (result) => {
+      const rows = asRows(result) as { date?: string; title?: string; guests?: string[] }[];
+      return rows.length
+        ? `近期来访安排（${rows.length} 项）：\n${rows
+            .map((v) => `- ${v.date ?? ''} ${v.title ?? '来访'}${v.guests?.length ? `（${v.guests.join('、')}）` : ''}`.trim())
+            .join('\n')}`
+        : '近期暂时没有登记访客来访安排。';
     });
   }
   if (!canUse('get_today_summary')) {

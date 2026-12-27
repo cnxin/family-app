@@ -5,7 +5,7 @@
 import { agentToolAliases } from '@family/contracts';
 import { ToolRegistry } from '@family/agent-core';
 import { getAssetDetailTool } from './assets';
-import { getCalendarTool } from './calendar';
+import { getCalendarTool, proposeCalendarEventTool } from './calendar';
 import type { AgentToolContext, AgentToolDeps } from './context';
 import { getFinanceSummaryTool, proposeFinanceTransactionTool } from './finance';
 import { getUpcomingVisitsTool } from './guests';
@@ -24,7 +24,7 @@ import { findItemTool, listLocationContentsTool } from './locations';
 import { getWatchCandidatesTool } from './media';
 import { getRecentMemoriesTool } from './memories';
 import { getDishPlanTool, getMealPlanTool, proposeMenuTool } from './menus';
-import { getPointsSummaryTool } from './points';
+import { getPointsSummaryTool, proposeRewardRedemptionTool } from './points';
 import { getPollsTool, proposePollTool } from './polls';
 import { searchRecipesTool } from './recipes';
 import { getRemindersTool, proposeReminderTool } from './reminders';
@@ -80,6 +80,8 @@ export function createAgentToolRegistry(deps: AgentToolDeps): ToolRegistry<Agent
     getUpcomingVisitsTool(deps),
     getDeviceStatusTool(deps),
     proposeSmartHomeCommandTool(deps),
+    proposeCalendarEventTool(deps),
+    proposeRewardRedemptionTool(deps),
   ];
   const aliases = agentToolAliases();
   const registry = new ToolRegistry<AgentToolContext>();

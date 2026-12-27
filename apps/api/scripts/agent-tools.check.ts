@@ -50,7 +50,7 @@ const HISTORICAL = {
 
 /** J4 第四批补的 5 个读工具（提醒、投票、积分、访客、智能家居），以及智能家居确认式控制提案工具，追加在 tools/list 末尾。 */
 const ADDED_BATCH4 = ['get_reminders', 'get_polls', 'get_points_summary', 'get_upcoming_visits', 'get_device_status'] as const;
-const ADDED_PROPOSAL = ['propose_smart_home_command'] as const;
+const ADDED_PROPOSAL = ['propose_smart_home_command', 'propose_calendar_event', 'propose_reward_redemption'] as const;
 const ADDED_AFTER_J41 = [...ADDED_BATCH4, ...ADDED_PROPOSAL] as const;
 
 // 字面量类型也按 manifest 推导：与冻结的名单互相包含，否则编译不过
@@ -77,10 +77,7 @@ function stubDeps(overrides: Partial<Record<string, unknown>> = {}, facades: Rec
   });
 }
 
-const ctx = as<AgentToolContext>({
-  user: { householdId: 'h1', memberId: 'm1' },
-  run: { id: 'r1', householdId: 'h1' },
-});
+const ctx = as<AgentToolContext>({ user: { householdId: 'h1', memberId: 'm1' }, run: { id: 'r1', householdId: 'h1' } });
 
 /** 经内存传输拿 tools/list 的原始 JSON-RPC 响应（与 HTTP 传输序列化的是同一个对象）。 */
 async function listToolsRaw(registry: ToolRegistry<AgentToolContext>): Promise<string> {
@@ -195,6 +192,8 @@ void (async () => {
     assert.deepEqual(sorted(types), sorted(pluginProposals().filter((one) => one.grouped).map((one) => one.actionType)));
     assert.equal(types.includes('finance'), false, '财务（grouped: false）不能打包');
     assert.equal(types.includes('smart_home'), false, '智能家居控制（grouped: false）不能打包');
+    assert.equal(types.includes('calendar'), false, '日程（grouped: false）独立确认');
+    assert.equal(types.includes('points'), false, '奖励兑换（grouped: false）独立确认');
   });
 
   console.log('工具实现');
@@ -220,29 +219,19 @@ void (async () => {
     const shTools = createAgentToolRegistry(stubDeps({
       proposals: { createFromRun: async (...args: unknown[]) => (shCalls.push(args), shPresented) },
     }));
-    const shOutcome = await shTools.invoke(
-      'propose_smart_home_command',
-      ctx,
-      { deviceId: '11111111-1111-4111-8111-111111111111', action: 'set_temperature', value: 26, extra: 'ignored' },
-    );
-    assert.deepEqual(shOutcome, { kind: 'propose', result: { proposalId: 'p-sh' } });
-    assert.deepEqual((shCalls[0] as unknown[])[1], {
-      deviceId: '11111111-1111-4111-8111-111111111111',
-      action: 'set_temperature',
-      value: 26,
+    const shOutcome = await shTools.invoke('propose_smart_home_command', ctx, {
+      deviceId: '11111111-1111-4111-8111-111111111111', action: 'set_temperature', value: 26, extra: 'ignored',
     });
+    assert.deepEqual(shOutcome, { kind: 'propose', result: { proposalId: 'p-sh' } });
+    assert.deepEqual((shCalls[0] as unknown[])[1], { deviceId: '11111111-1111-4111-8111-111111111111', action: 'set_temperature', value: 26 });
   });
   await check('读工具只经门面取数据（库存提醒、找东西）', async () => {
     const tools = createAgentToolRegistry(stubDeps({}, {
       inventory: {
-        lowStockItems: async (householdId: string, limit: number) => [
-          { id: 'i1', name: `${householdId}-牙膏-${limit}`, quantity: 0, unit: '支', lowStockThreshold: 1 },
-        ],
+        lowStockItems: async (householdId: string, limit: number) => [{ id: 'i1', name: `${householdId}-牙膏-${limit}`, quantity: 0, unit: '支', lowStockThreshold: 1 }],
       },
       locations: {
-        findItemLocations: async () => [
-          { type: 'item', id: 'i1', inventoryItemId: 'i1', name: '牙膏', detail: null, locationId: 'l1', pathLabel: '卫生间 / 镜柜', roomId: 'r1', placedOn: null },
-        ],
+        findItemLocations: async () => [{ type: 'item', id: 'i1', inventoryItemId: 'i1', name: '牙膏', detail: null, locationId: 'l1', pathLabel: '卫生间 / 镜柜', roomId: 'r1', placedOn: null }],
       },
     }));
     assert.deepEqual(await tools.invoke('get_inventory_alerts', ctx, { limit: 3 }), {
@@ -275,6 +264,7 @@ void (async () => {
           members: [{ memberId: 'm1', name: memberId ? '只看一人' : '妈妈', balance: 120, earnedThisWeek: 30 }],
           pendingRedemptions: [{ id: 'x', memberId: 'm1', memberName: '妈妈', rewardName: '看电影', cost: 100, requestedAt: '2026-10-09T00:00:00.000Z' }],
           pendingTaskApprovals: [{ id: 'ta1', memberId: 'm1', memberName: '妈妈', taskTitle: '洗碗', rewardPoints: 15, dueDate: '2026-10-09', submittedAt: '2026-10-09T01:00:00.000Z' }],
+          availableRewards: [{ id: 'rw1', name: '家庭电影票', description: null, cost: 50, stock: 2, weeklyLimitPerMember: 1, remainingThisWeekForActor: 1, canActorRedeem: true }],
         }),
       },
       guests: {
@@ -296,8 +286,8 @@ void (async () => {
     assert.deepEqual((await tools.invoke('get_polls', ctx, {})).result, [
       { title: '周末去哪（open）', status: 'open', closesAt: null, totalVoters: 2, voted: false, options: [{ label: '公园', votes: 2 }, { label: '商场', votes: 0 }], targetPath: '/schedule/polls?pollId=p1' },
     ]);
-    const points = (await tools.invoke('get_points_summary', ctx, {})).result as { members: { balance: number }[]; pendingRedemptions: { reward: string }[]; pendingTaskApprovals: { task: string }[] };
-    assert.deepEqual([points.members[0].balance, points.pendingRedemptions[0].reward, points.pendingTaskApprovals[0].task], [120, '看电影', '洗碗']);
+    const points = (await tools.invoke('get_points_summary', ctx, {})).result as { members: { balance: number }[]; pendingRedemptions: { reward: string }[]; pendingTaskApprovals: { task: string }[]; availableRewards: { name: string; canActorRedeem: boolean }[] };
+    assert.deepEqual([points.members[0].balance, points.pendingRedemptions[0].reward, points.pendingTaskApprovals[0].task, points.availableRewards[0].name, points.availableRewards[0].canActorRedeem], [120, '看电影', '洗碗', '家庭电影票', true]);
     const visits = (await tools.invoke('get_upcoming_visits', ctx, {})).result as { title: string; menuPlanned: boolean }[];
     assert.deepEqual(visits.map((visit) => [visit.title, visit.menuPlanned]), [['外婆来（14 天内）', false]]);
     await assert.rejects(tools.invoke('get_upcoming_visits', ctx, { days: 61 }));
@@ -368,6 +358,15 @@ void (async () => {
       assert.deepEqual(shStep.args, { room: '客厅' });
       assert.match(shStep.render({ connection: '已连接', devices: [{ name: '客厅空调', room: '客厅', status: '制冷 26°', online: true }] }), /- \[客厅\] 客厅空调：制冷 26°/);
     }
+    const calStep = fakeAgentScript('帮我新增日程：2026-12-28 下午3点 带孩子打疫苗', () => true);
+    assert.equal(calStep.kind, 'tool');
+    if (calStep.kind === 'tool') assert.deepEqual([calStep.tool, calStep.args], ['propose_calendar_event', { date: '2026-12-28', title: '带孩子打疫苗', startsAt: '2026-12-28T15:00:00+08:00' }]);
+    const redeemStep = fakeAgentScript('帮我兑换奖励：家庭电影票', () => true);
+    assert.equal(redeemStep.kind, 'tool');
+    if (redeemStep.kind === 'tool') assert.deepEqual([redeemStep.tool, redeemStep.args], ['propose_reward_redemption', { rewardName: '家庭电影票' }]);
+    const findStep = fakeAgentScript('备用钥匙放在哪', () => true);
+    assert.equal(findStep.kind, 'tool');
+    if (findStep.kind === 'tool') assert.deepEqual([findStep.tool, findStep.args], ['find_item', { name: '备用钥匙' }]);
   });
 
   console.log('云端档服务商（J4.3）');

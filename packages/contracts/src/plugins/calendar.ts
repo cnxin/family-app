@@ -23,7 +23,18 @@ export const calendarManifest = {
     queryKeys: ['calendar'],
   },
   actions: [
-    { id: 'calendar.create', label: '加日程', keywords: ['事件'], deepLink: '/schedule/calendar?create=1' },
+    {
+      id: 'calendar.create',
+      label: '加日程',
+      keywords: ['事件', '日程', '预约', '安排'],
+      deepLink: '/schedule/calendar?create=1',
+      propose: {
+        toolName: 'propose_calendar_event',
+        actionType: 'calendar',
+        label: '日历日程',
+        grouped: false,
+      },
+    },
   ],
   queries: [
     { id: 'calendar.range', label: '一段日子里的日程', server: 'calendar.range', toolName: 'get_calendar' },
