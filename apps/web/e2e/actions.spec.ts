@@ -262,7 +262,7 @@ test('今天页快捷搜索条：点开后自然语言直达并把原话来源�
   const palette = page.getByRole('dialog', { name: '快速跳转' });
   const input = palette.getByRole('textbox');
   await input.fill('买两提卷纸');
-  await expect(palette.getByRole('button').first()).toContainText('加进购物清单：卷纸 ×2');
+  await expect(palette.getByRole('button').first()).toContainText('加进购物清单：卷纸（2 提）');
   const recorded = page.waitForResponse(
     (res) => res.request().method() === 'POST' && new URL(res.url()).pathname.endsWith('/assistant/utterances'),
   );
@@ -277,8 +277,9 @@ test('今天页快捷搜索条：点开后自然语言直达并把原话来源�
     outcome: 'navigated',
   });
   await expect(page).toHaveURL(/\/house\/shopping$/);
-  await expect(page.getByPlaceholder('要买什么？')).toHaveValue('卷纸');
+  await expect(page.getByLabel('物品名称', { exact: true })).toHaveValue('卷纸');
   await expect(page.getByLabel('数量', { exact: true })).toHaveValue('2');
+  await expect(page.getByLabel('单位', { exact: true })).toHaveValue('提');
 
   await page.goto('/me/assistant?settings=1');
   const dialog = page.getByRole('dialog', { name: '小管家设置' });
