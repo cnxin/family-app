@@ -121,6 +121,37 @@ export const smartHomeCommandProposalSchema = z
   })
   .strict();
 
+export const calendarEventProposalSchema = z
+  .object({
+    date: dateOnly,
+    title: z.string().trim().min(1).max(120),
+    startsAt: z.string().datetime({ offset: true }).optional().nullable(),
+    endsAt: z.string().datetime({ offset: true }).optional().nullable(),
+    note: optionalText(1000).nullable(),
+  })
+  .strict()
+  .refine((value) => !value.endsAt || Boolean(value.startsAt), {
+    message: '设置结束时间前需要先设置开始时间',
+  })
+  .refine(
+    (value) =>
+      !value.startsAt ||
+      !value.endsAt ||
+      Date.parse(value.endsAt) > Date.parse(value.startsAt),
+    { message: '结束时间必须晚于开始时间' },
+  );
+
+export const rewardRedemptionProposalSchema = z
+  .object({
+    rewardId: z.string().uuid().optional(),
+    rewardName: z.string().trim().min(1).max(120).optional(),
+    note: optionalText(240).nullable(),
+  })
+  .strict()
+  .refine((value) => Boolean(value.rewardId || value.rewardName), {
+    message: '请提供要兑换的奖励 ID 或奖励名称',
+  });
+
 export type TaskPayload = z.infer<typeof taskSchema>;
 export type ReminderPayload = z.infer<typeof reminderSchema>;
 export type PollPayload = z.infer<typeof pollSchema>;
@@ -128,6 +159,8 @@ export type MenuPayload = z.infer<typeof menuSchema>;
 export type ShoppingPayload = z.infer<typeof shoppingSchema>;
 export type FinancePayload = z.infer<typeof financeSchema>;
 export type SmartHomeCommandPayload = z.infer<typeof smartHomeCommandProposalSchema>;
+export type CalendarEventPayload = z.infer<typeof calendarEventProposalSchema>;
+export type RewardRedemptionPayload = z.infer<typeof rewardRedemptionProposalSchema>;
 export type ProposalPayload =
   | TaskPayload
   | ReminderPayload
@@ -135,4 +168,6 @@ export type ProposalPayload =
   | MenuPayload
   | ShoppingPayload
   | FinancePayload
-  | SmartHomeCommandPayload;
+  | SmartHomeCommandPayload
+  | CalendarEventPayload
+  | RewardRedemptionPayload;

@@ -1,6 +1,6 @@
 // agent 工具名单由 manifest 推导（J4.1，docs/j4-agent-plan.md §3）：
 //   - 每个插件查询（queries）生成一个读工具，工具名缺省 `get_<插件>_<动词>`（查询 id 里的 - 换成 _）；
-//   - 每个写提案（actions[].propose，或没有动作的 manifest.proposals）生成一个提案工具，缺省 `propose_<actionType>`；
+//   - 每个写提案（actions[].propose）生成一个提案工具，缺省 `propose_<actionType>`；
 //   - 内核工具在 core-assistant.ts，按 kind 归进读 / 提案 / 记忆三份名单。
 // 现有 30 个工具名全部保留：和规则不同的在 manifest 里写 toolName；以后改名把旧名放进 toolAliases。
 // 字面量联合类型（AgentReadToolName 等）在类型层面按同一规则从 manifests.ts 的元组推出，apps/api 拿它做精确类型。
@@ -8,12 +8,9 @@ import { CORE_ASSISTANT_TOOLS, KERNEL_AGENT_TOOLS, type CoreAssistantToolKind, t
 import { PLUGIN_MANIFESTS } from './manifests';
 import type { PluginManifest, PluginProposal, PluginQuery } from './types';
 
-/** 插件的全部写提案：挂在动作上的，加上还没有动作的（manifest.proposals）。 */
+/** 插件的全部写提案（均挂在 actions[].propose 上）。 */
 export function proposalsOf(plugin: PluginManifest): readonly PluginProposal[] {
-  return [
-    ...(plugin.actions ?? []).flatMap((action) => (action.propose ? [action.propose] : [])),
-    ...(plugin.proposals ?? []),
-  ];
+  return (plugin.actions ?? []).flatMap((action) => (action.propose ? [action.propose] : []));
 }
 
 const snake = (value: string) => value.replace(/-/g, '_');
@@ -84,11 +81,9 @@ export function pluginProposalTools(): readonly PluginProposalTool[] {
     grouped: proposal.grouped ?? true,
     ...(capability ? { capability } : {}),
   });
-  // 顺序同 proposalsOf：先动作上挂的，再顶层的
-  return manifests.flatMap((plugin) => [
-    ...(plugin.actions ?? []).flatMap((action) => (action.propose ? [tool(plugin, action.propose, action.capability)] : [])),
-    ...(plugin.proposals ?? []).map((proposal) => tool(plugin, proposal, undefined)),
-  ]);
+  return manifests.flatMap((plugin) =>
+    (plugin.actions ?? []).flatMap((action) => (action.propose ? [tool(plugin, action.propose, action.capability)] : [])),
+  );
 }
 
 /** 插件工具 → 所属插件与所需能力（内核工具不在里面：不归任何模块、人人可用）。agent 开会话时按它裁剪工具（J4.2）。 */
@@ -106,9 +101,11 @@ export function pluginToolRequirements(): Readonly<Record<string, { plugin: stri
 type Snake<S extends string> = S extends `${infer Head}-${infer Tail}` ? `${Head}_${Snake<Tail>}` : S;
 type Manifest = (typeof PLUGIN_MANIFESTS)[number];
 type QueryOf<M> = M extends { readonly queries: readonly (infer Q)[] } ? Q : never;
-type ProposalOf<M> =
-  | (M extends { readonly actions: readonly (infer A)[] } ? (A extends { readonly propose: infer P } ? P : never) : never)
-  | (M extends { readonly proposals: readonly (infer P)[] } ? P : never);
+type ProposalOf<M> = M extends { readonly actions: readonly (infer A)[] }
+  ? A extends { readonly propose: infer P }
+    ? P
+    : never
+  : never;
 type QueryToolName<Q> = Q extends { readonly toolName: infer N extends string }
   ? N
   : Q extends { readonly id: `${infer P}.${infer V}` }

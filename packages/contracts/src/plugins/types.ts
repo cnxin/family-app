@@ -271,11 +271,6 @@ export interface PluginManifest {
   events: PluginEvents;
   attention?: PluginAttention;
   actions?: readonly PluginAction[];
-  /**
-   * 还没有对应 ⌘K 动作的写提案（点菜：⌘K 是缺项，J3 补动作时挪进 actions[].propose）。
-   * actions 里的每一条都会出现在 ⌘K，所以不能为了挂提案凭空加一条动作。
-   */
-  proposals?: readonly PluginProposal[];
   queries?: readonly PluginQuery[];
   settingsRows?: readonly PluginSettingsRow[];
   usage?: PluginUsage;

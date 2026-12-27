@@ -73,6 +73,24 @@ test('普通成员能搜到记账动作，搜不到管理员入口', async ({ pa
   await expect(palette.getByRole('button', { name: /备份/ })).toHaveCount(0);
 });
 
+test('⌘K 新增的点菜与积分动作：跳到点菜页或积分任务分段并抹掉参数', async ({ page, isMobile }) => {
+  await page.goto('/');
+  const input = await openSearch(page, isMobile);
+  const palette = page.getByRole('dialog', { name: '快速跳转' });
+  await input.fill('积分任务打卡');
+  await expect(palette.getByRole('button', { name: /积分任务打卡/ })).toBeVisible();
+  await input.press('Enter');
+  await expect(page).toHaveURL(/\/house\/points$/);
+  await expect(page.getByRole('tab', { name: /积分任务/ })).toHaveAttribute('aria-selected', 'true');
+
+  const secondInput = await openSearch(page, isMobile);
+  const secondPalette = page.getByRole('dialog', { name: '快速跳转' });
+  await secondInput.fill('安排一餐点菜');
+  await expect(secondPalette.getByRole('button', { name: /安排一餐点菜/ })).toBeVisible();
+  await secondInput.press('Enter');
+  await expect(page).toHaveURL(/\/eat\/order$/);
+});
+
 test('小管家未启用时无交给小管家', async ({ page, isMobile }) => {
   test.setTimeout(120_000);
   let reads = 0;

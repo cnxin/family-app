@@ -39,16 +39,17 @@ export class PointsTaskHooks implements OnModuleInit {
   }
 }
 
-/** 积分门面（J4 第四批：小管家读工具 get_points_summary）。 */
+/** 积分门面（J4 第四批 + 兑换提案闭环）。 */
 @Injectable()
 export class PointsFacadeProvider implements OnModuleInit {
   constructor(
     private readonly registry: PluginFacadeRegistry,
     private readonly db: DataSource,
+    private readonly redemptions: PointsRedemptionsService,
   ) {}
 
   onModuleInit() {
-    this.registry.register('points', pointsFacade(this.db));
+    this.registry.register('points', pointsFacade(this.db, this.redemptions));
   }
 }
 

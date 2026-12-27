@@ -2,7 +2,6 @@
 // menus.module.ts 用菜谱的 buildRecipeSnapshot 给菜单项拍做法快照，属跨插件引用，原样保留（J1b）。
 // 「确认用料」POST /menus/:id/confirm-consumption 写在 inventory.controller.ts（扣库存），路径挂在点菜下；
 // 归库存插件（2026-10-06 King 拍板），登记在 inventory.ts。
-// ⌘K 还没有点菜动作（§8.2 缺项，J3 补），写提案先放在 proposals。
 import type { PluginManifest } from './types';
 
 export const menusManifest = {
@@ -30,7 +29,15 @@ export const menusManifest = {
     queryKeys: ['menus-of-date', 'menu', 'menu-dates', 'menu-events', 'menu-inventory-preview', 'menu-shares'],
     emits: ['menus.completed'],
   },
-  proposals: [{ actionType: 'menu', label: '菜单点菜' }],
+  actions: [
+    {
+      id: 'menus.order',
+      label: '安排一餐点菜',
+      keywords: ['点菜', '菜单', '吃什么', '做饭', '晚餐', '午餐', '早餐'],
+      deepLink: '/eat/order',
+      propose: { actionType: 'menu', label: '菜单点菜' },
+    },
+  ],
   queries: [
     { id: 'menus.meal-plan', label: '某天的菜单', server: 'menus.meal-plan', toolName: 'get_meal_plan' },
     { id: 'menus.dish-plan', label: '一段日子的点菜安排', server: 'menus.dish-plan', toolName: 'get_dish_plan' },

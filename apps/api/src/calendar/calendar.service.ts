@@ -41,7 +41,7 @@ const MEAL_ORDER: Record<MealType, number> = {
   dinner: 2,
 };
 
-function normalizeEventInput(
+export function normalizeEventInput(
   input: CreateCalendarEventBody | UpdateCalendarEventBody,
   current?: CalendarEvent,
 ): NormalizedCalendarEventInput {

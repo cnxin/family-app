@@ -140,6 +140,8 @@ const NOT_IN_HERMES = [
   'get_upcoming_visits',
   'get_device_status',
   'propose_smart_home_command',
+  'propose_calendar_event',
+  'propose_reward_redemption',
 ];
 const expected = toolGroups.flat().filter((tool) => !NOT_IN_HERMES.includes(tool));
 /** 按读工具、记忆工具、提案工具分组排列；组内顺序不比（推导出的名单按插件排，配置里是历史顺序）。 */
