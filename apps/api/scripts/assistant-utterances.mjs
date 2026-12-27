@@ -182,18 +182,19 @@ try {
     '默认：第 0 档开、第 1 档关、无地址、每日上限 50、脱敏开、记录原话开',
   );
   const patched = await request('/agent/settings', owner.accessToken, 'PATCH', {
-    tier1Enabled: true, tier1BaseUrl: 'http://192.168.1.10:11434', tier1Model: ' qwen2.5:7b ',
+    tier0Enabled: false, tier1Enabled: true, tier1BaseUrl: 'http://192.168.1.10:11434', tier1Model: ' qwen2.5:7b ',
     tier2DailyLimit: 120, tier2Redact: false, captureUtterances: false, expectedVersion: defaults.data.version,
   });
   const status = await request('/agent/status', member.accessToken);
   const memberSettings = await request('/agent/settings', member.accessToken);
   assert(
-    patched.status === 200 && patched.data.tier1Enabled === true && patched.data.tier1BaseUrl === 'http://192.168.1.10:11434' &&
+    patched.status === 200 && patched.data.tier0Enabled === false && patched.data.tier1Enabled === true &&
+      patched.data.tier1BaseUrl === 'http://192.168.1.10:11434' &&
       patched.data.tier1Model === 'qwen2.5:7b' && patched.data.tier2DailyLimit === 120 && patched.data.tier2Redact === false &&
       patched.data.captureUtterances === false && patched.data.enabled === defaults.data.enabled &&
-      status.status === 200 && status.data.captureUtterances === false &&
+      status.status === 200 && status.data.tier0Enabled === false && status.data.captureUtterances === false &&
       memberSettings.status === 200 && memberSettings.data.tier1Model === 'qwen2.5:7b',
-    '管理员能改三档与「记录原话」（局域网地址可用，模型名去空白，enabled 不受影响）；成员读得到，status 带上记录开关',
+    '管理员能改三档与「记录原话」（局域网地址可用，模型名去空白，enabled 不受影响）；成员读得到，status 带上第 0 档与记录开关',
   );
   const badUrl = await request('/agent/settings', owner.accessToken, 'PATCH', { tier1BaseUrl: 'ftp://nas/models', expectedVersion: patched.data.version });
   const badLimit = await request('/agent/settings', owner.accessToken, 'PATCH', { tier2DailyLimit: 0, expectedVersion: patched.data.version });
@@ -204,10 +205,36 @@ try {
     '非 http(s) 地址、每日上限超出 1～1000 都 400；成员不能改',
   );
   const restored = await request('/agent/settings', owner.accessToken, 'PATCH', {
-    tier1Enabled: false, tier1BaseUrl: null, tier1Model: null, tier2DailyLimit: 50, tier2Redact: true, captureUtterances: true,
+    tier0Enabled: true, tier1Enabled: false, tier1BaseUrl: null, tier1Model: null, tier2DailyLimit: 50, tier2Redact: true, captureUtterances: true,
     expectedVersion: patched.data.version,
   });
-  assert(restored.status === 200 && restored.data.tier1BaseUrl === null && restored.data.captureUtterances === true, '传 null 清空地址，设置恢复默认');
+  const restoredStatus = await request('/agent/status', member.accessToken);
+  assert(
+    restored.status === 200 && restored.data.tier0Enabled === true && restored.data.tier1BaseUrl === null &&
+      restored.data.captureUtterances === true && restoredStatus.data.tier0Enabled === true,
+    '传 null 清空地址，设置与 status 第 0 档开关恢复默认',
+  );
+  const tier0Utterance = await request('/assistant/utterances', owner.accessToken, 'POST', {
+    clientId: randomUUID(),
+    text: '记一笔 38 买菜',
+    source: 'command_palette',
+    outcome: 'navigated',
+    chosenKind: 'action',
+    chosenId: 'tasks.create',
+    tier: 0,
+    intentId: 'finance.record-expense',
+    confidence: 0.95,
+    correctedIntentId: 'tasks.create',
+  });
+  assert(
+    tier0Utterance.status === 201 &&
+      tier0Utterance.data.tier === 0 &&
+      tier0Utterance.data.intentId === 'finance.record-expense' &&
+      tier0Utterance.data.confidence === 0.95 &&
+      tier0Utterance.data.correctedIntentId === 'tasks.create',
+    '第 0 档原话落表保存 tier=0、intentId、confidence 与纠偏动作 correctedIntentId',
+  );
+  await request(`/assistant/utterances/${tier0Utterance.data.id}`, owner.accessToken, 'DELETE');
 
   console.log('8. 用量统计里的原话段（usage-report.mjs）');
   const searched = await request('/assistant/utterances', member.accessToken, 'POST', {

@@ -383,6 +383,7 @@ export function UtteranceLog({ manager, capturing }: { manager: boolean; capturi
               </div>
               <p className="mt-0.5 text-[12px] text-ink-soft">
                 {shortTime(one.createdAt)} · {one.memberName ?? '已删成员'}
+                {one.tier != null ? ` · 第 ${one.tier} 档` : ''}
                 {one.chosenKind ? ` · ${CHOSEN_LABEL[one.chosenKind]}${one.chosenId ? `：${one.chosenId}` : ''}` : ''}
               </p>
             </li>

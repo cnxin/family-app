@@ -32,10 +32,18 @@ export function OrderPage() {
   const cart = useCart();
   const [params, setParams] = useSearchParams();
   const setTarget = cart.setTarget;
+  const queryDish = params.get('q')?.trim() || null;
+  const [keyword, setKeyword] = useState(() => queryDish ?? '');
+  const [consumedDish, setConsumedDish] = useState<string | null>(queryDish);
+  if (queryDish && consumedDish !== queryDish) {
+    setConsumedDish(queryDish);
+    setKeyword(queryDish);
+  }
   useEffect(() => {
     const date = params.get('date');
     const mealParam = params.get('meal') ?? params.get('mealType');
-    if (!date && !mealParam) return;
+    const q = params.get('q');
+    if (!date && !mealParam && !q) return;
     const meal = isMeal(mealParam) ? mealParam : null;
     if (date && isDateOnly(date)) setTarget(date, meal ?? 'dinner');
     else if (!date && meal) setTarget(cart.date, meal);
@@ -43,6 +51,7 @@ export function OrderPage() {
     next.delete('date');
     next.delete('meal');
     next.delete('mealType');
+    next.delete('q');
     setParams(next, { replace: true });
   }, [params, setParams, setTarget, cart.date]);
 
@@ -50,7 +59,6 @@ export function OrderPage() {
   const tomorrow = shiftDays(today, 1);
   const weekend = upcomingSaturday(today);
 
-  const [keyword, setKeyword] = useState('');
   const [category, setCategory] = useState<DishCategory | null>(null);
   const [quickOnly, setQuickOnly] = useState(false);
   const [cookMemberId, setCookMemberId] = useState('');

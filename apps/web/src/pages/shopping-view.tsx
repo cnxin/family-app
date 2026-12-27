@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { isDateOnly } from '@family/shared';
 import { useCreateIntent } from '../lib/create-intent';
 import type { ShoppingItem } from '@family/contracts';
 import { Link } from 'react-router-dom';
@@ -111,23 +112,32 @@ function ItemRow({
   );
 }
 
+const SHOPPING_CREATE_KEYS = ['name', 'qty', 'unit', 'date'] as const;
+
 /** 手动添加：垃圾袋、酱油这类不在菜单里的东西。 */
-function ManualAdd({ date }: { date: string }) {
+function ManualAdd({ date, onPickDate }: { date: string; onPickDate: (next: string) => void }) {
   const add = useAddManualShoppingItem();
-  const armFocus = useRef(false);
-  useCreateIntent(() => {
-    armFocus.current = true;
-  });
-  useEffect(() => {
-    if (!armFocus.current) return;
-    armFocus.current = false;
-    const node = document.getElementById('shopping-create');
-    node?.scrollIntoView({ block: 'center' });
-    node?.focus();
-  }, []);
+  const [focusSeq, setFocusSeq] = useState(0);
   const [name, setName] = useState('');
   const [qty, setQty] = useState('1');
   const [unit, setUnit] = useState('份');
+  useCreateIntent((_kind, search) => {
+    const nextName = search.get('name')?.trim();
+    const nextQty = search.get('qty')?.trim();
+    const nextUnit = search.get('unit')?.trim();
+    const nextDate = search.get('date')?.trim();
+    if (nextName) setName(nextName);
+    if (nextQty && Number(nextQty) > 0) setQty(nextQty);
+    if (nextUnit) setUnit(nextUnit);
+    if (nextDate && isDateOnly(nextDate)) onPickDate(nextDate);
+    setFocusSeq((n) => n + 1);
+  }, SHOPPING_CREATE_KEYS);
+  useEffect(() => {
+    if (!focusSeq) return;
+    const node = document.getElementById('shopping-create');
+    node?.scrollIntoView({ block: 'center' });
+    node?.focus();
+  }, [focusSeq]);
 
   const parsed = Number(qty);
   const valid = Boolean(name.trim()) && Number.isFinite(parsed) && parsed > 0 && Boolean(unit.trim());
@@ -337,7 +347,7 @@ export function ShoppingView() {
       </Panel>
 
       <aside className="min-w-0 lg:w-[320px] lg:flex-none">
-        <ManualAdd date={date} />
+        <ManualAdd date={date} onPickDate={setDate} />
       </aside>
 
       {stocking ? <StockDialog item={stocking} onClose={() => setStocking(null)} /> : null}
