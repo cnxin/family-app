@@ -3,6 +3,7 @@ import type { MapRect, MapShape } from '@family/contracts';
 import { clampRect, pointInShape, shapeBounds, shapePoints, type MapBounds, type MapPoint, type MapSegment } from '@family/shared';
 import { dragStep, nearestEdge, pathOf, type Drag } from './canvas-drag';
 import { MapDrawOverlay, MapHandles, MapInner, MapLabels } from './map-layers';
+import type { MapRoomBadge } from '../../lib/map-smart-home';
 import type { MapItem, MapMode, MapTool, ShapeChange } from './map-types';
 import { useMapViewport } from './use-map-viewport';
 
@@ -52,6 +53,8 @@ interface Props {
   selectedId: string | null;
   /** 搜索命中：高亮描边 */
   highlightIds?: Set<string>;
+  /** 看模式下叠在房间名下的智能家居温湿度 / 运行实况 */
+  roomBadges?: ReadonlyMap<string, MapRoomBadge>;
   onSelect: (id: string | null) => void;
   onShapesChange?: (changes: ShapeChange[]) => void;
   onDraw?: (kind: 'room' | 'container', rect: MapRect, parentId: string | null) => void;
@@ -77,7 +80,7 @@ interface Props {
 }
 
 export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
-  { viewBox, items, background, backgroundOpacity = 1, mode, tool = 'select', selectedId, highlightIds, onSelect, onShapesChange, onDraw, onLine, ghost, onVertexSelect, selectedVertex = null, onHint, snap = true, overlay, floating, label },
+  { viewBox, items, background, backgroundOpacity = 1, mode, tool = 'select', selectedId, highlightIds, roomBadges, onSelect, onShapesChange, onDraw, onLine, ghost, onVertexSelect, selectedVertex = null, onHint, snap = true, overlay, floating, label },
   ref,
 ) {
   const viewport = useMapViewport(viewBox);
@@ -316,7 +319,7 @@ export const MapCanvas = forwardRef<MapCanvasHandle, Props>(function MapCanvas(
             })}
             <MapInner inner={inner} shapeOf={shapeOf} selectedId={selectedId} highlightIds={highlightIds} editing={editing} unit={unit}
               onPress={pressItem} onSelect={onSelect} onKey={keySelect} />
-            <MapLabels rooms={rooms} inner={inner} shapeOf={shapeOf} scale={scale} />
+            <MapLabels rooms={rooms} inner={inner} shapeOf={shapeOf} scale={scale} roomBadges={mode === 'view' ? roomBadges : undefined} />
             {/* 电脑上房间顶点、柜子四角都能拉；手机上只拉柜子 / 家具（房间形状限电脑，v2 拍板 1） */}
             {selected && selectedShape && (mode === 'edit-full' || (mode === 'edit-containers' && selected.kind !== 'room')) ? (
               <MapHandles

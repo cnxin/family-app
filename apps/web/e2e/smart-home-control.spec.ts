@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { apiClient, apiURL, freshMemberSession, seedSession } from './helpers';
 
 // H3 E2：真 API + 假 Home Assistant + 真 /events（不 mock）。两个浏览器上下文是同一家庭的管理员和普通成员，
@@ -7,7 +8,7 @@ import { apiClient, apiURL, freshMemberSession, seedSession } from './helpers';
 interface FakeHomeAssistant {
   url: string;
   setState(entityId: string, state: string, attributes?: Record<string, unknown>): unknown;
-  serviceCalls: { domain: string; service: string; data: { entity_id?: string } }[];
+  serviceCalls: { domain: string; service: string; data: { entity_id?: string; cleaning_area_id?: string[] } }[];
   stop(): Promise<void>;
 }
 
@@ -175,4 +176,68 @@ test('空调（试探性）：卡片上标「≈」、详情里写「按上次�
     'set_temperature',
     'set_hvac_mode',
   ]);
+});
+
+test('家庭平面地图房间实况叠层与抽屉快捷控制：温湿度与运行徽标、一键开空调、跨房间派扫地机清扫', async ({
+  page,
+  request,
+}) => {
+  await addDevice(request, { haDeviceId: 'dev_ac' }, { displayName: '卧室空调', area: '卧室', controllable: true });
+  const admin = apiClient(request);
+  const tag = randomUUID().slice(0, 4);
+  await admin.put('/map', { viewBox: { w: 1000, h: 1000 }, clearShapes: true });
+  const bedroom = await admin.post<{ id: string; name: string }>('/locations', { name: `卧室${tag}` });
+  const kitchen = await admin.post<{ id: string; name: string }>('/locations', { name: `厨房${tag}` });
+  await admin.patch(`/locations/${bedroom.id}/shape`, {
+    mapShape: { type: 'polygon', points: [[80, 80], [640, 80], [640, 450], [80, 450]] },
+  });
+  await admin.patch(`/locations/${kitchen.id}/shape`, {
+    mapShape: { type: 'polygon', points: [[80, 500], [640, 500], [640, 880], [80, 880]] },
+  });
+
+  try {
+    const connected = eventsConnected(page);
+    await page.goto('/house/map');
+    await connected;
+
+    const bedroomBadge = page.locator(`[data-map-room-badge="${bedroom.id}"]`);
+    await expect(bedroomBadge).toHaveText('28° 58%');
+
+    // 点卧室：抽屉顶部显示温湿度与房间设备，一键开空调后画布徽标实时更新为「1台运行」
+    await page.locator(`[data-map-room="${bedroom.id}"]`).click();
+    const bedroomDrawer = page.locator(`[data-map-drawer="${bedroom.id}"]`);
+    await expect(bedroomDrawer.locator('[data-map-room-devices]')).toBeVisible();
+    await expect(bedroomDrawer.locator('[data-map-room-climate]')).toContainText('28°C');
+    await expect(bedroomDrawer.locator('[data-map-room-climate]')).toContainText('58%');
+
+    await bedroomDrawer.getByRole('button', { name: '卧室空调：打开' }).click();
+    await expect(bedroomDrawer.locator('[data-map-room-device="climate.bedroom_ac"]')).toContainText('制冷 26°', {
+      timeout: 3_000,
+    });
+    await expect(bedroomBadge).toHaveText('28° 58% · 1台运行', { timeout: 3_000 });
+
+    // 点设备行可在地图页原地打开详情面板
+    await bedroomDrawer.getByRole('button', { name: '打开卧室空调的详情' }).click();
+    const detailDialog = page.getByRole('dialog', { name: '卧室空调' });
+    await expect(detailDialog).toBeVisible();
+    await detailDialog.getByRole('button', { name: '关闭' }).click();
+    await expect(detailDialog).toHaveCount(0);
+
+    // 跳到厨房：尽管扫地机停在客厅，厨房抽屉仍可一键派扫地机按区域清扫厨房
+    await page.goto(`/house/map?focus=${kitchen.id}`);
+    const kitchenDrawer = page.locator(`[data-map-drawer="${kitchen.id}"]`);
+    const cleanKitchen = kitchenDrawer.locator('[data-map-clean-room="kitchen"]');
+    await expect(cleanKitchen).toBeVisible();
+    await cleanKitchen.click();
+    await expect
+      .poll(() =>
+        ha.serviceCalls.find((call) => call.domain === 'vacuum' && call.service === 'clean_area')?.data
+          .cleaning_area_id ?? null,
+      )
+      .toEqual(['kitchen']);
+  } finally {
+    await admin.post(`/locations/${bedroom.id}/archive`, {}).catch(() => undefined);
+    await admin.post(`/locations/${kitchen.id}/archive`, {}).catch(() => undefined);
+    await admin.put('/map', { viewBox: { w: 1000, h: 700 }, clearShapes: true }).catch(() => undefined);
+  }
 });

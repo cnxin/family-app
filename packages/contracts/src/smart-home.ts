@@ -446,6 +446,8 @@ export const smartHomeStatesSchema = z.object({
       /** 主实体不是 unavailable（HA 连不上时按上次状态算） */
       online: z.boolean(),
       canControl: z.boolean(),
+      /** 扫地机在 HA 里对应过的房间（供平面图房间抽屉一键清扫，不额外发 HA 请求） */
+      cleanAreas: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
     }),
   ),
 });

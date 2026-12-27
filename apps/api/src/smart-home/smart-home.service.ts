@@ -27,6 +27,7 @@ import {
   type HomeAssistantRegistries,
 } from './home-assistant.ws';
 import { buildDirectory, type WhitelistIndex } from './smart-home-directory';
+import { vacuumCleanAreas } from './smart-home-controls';
 import { domainOf, haDeviceName, stripDeviceName } from './smart-home-devices';
 import { SmartHomeSettingsService } from './smart-home-settings.service';
 
@@ -194,16 +195,13 @@ export class SmartHomeService {
   }
 
   async states(householdId: string, role: MemberRole): Promise<SmartHomeStates> {
-    // 注册表只用来给主面板项起名（去设备名前缀），和读状态并行：HA 不回时总共只等一次超时
-    const [read, rows, registries] = await Promise.all([
-      this.readStates(householdId),
-      this.rows(householdId),
-      this.registries(householdId),
-    ]);
+    // 注册表只用来给主面板项起名（去设备名前缀）及扫地机房间映射，和读状态并行：HA 不回时总共只等一次超时
+    const [read, rows, registries] = await Promise.all([this.readStates(householdId), this.rows(householdId), this.registries(householdId)]);
     const { byId } = read;
-    const deviceNames = new Map(
-      registries.ok ? registries.value.devices.map((device) => [device.id, haDeviceName(device)]) : [],
-    );
+    const reg = registries.ok ? registries.value : null;
+    const deviceNames = new Map(reg ? reg.devices.map((device) => [device.id, haDeviceName(device)]) : []);
+    const entityById = new Map(reg ? reg.entities.map((entry) => [entry.entity_id, entry]) : []);
+    const areaNames = new Map(reg ? reg.areas.map((area) => [area.area_id, area.name]) : []);
     const present = (entityId: string) => this.presentState(byId, entityId);
     return {
       connection: read.connection,
@@ -213,6 +211,10 @@ export class SmartHomeService {
         const device = presentSmartHomeDevice(row);
         const primary = present(row.primaryEntityId);
         const deviceName = row.haDeviceId ? deviceNames.get(row.haDeviceId) ?? null : null;
+        const cleanAreas =
+          row.primaryDomain === 'vacuum'
+            ? vacuumCleanAreas(byId?.get(row.primaryEntityId), entityById.get(row.primaryEntityId), areaNames)
+            : null;
         return {
           ...device,
           primary,
@@ -227,6 +229,7 @@ export class SmartHomeService {
           }),
           online: Boolean(primary && primary.state !== 'unavailable'),
           canControl: canControlDevice(device, role),
+          ...(cleanAreas ? { cleanAreas } : {}),
         };
       }),
     };

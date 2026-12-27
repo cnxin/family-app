@@ -104,6 +104,12 @@ try {
     JSON.stringify(control.areas) === JSON.stringify([{ id: 'kitchen', name: '厨房' }, { id: 'living_room', name: '客厅' }]),
     '分房间：只列 HA 里对应过分区的区域（卧室对应了个空列表，不算），名字取 HA 区域',
   );
+  const statesWithCleanAreas = (await request('/smart-home/states', member)).body.data;
+  const vacuumStateRow = statesWithCleanAreas.devices.find((one) => one.id === vacuumId);
+  assert(
+    JSON.stringify(vacuumStateRow?.cleanAreas) === JSON.stringify([{ id: 'kitchen', name: '厨房' }, { id: 'living_room', name: '客厅' }]),
+    'GET /smart-home/states 给扫地机顺带返回 cleanAreas（平面图房间抽屉一键清扫直接用，不额外请求 HA）',
+  );
   const moreOf = Object.fromEntries(open.more.map((entity) => [entity.entityId, entity.control]));
   assert(
     moreOf['select.roborock_s8_mop_intensity'].kind === 'select' &&
@@ -138,6 +144,14 @@ try {
   assert(
     audit.rows[0].service === 'vacuum.set_fan_speed(turbo)' && audit.rows[2].entityId === 'select.roborock_s8_mop_intensity',
     '审计记下子实体和值（「吸力 → 强力」这类）',
+  );
+  const chineseAreaClean = await command(member, vacuumId, 'clean_area', { value: ['客厅', '厨房', 'living_room'] });
+  const chineseAreaCall = lastCall();
+  assert(
+    chineseAreaClean.status === 201 &&
+      `${chineseAreaCall.domain}.${chineseAreaCall.service}` === 'vacuum.clean_area' &&
+      JSON.stringify(chineseAreaCall.data.cleaning_area_id) === JSON.stringify(['living_room', 'kitchen']),
+    'clean_area 同时支持中文房间名与区域 ID（自动解析并去重为 HA area_id）',
   );
   const before = ha.serviceCalls.length;
   const rejected = [
