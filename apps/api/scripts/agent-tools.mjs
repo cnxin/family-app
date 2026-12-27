@@ -357,12 +357,13 @@ try {
   const listed = await mcp({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
   const registeredTools = listed.body?.result?.tools ?? [];
   const registeredNames = registeredTools.map((tool) => tool.name);
+  const expectedToolCount = 30 + ADDED_TOOLS.length;
   assert(
-    registeredNames.length === 36 &&
-      new Set(registeredNames).size === 36 &&
+    registeredNames.length === expectedToolCount &&
+      new Set(registeredNames).size === expectedToolCount &&
       TOOL_NAMES.every((name) => registeredNames.includes(name)) &&
       JSON.stringify(registeredNames.slice(30)) === JSON.stringify(ADDED_TOOLS),
-    'MCP 目录精确注册 36 个工具（新增读与智能家居提案工具追加在末尾）且 12 个只读工具均有 schema',
+    `MCP 目录精确注册 ${expectedToolCount} 个工具（新增读与提案工具追加在末尾）且 12 个只读工具均有 schema`,
   );
   const descriptionFor = (name) =>
     registeredTools.find((tool) => tool.name === name)?.description ?? '';
