@@ -4,6 +4,7 @@ import { QueryFrame } from '../query-state';
 import { ListSkeleton } from '../skeleton';
 import { SoftLink } from '../soft-link';
 import { ASSET_EMOJI } from '../location-contents';
+import { LocationPhotoCard } from '../location-photo';
 import type { RoomSmartHomeSummary } from '../../lib/map-smart-home';
 import { MapRoomDevices } from './map-room-devices';
 
@@ -83,9 +84,26 @@ export function MapDrawer({
   const direct = data ? rowsAt(data, location.id) : [];
   const total = data ? data.items.length + data.batches.length + data.assets.length : 0;
   const isRoom = location.kind === 'room';
+  const parent = location.parentId ? locations.find((one) => one.id === location.parentId) ?? null : null;
+  const hasPhotoUnder = (id: string) =>
+    Boolean(
+      locations.find((one) => one.id === id)?.imageUrl ||
+        locations.some((one) => one.parentId === id && !one.archivedAt && Boolean(one.imageUrl)),
+    );
 
   return (
     <div data-map-drawer={location.id} className="flex flex-col gap-4">
+      {parent ? (
+        <button
+          type="button"
+          onClick={() => onPick(parent.id)}
+          className="-mb-2 flex min-h-9 w-fit items-center gap-1 rounded-lg px-2 text-[12.5px] text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-ink"
+        >
+          <span aria-hidden="true">←</span>
+          <span>回到{parent.name}</span>
+        </button>
+      ) : null}
+      {!isRoom ? <LocationPhotoCard location={location} /> : null}
       {isRoom && roomSmartHome && onOpenDevice ? (
         <MapRoomDevices roomName={location.name} summary={roomSmartHome} onOpenDevice={onOpenDevice} />
       ) : null}
@@ -107,6 +125,16 @@ export function MapDrawer({
                       }
                     >
                       <span className="min-w-0 flex-1 truncate font-medium">{child.name}</span>
+                      {hasPhotoUnder(child.id) ? (
+                        <span
+                          data-location-photo-badge={child.id}
+                          aria-label="有实拍照片"
+                          title="有柜内实拍照片"
+                          className="shrink-0 text-[12.5px]"
+                        >
+                          📷
+                        </span>
+                      ) : null}
                       <span className="shrink-0 text-[12px] text-ink-soft">
                         {child.mapShape ? '' : '没上图 · '}
                         {countUnder(child.id) ? `${countUnder(child.id)} 样` : '空'}
@@ -115,7 +143,21 @@ export function MapDrawer({
                     </button>
                   ) : (
                     <div className="py-1">
-                      <p className="px-2 text-[13px] font-medium">{child.name}</p>
+                      <button
+                        type="button"
+                        onClick={() => onPick(child.id)}
+                        className="flex min-h-9 w-full items-center justify-between gap-2 rounded-lg px-2 text-left text-[13px] font-medium transition-colors duration-150 hover:bg-muted"
+                      >
+                        <span className="truncate">{child.name}</span>
+                        <span className="flex shrink-0 items-center gap-1 text-[12px] font-normal text-ink-soft">
+                          {child.imageUrl ? (
+                            <span data-location-photo-badge={child.id} aria-label="有实拍照片">
+                              📷
+                            </span>
+                          ) : null}
+                          <span aria-hidden="true">›</span>
+                        </span>
+                      </button>
                       {slotRows.length ? <Rows rows={slotRows} hitNames={hitNames} /> : <p className="px-2 text-[12.5px] text-ink-soft">没记东西</p>}
                     </div>
                   )}
@@ -132,7 +174,11 @@ export function MapDrawer({
             <Rows rows={direct} hitNames={hitNames} />
           ) : (
             <p className="px-2 py-2 text-[13px] text-ink-soft">
-              {total ? '都在下面的柜子里' : '这里还没记东西。入库时选这个位置，或在库存里点「上次放在」改过来。'}
+              {total
+                ? '都在下面的柜子里'
+                : location.imageUrl
+                  ? '还没逐件登记物品，可以直接看上面的柜内实拍。'
+                  : '这里还没记东西。入库时选这个位置，或在库存里点「上次放在」改过来。'}
             </p>
           )}
         </section>

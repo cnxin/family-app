@@ -184,6 +184,7 @@ export class MapService {
         kind: row.kind,
         name: row.name,
         pathLabel,
+        imageUrl: row.imageUrl ?? null,
         mapShape: row.kind === 'slot' ? null : ((row.mapShape as MapShape | null) ?? null),
         archivedAt: row.archivedAt?.toISOString() ?? null,
       })),

@@ -192,7 +192,41 @@ try {
   const itemStill = (await request('/inventory', owner)).body.data.find((one) => one.id === item.id);
   assert(itemStill.defaultLocationId === shelf.id, '归档不动东西的记录（「上次放在」照样在）');
   const reborn = await create({ parentId: kitchen.id, name: '吊柜', kind: 'container' });
-  assert(reborn.status === 201, '归档的名字可以再用（同名只看没归档的）');
+  assert(reborn.status === 201 && reborn.body.data.imageUrl === null, '归档的名字可以再用（同名只看没归档的），初始没有实拍照片');
+
+  console.log('5b. 柜内实拍照片（I4）：全家都能上传、更换与移除；房间、系统节点与已归档位置不可挂照片');
+  const rebornSlot = (await create({ parentId: reborn.body.data.id, name: '上层' })).body.data;
+  const setCabinetPhoto = await request(`/locations/${reborn.body.data.id}/photo`, member, 'PATCH', {
+    imageUrl: '/uploads/cabinet-inside.png',
+  });
+  const setSlotPhoto = await request(`/locations/${rebornSlot.id}/photo`, member, 'PATCH', {
+    imageUrl: 'https://example.com/shelf-top.jpg',
+  });
+  const rebornContents = (await request(`/locations/${reborn.body.data.id}/contents`, member)).body.data;
+  const rebornInTree = (await tree(member)).find((one) => one.id === reborn.body.data.id);
+  assert(
+    setCabinetPhoto.status === 200 &&
+      setCabinetPhoto.body.data.imageUrl === '/uploads/cabinet-inside.png' &&
+      setSlotPhoto.status === 200 &&
+      setSlotPhoto.body.data.imageUrl === 'https://example.com/shelf-top.jpg' &&
+      rebornContents.location.imageUrl === '/uploads/cabinet-inside.png' &&
+      rebornInTree?.imageUrl === '/uploads/cabinet-inside.png',
+    '普通家庭成员也能给柜子和层格挂实拍照片，位置树与 contents 同步返回 imageUrl',
+  );
+  const badPhotoTargets = await Promise.all([
+    request(`/locations/${kitchen.id}/photo`, owner, 'PATCH', { imageUrl: '/uploads/room.png' }),
+    request(`/locations/${unsorted.id}/photo`, owner, 'PATCH', { imageUrl: '/uploads/unsorted.png' }),
+    request(`/locations/${cabinet.id}/photo`, owner, 'PATCH', { imageUrl: '/uploads/archived.png' }),
+    request(`/locations/${reborn.body.data.id}/photo`, member, 'PATCH', { imageUrl: 'javascript:alert(1)' }),
+    request(`/locations/${reborn.body.data.id}/photo`, member, 'PATCH', { imageUrl: '/etc/passwd' }),
+    create({ name: `带图房间${tag}`, imageUrl: '/uploads/room.png' }),
+  ]);
+  assert(
+    badPhotoTargets.every((one) => one.status === 400),
+    '房间、「未整理」、已归档位置、非法图片地址与带图新建房间全部 400 被拒',
+  );
+  const clearedPhoto = await request(`/locations/${reborn.body.data.id}/photo`, member, 'PATCH', { imageUrl: null });
+  assert(clearedPhoto.status === 200 && clearedPhoto.body.data.imageUrl === null, '传 null 可移除柜内实拍照片');
 
   console.log('6. 跨家庭');
   const other = await createModuleHousehold(db);
@@ -201,11 +235,13 @@ try {
     name: `别家${tag}`, category: '其他', quantity: 1, unit: '个', lowStockThreshold: 0, restockQuantity: 1, defaultLocationId: kitchen.id,
   });
   const otherPeek = await request(`/locations/${kitchen.id}/contents`, other.token);
+  const otherPhoto = await request(`/locations/${zone.id}/photo`, other.token, 'PATCH', { imageUrl: '/uploads/other.png' });
   const otherBatch = await request(`/inventory-batches/${inherited.id}/location`, other.token, 'PATCH', { locationId: null });
   const otherAsset = await request(`/assets/${asset.id}/location`, other.token, 'PATCH', { locationId: null });
   assert(
-    otherTree.length === 0 && otherUse.status === 404 && otherPeek.status === 404 && otherBatch.status === 404 && otherAsset.status === 404,
-    '另一个家庭：位置树是空的；引用、查看内容、改别家批次 / 资产的位置都是 404',
+    otherTree.length === 0 && otherUse.status === 404 && otherPeek.status === 404 && otherPhoto.status === 404 &&
+      otherBatch.status === 404 && otherAsset.status === 404,
+    '另一个家庭：位置树是空的；引用、查看内容、改照片、改别家批次 / 资产的位置都是 404',
   );
   console.log('7. 用量统计里的位置快照（usage-report.mjs）');
   const report = await usageReport(1);

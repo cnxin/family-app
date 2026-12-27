@@ -62,6 +62,7 @@ export class RoomRestructureService {
             name: body.newRoom.name,
             icon: null,
             note: null,
+            imageUrl: null,
             sortOrder: Math.min(Number(next), 9998),
             mapShape: body.newRoom.shape,
             systemKey: null,

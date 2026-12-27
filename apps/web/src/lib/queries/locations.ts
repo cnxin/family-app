@@ -60,6 +60,16 @@ export function useUpdateLocation() {
   });
 }
 
+/** 柜内实拍照片（I4）：全家都能上传、更换或移除。 */
+export function useSetLocationPhoto() {
+  const invalidate = useLocationsInvalidation();
+  return useMutation({
+    mutationFn: ({ id, imageUrl }: { id: string; imageUrl: string | null }) =>
+      api<StorageLocation>(`/locations/${id}/photo`, { method: 'PATCH', body: { imageUrl } }),
+    onSuccess: invalidate,
+  });
+}
+
 export function useArchiveLocation() {
   const invalidate = useLocationsInvalidation();
   return useMutation({

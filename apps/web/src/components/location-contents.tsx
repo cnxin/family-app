@@ -3,6 +3,7 @@ import { useLocationContents } from '../lib/queries';
 import { QueryFrame } from './query-state';
 import { ListSkeleton } from './skeleton';
 import { SoftLink } from './soft-link';
+import { LocationPhotoCard } from './location-photo';
 import { EmptyState, Panel } from './ui';
 
 export const ASSET_EMOJI: Record<string, string> = {
@@ -18,7 +19,14 @@ export function LocationContents({ location }: { location: StorageLocation }) {
     <Panel title={location.pathLabel} grow={false}>
       <QueryFrame query={contents} skeleton={<div className="p-3"><ListSkeleton rows={3} /></div>}>
         <div data-location-contents={location.id} className="flex flex-col gap-3 p-3">
-          {empty ? <EmptyState emoji="🗄️" title="这里还没记东西" hint="入库时选这个位置，或在库存里点「上次放在」改过来" /> : null}
+          <LocationPhotoCard location={location} />
+          {empty ? (
+            location.imageUrl ? (
+              <p className="px-1 text-[12.5px] text-ink-soft">还没逐件登记物品，可以直接看上面的柜内实拍。</p>
+            ) : (
+              <EmptyState emoji="🗄️" title="这里还没记东西" hint="入库时选这个位置，或在库存里点「上次放在」改过来" />
+            )
+          ) : null}
           {data?.items.length ? (
             <section>
               <h3 className="mb-1 text-[12px] font-medium text-ink-soft">库存</h3>

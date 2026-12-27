@@ -5,6 +5,7 @@ import {
   type CreateStorageLocationBody,
   type ItemLocationHit,
   type MapShape,
+  type SetLocationPhotoBody,
   type SetLocationShapeBody,
   type StorageLocation as StorageLocationView,
   type StorageLocationContents,
@@ -83,6 +84,22 @@ export class LocationsService {
     return this.one(user.householdId, id);
   }
 
+  /** 柜内实拍照片（I4）：全家都能上传、更换或清掉；只允许挂在柜子 / 区域 / 层格上。 */
+  async setPhoto(id: string, body: SetLocationPhotoBody, user: JwtUser): Promise<StorageLocationView> {
+    await this.dataSource.transaction(async (manager) => {
+      const repo = manager.getRepository(StorageLocation);
+      const row = await repo.findOne({ where: { id, householdId: user.householdId }, lock: { mode: 'pessimistic_write' } });
+      if (!row) throw new NotFoundException('位置不存在');
+      if (row.archivedAt) throw new BadRequestException('这个位置已经归档了');
+      if (row.systemKey || row.kind === 'room') {
+        throw new BadRequestException('实拍照片挂在柜子、区域或层格上，房间本身不挂照片');
+      }
+      row.imageUrl = body.imageUrl ?? null;
+      await repo.save(row);
+    });
+    return this.one(user.householdId, id);
+  }
+
   async create(body: CreateStorageLocationBody, user: JwtUser): Promise<StorageLocationView> {
     try {
       const id = await this.dataSource.transaction(async (manager) => {
@@ -101,6 +118,9 @@ export class LocationsService {
           parentId = (await this.ensureUnsorted(manager, user.householdId)).id;
           kind = 'zone';
         }
+        if (body.imageUrl && kind === 'room') {
+          throw new BadRequestException('实拍照片挂在柜子、区域或层格上，房间本身不挂照片');
+        }
         const saved = await repo.save(
           repo.create({
             householdId: user.householdId,
@@ -109,6 +129,7 @@ export class LocationsService {
             name: body.name,
             icon: body.icon ?? null,
             note: body.note ?? null,
+            imageUrl: body.imageUrl ?? null,
             sortOrder: await this.nextSort(manager, user.householdId, parentId),
             mapShape: null,
             systemKey: null,
@@ -139,6 +160,14 @@ export class LocationsService {
         if (body.name !== undefined) row.name = body.name;
         if (body.icon !== undefined) row.icon = body.icon ?? null;
         if (body.note !== undefined) row.note = body.note ?? null;
+        if (body.imageUrl !== undefined) {
+          if (body.imageUrl && (row.systemKey || row.kind === 'room')) {
+            throw new BadRequestException('实拍照片挂在柜子、区域或层格上，房间本身不挂照片');
+          }
+          row.imageUrl = body.imageUrl ?? null;
+        } else if (row.kind === 'room' || row.systemKey) {
+          row.imageUrl = null;
+        }
         if (body.sortOrder !== undefined) row.sortOrder = body.sortOrder;
         await manager.getRepository(StorageLocation).save(row);
       });
@@ -239,6 +268,7 @@ export class LocationsService {
         name: UNSORTED_LOCATION_NAME,
         icon: null,
         note: null,
+        imageUrl: null,
         sortOrder: 9999,
         mapShape: null,
         systemKey: 'unsorted',
@@ -300,6 +330,7 @@ export class LocationsService {
       icon: row.icon,
       sortOrder: row.sortOrder,
       note: row.note,
+      imageUrl: row.imageUrl ?? null,
       mapShape: row.kind === 'slot' ? null : ((row.mapShape as MapShape | null) ?? null),
       systemKey: row.systemKey,
       archivedAt: row.archivedAt?.toISOString() ?? null,
