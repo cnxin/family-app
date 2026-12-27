@@ -1,3 +1,5 @@
+import { openPalette } from './command-palette';
+import { NavIcon } from './nav-icon';
 import { SoftLink } from './soft-link';
 
 /**
@@ -63,33 +65,50 @@ export function TodayToolbar({
     ...(attentionCount > 0 ? [{ id: 'attention' as const, label: `留意 ${attentionCount}` }] : []),
   ];
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <nav aria-label="首页视图筛选" className="no-scrollbar -mx-1 flex items-center gap-5 overflow-x-auto px-1">
-        {tabs.map((tab) => {
-          const active = filter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onFilter(tab.id)}
-              className={
-                'relative shrink-0 whitespace-nowrap pb-2 text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ' +
-                (active ? 'font-bold text-ink' : 'font-medium text-ink-soft hover:text-ink')
-              }
-            >
-              {tab.label}
-              {active ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute bottom-0 left-1/2 h-[2.5px] w-4 -translate-x-1/2 rounded-full bg-ink"
-                />
-              ) : null}
-            </button>
-          );
-        })}
-      </nav>
-      <TodayStats stats={stats} />
+    <div className="flex flex-col gap-3">
+      <button
+        type="button"
+        data-today-search
+        onClick={() => openPalette({ source: 'today_search' })}
+        className="surface-card flex min-h-11 w-full items-center gap-2.5 rounded-full border border-border/55 bg-surface/92 px-4 py-2.5 text-left text-[13.5px] text-ink-soft shadow-[0_2px_10px_oklch(0.2_0.01_240/0.03)] backdrop-blur-md transition-[border-color,background-color,transform] duration-150 hover:border-border hover:bg-surface active:scale-[.995] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      >
+        <NavIcon name="search" size={16} className="shrink-0 text-ink-soft/85" />
+        <span className="min-w-0 flex-1 truncate">搜东西、记一笔、加清单…</span>
+        <kbd
+          aria-hidden="true"
+          className="hidden rounded-[5px] border border-border/80 bg-muted/60 px-1.5 py-0.5 font-sans text-xs text-ink-soft sm:inline-block"
+        >
+          ⌘K
+        </kbd>
+      </button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <nav aria-label="首页视图筛选" className="no-scrollbar -mx-1 flex items-center gap-5 overflow-x-auto px-1">
+          {tabs.map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onFilter(tab.id)}
+                className={
+                  'relative shrink-0 whitespace-nowrap pb-2 text-[14px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 ' +
+                  (active ? 'font-bold text-ink' : 'font-medium text-ink-soft hover:text-ink')
+                }
+              >
+                {tab.label}
+                {active ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute bottom-0 left-1/2 h-[2.5px] w-4 -translate-x-1/2 rounded-full bg-ink"
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+        </nav>
+        <TodayStats stats={stats} />
+      </div>
     </div>
   );
 }

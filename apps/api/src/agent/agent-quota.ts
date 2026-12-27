@@ -25,9 +25,14 @@ export async function tier2Quota(
       [householdId],
     );
     const [row]: { used: number }[] = await manager.query(
-      `SELECT COUNT(*)::int AS used FROM agent_runs
-        WHERE "householdId" = $1 AND tier = 2
-          AND "createdAt" >= (date_trunc('day', now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai')`,
+      `SELECT COUNT(*)::int AS used
+         FROM agent_runs r
+         JOIN households h ON h.id = r."householdId"
+        WHERE r."householdId" = $1 AND r.tier = 2
+          AND r."createdAt" >= (
+            date_trunc('day', now() AT TIME ZONE COALESCE(NULLIF(h.timezone, ''), 'Asia/Shanghai'))
+            AT TIME ZONE COALESCE(NULLIF(h.timezone, ''), 'Asia/Shanghai')
+          )`,
       [householdId],
     );
     if (row.used >= (locked?.limit ?? setting.tier2DailyLimit)) {

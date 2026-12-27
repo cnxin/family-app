@@ -4,6 +4,7 @@ import { mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { DataSource } from 'typeorm';
 import { financeAttachmentName, type FinanceScreenshotRecognition } from '@family/contracts';
+import { householdToday, normalizeHouseholdTimezone } from '@family/shared';
 import { AgentVisionService } from '../agent/agent-vision.service';
 import type { JwtUser } from '../auth/jwt.guard';
 import { FinanceAccount, FinanceCategory, FinanceMerchantRule, FinanceTransaction } from '../entities';
@@ -69,13 +70,18 @@ export class FinanceScreenshotService {
         parse: parseScreenshotReply,
         unrecognized: SCREENSHOT_UNRECOGNIZED,
       });
+      const [hh]: { timezone: string | null }[] = await this.dataSource.query(
+        'SELECT timezone FROM households WHERE id = $1',
+        [user.householdId],
+      );
+      const today = householdToday(normalizeHouseholdTimezone(hh?.timezone));
       const merchant = output.merchant?.trim() || null;
       const note = output.note?.trim() || null;
       return {
         amount: output.amount,
         direction: output.direction,
         merchant,
-        occurredOn: normalizeOccurredOn(output.occurredAt),
+        occurredOn: normalizeOccurredOn(output.occurredAt, today),
         payMethod: output.payMethod?.trim() || null,
         note,
         title: screenshotTitle(merchant, note),

@@ -102,12 +102,15 @@ export class InventoryMenuConsumptionService {
       where: { householdId },
       order: { id: 'ASC' },
     });
-    const batches = await this.batches.availableBatches(
-      this.dataSource.manager,
-      householdId,
-      inventory.map((item) => item.id),
-    );
-    const rows = this.menuPreviewRows(menu, inventory, batches);
+    const [batches, today] = await Promise.all([
+      this.batches.availableBatches(
+        this.dataSource.manager,
+        householdId,
+        inventory.map((item) => item.id),
+      ),
+      this.batches.today(householdId),
+    ]);
+    const rows = this.menuPreviewRows(menu, inventory, batches, today);
     const blocking = rows.filter(
       (row) => row.status === 'insufficient' || row.status === 'unit_mismatch',
     );
@@ -156,13 +159,16 @@ export class InventoryMenuConsumptionService {
         .orderBy('item.id', 'ASC')
         .setLock('pessimistic_write')
         .getMany();
-      const batches = await this.batches.availableBatches(
-        manager,
-        user.householdId,
-        inventory.map((item) => item.id),
-        true,
-      );
-      const rows = this.menuPreviewRows(menu, inventory, batches);
+      const [batches, today] = await Promise.all([
+        this.batches.availableBatches(
+          manager,
+          user.householdId,
+          inventory.map((item) => item.id),
+          true,
+        ),
+        this.batches.today(user.householdId),
+      ]);
+      const rows = this.menuPreviewRows(menu, inventory, batches, today);
       const unitMismatch = rows.find((row) => row.status === 'unit_mismatch');
       if (unitMismatch) {
         throw new ConflictException(
@@ -226,6 +232,7 @@ export class InventoryMenuConsumptionService {
     menu: Menu,
     inventory: InventoryItem[],
     batches: InventoryBatch[],
+    today: string,
   ) {
     return menuRequirements(menu).map<MenuInventoryPreviewRow>((requirement) => {
       const sameIngredient = inventory.filter(
@@ -251,6 +258,7 @@ export class InventoryMenuConsumptionService {
         batches,
         exact.id,
         requirement.quantity,
+        today,
       );
       return {
         ...requirement,

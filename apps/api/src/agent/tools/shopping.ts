@@ -1,7 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { todayInShanghai } from '@family/shared';
 import { z } from 'zod';
-import { dateOnly, defineTool, limited, type AgentToolDeps } from './context';
+import { contextClock, dateOnly, defineTool, limited, type AgentToolDeps } from './context';
 
 export const getShoppingListTool = (deps: AgentToolDeps) =>
   defineTool({
@@ -14,8 +13,10 @@ export const getShoppingListTool = (deps: AgentToolDeps) =>
       status: z.enum(['pending', 'purchased', 'all']).optional(),
       limit: z.number().int().min(1).max(20).optional(),
     }),
-    async execute({ user }, input) {
-      const date = dateOnly(input.date, todayInShanghai());
+    async execute(ctx, input) {
+      const { user } = ctx;
+      const { today } = contextClock(ctx);
+      const date = dateOnly(input.date, today);
       const status = input.status;
       if (
         status != null &&

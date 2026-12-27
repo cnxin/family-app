@@ -294,6 +294,12 @@ const OUTCOME_LABEL: Record<AssistantUtterance['outcome'], string> = {
   dismissed: '删掉了',
 };
 
+const SOURCE_LABEL: Record<AssistantUtterance['source'], string> = {
+  command_palette: '⌘K',
+  today_search: '今天页搜索',
+  agent_chat: '小管家对话',
+};
+
 const CHOSEN_LABEL: Record<NonNullable<AssistantUtterance['chosenKind']>, string> = {
   action: '动作',
   page: '页面',
@@ -382,7 +388,7 @@ export function UtteranceLog({ manager, capturing }: { manager: boolean; capturi
                 <span className="shrink-0 text-[12px] text-ink-soft">{OUTCOME_LABEL[one.outcome]}</span>
               </div>
               <p className="mt-0.5 text-[12px] text-ink-soft">
-                {shortTime(one.createdAt)} · {one.memberName ?? '已删成员'}
+                {shortTime(one.createdAt)} · {one.memberName ?? '已删成员'} · {SOURCE_LABEL[one.source]}
                 {one.tier != null ? ` · 第 ${one.tier} 档` : ''}
                 {one.chosenKind ? ` · ${CHOSEN_LABEL[one.chosenKind]}${one.chosenId ? `：${one.chosenId}` : ''}` : ''}
               </p>

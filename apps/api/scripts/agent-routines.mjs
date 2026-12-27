@@ -1043,6 +1043,30 @@ async function runApiPhase() {
       '周报正文不包含密钥、对话或记忆正文且不超过 500 字',
     );
 
+    console.log('7b. T3 非上海家庭时区：晚报排期与下次执行时刻按家庭本地 21:00 计算');
+    const overseas = await createHouseholdFixture(db, '洛杉矶时区', {
+      kind: 'nightly_digest',
+      enabled: true,
+    });
+    await db.query(`UPDATE households SET timezone = 'America/Los_Angeles' WHERE id = $1`, [
+      overseas.householdId,
+    ]);
+    await dispatchExclusively([overseas.routineId]);
+    const [overseasRow] = await db.query(
+      `SELECT "nextRunAt" FROM agent_routines WHERE id = $1`,
+      [overseas.routineId],
+    );
+    const laHour = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(overseasRow.nextRunAt));
+    assert(
+      laHour === '21:00',
+      `America/Los_Angeles 家庭晚报下次执行时刻保持当地 21:00（实际 ${laHour}）`,
+    );
+
     await routinesUnderNative(db, owner);
 
     console.log('A7.4-B 每晚汇总、临期提醒、家庭周报与通知上限回归通过');

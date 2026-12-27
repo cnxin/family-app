@@ -2,6 +2,7 @@
 // 工具实现只经内核的门面读写插件数据（PluginFacadeRegistry），本目录不 import 任何插件目录（check-plugins 盯着）。
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { ToolDefinition, ToolSchema } from '@family/agent-core';
+import { householdToday, isDateOnly, normalizeHouseholdTimezone } from '@family/shared';
 import type { Repository } from 'typeorm';
 import type { JwtUser } from '../../auth/jwt.guard';
 import type { AgentMemberProfile, AgentRun, AgentToolEvent, Member } from '../../entities';
@@ -14,11 +15,21 @@ import type { AgentProposalsService } from '../agent-proposals.service';
 export interface AgentToolContext {
   readonly user: JwtUser;
   readonly run: AgentRun;
+  /** 家庭所在 IANA 时区（T3；合成测试未传时由 contextClock 兜底 Asia/Shanghai）。 */
+  readonly timezone?: string;
+  /** 家庭所在地日历今天（YYYY-MM-DD，T3）。 */
+  readonly today?: string;
   /**
    * 提案工具把完整的提案（或提案组）交给调用方：MCP 与内置运行时原样回给 Hermes，行为与 J4.1 之前一致；
    * 自研循环（J4.2）不传，模型只拿到 proposalId。
    */
   readonly onProposal?: (presented: unknown) => void;
+}
+
+export function contextClock(ctx: Pick<AgentToolContext, 'timezone' | 'today'>) {
+  const timezone = normalizeHouseholdTimezone(ctx.timezone);
+  const today = ctx.today && isDateOnly(ctx.today) ? ctx.today : householdToday(timezone);
+  return { timezone, today };
 }
 
 /** 工具实现用到的依赖：插件数据只经门面，其余是 agent 自己的表与服务。 */

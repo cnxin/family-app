@@ -1,8 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
-import { addDays, todayInShanghai } from '@family/shared';
+import { addDays } from '@family/shared';
 import { z } from 'zod';
 import {
   boundedInteger,
+  contextClock,
   dateOnly,
   defineTool,
   limited,
@@ -22,8 +23,10 @@ export const getTasksTool = (deps: AgentToolDeps) =>
       includeCompleted: z.boolean().optional(),
       limit: z.number().int().min(1).max(20).optional(),
     }),
-    async execute({ user }, input) {
-      const start = dateOnly(input.start, todayInShanghai());
+    async execute(ctx, input) {
+      const { user } = ctx;
+      const { today } = contextClock(ctx);
+      const start = dateOnly(input.start, today);
       const end = dateOnly(input.end, addDays(start, 6));
       const days = Math.round(
         (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) /
@@ -60,7 +63,9 @@ export const getMemberTasksTool = (deps: AgentToolDeps) =>
       status: z.enum(['pending', 'completed', 'all']).optional(),
       limit: z.number().int().min(1).max(50).optional(),
     }),
-    async execute({ user }, input) {
+    async execute(ctx, input) {
+      const { user } = ctx;
+      const { today } = contextClock(ctx);
       const memberId =
         typeof input.memberId === 'string' ? input.memberId : user.memberId;
       const member = await requireHouseholdMember(deps, memberId, user);
@@ -74,8 +79,8 @@ export const getMemberTasksTool = (deps: AgentToolDeps) =>
         MAX_EXTENDED_RESULT_ITEMS,
         '返回条数',
       );
-      const start = addDays(todayInShanghai(), -90);
-      const end = addDays(todayInShanghai(), 90);
+      const start = addDays(today, -90);
+      const end = addDays(today, 90);
       const rows = await deps.facades.get('tasks').listOccurrences(start, end, user);
       const matched = rows.filter((row) => {
         if (row.assigneeId !== member.id) return false;

@@ -17,7 +17,7 @@ import {
   AgentRuntime,
   AgentRuntimeHealth,
 } from './agent.types';
-import { todayInShanghai } from '@family/shared';
+import { householdToday, normalizeHouseholdTimezone } from '@family/shared';
 import { fakeAgentScript } from './fake-script';
 
 function timeoutSignal(milliseconds: number) {
@@ -53,8 +53,9 @@ function errorText(error: unknown) {
 }
 
 function hermesInstructions(input: AgentChatInput) {
+  const timezone = normalizeHouseholdTimezone(input.timezone);
   return (
-    `你是家庭管理软件中的小管家。当前日期为 ${todayInShanghai()}（Asia/Shanghai）。` +
+    `你是家庭管理软件中的小管家。当前日期为 ${householdToday(timezone)}（${timezone}）。` +
     `本次只允许使用这些 family-app MCP 工具：${input.allowedTools.join('、') || '无'}。` +
     '涉及家庭事实时优先调用对应工具，不使用模型记忆猜测；所需工具未授权时应明确说明。' +
     `每次工具调用都必须传入 runId=${input.runId}。` +
@@ -82,7 +83,7 @@ export class FakeAgentRuntime implements AgentRuntime {
   }
 
   async chat(input: AgentChatInput): Promise<AgentChatResult> {
-    const step = fakeAgentScript(input.message, (tool) => input.allowedTools.includes(tool));
+    const step = fakeAgentScript(input.message, (tool) => input.allowedTools.includes(tool), input.timezone);
     if (step.kind === 'answer') return { content: step.content };
     const result = await this.tools.execute(step.tool, { runId: input.runId, ...step.args });
     return { content: step.render(result) };

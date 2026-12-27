@@ -18,8 +18,13 @@ export class ScriptedModelProvider implements ModelProvider {
     while (userIndex >= 0 && messages[userIndex].role !== 'user') userIndex -= 1;
     const last = messages[userIndex];
     const message = last?.role === 'user' ? memberMessage(last.content) : '';
+    const sys = messages.find((entry) => entry.role === 'system');
+    const timezone =
+      sys?.role === 'system'
+        ? sys.content.match(/当前日期为 \d{4}-\d{2}-\d{2}（([^）]+)）/)?.[1]
+        : undefined;
     const tools = new Set((request.tools ?? []).map((tool) => tool.name));
-    const step = fakeAgentScript(message, (name) => tools.has(name));
+    const step = fakeAgentScript(message, (name) => tools.has(name), timezone);
     if (step.kind === 'answer') {
       yield* answer(step.content);
       return;

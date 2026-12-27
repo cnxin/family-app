@@ -1,6 +1,6 @@
-import { daysBetween, todayInShanghai } from '@family/shared';
+import { daysBetween } from '@family/shared';
 import { z } from 'zod';
-import { defineTool, type AgentToolDeps } from './context';
+import { contextClock, defineTool, type AgentToolDeps } from './context';
 
 export const getAssetDetailTool = (deps: AgentToolDeps) =>
   defineTool({
@@ -10,7 +10,9 @@ export const getAssetDetailTool = (deps: AgentToolDeps) =>
     schema: z.object({
       assetId: z.string().uuid().optional(),
     }),
-    async execute({ user }, input) {
+    async execute(ctx, input) {
+      const { user } = ctx;
+      const { today } = contextClock(ctx);
       const assetId =
         typeof input.assetId === 'string' ? input.assetId.trim() : '';
       if (!assetId) {
@@ -22,7 +24,7 @@ export const getAssetDetailTool = (deps: AgentToolDeps) =>
       const asset = await deps.facades.get('assets').getAsset(user.householdId, assetId);
       const expiresAt = asset.warrantyExpiresOn;
       const warrantyDelta = expiresAt
-        ? daysBetween(todayInShanghai(), expiresAt)
+        ? daysBetween(today, expiresAt)
         : null;
       const nextMaintenanceAt = asset.maintenancePlans
         .filter((plan) => plan.isEnabled)

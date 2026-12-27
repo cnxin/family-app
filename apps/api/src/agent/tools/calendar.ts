@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
-import { addDays, todayInShanghai } from '@family/shared';
+import { addDays } from '@family/shared';
 import { z } from 'zod';
-import { dateOnly, defineTool, MAX_RESULT_ITEMS, type AgentToolDeps } from './context';
+import { contextClock, dateOnly, defineTool, MAX_RESULT_ITEMS, type AgentToolDeps } from './context';
 
 export const getCalendarTool = (deps: AgentToolDeps) =>
   defineTool({
@@ -12,8 +12,10 @@ export const getCalendarTool = (deps: AgentToolDeps) =>
       start: z.string().optional(),
       end: z.string().optional(),
     }),
-    async execute({ user }, input) {
-      const start = dateOnly(input.start, todayInShanghai());
+    async execute(ctx, input) {
+      const { user } = ctx;
+      const { today } = contextClock(ctx);
+      const start = dateOnly(input.start, today);
       const end = dateOnly(input.end, addDays(start, 6));
       const days = Math.round(
         (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) /

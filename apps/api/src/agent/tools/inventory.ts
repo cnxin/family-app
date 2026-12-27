@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
-import { addDays, todayInShanghai } from '@family/shared';
+import { addDays } from '@family/shared';
 import { z } from 'zod';
-import { defineTool, limited, MAX_EXTENDED_RESULT_ITEMS, type AgentToolDeps } from './context';
+import { contextClock, defineTool, limited, MAX_EXTENDED_RESULT_ITEMS, type AgentToolDeps } from './context';
 
 /** 低库存提醒（今日摘要也用）。 */
 export async function inventoryAlerts(deps: AgentToolDeps, householdId: string, limit: number) {
@@ -35,13 +35,15 @@ export const getInventorySummaryTool = (deps: AgentToolDeps) =>
     schema: z.object({
       filter: z.enum(['low_stock', 'expiring_soon', 'all']).optional(),
     }),
-    async execute({ user }, input) {
+    async execute(ctx, input) {
+      const { user } = ctx;
+      const { today } = contextClock(ctx);
       const filter = input.filter ?? 'low_stock';
       if (!['low_stock', 'expiring_soon', 'all'].includes(String(filter))) {
         throw new BadRequestException('不支持的库存过滤条件');
       }
       const rows = await deps.facades.get('inventory').listStockWithExpiry(user.householdId);
-      const expiryBoundary = addDays(todayInShanghai(), 7);
+      const expiryBoundary = addDays(today, 7);
       const matched = rows
         .map((item) => {
           const expiresAt = item.earliestExpiresOn;

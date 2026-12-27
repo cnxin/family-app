@@ -9,12 +9,19 @@ import { prefetchSearchSources } from '../lib/prefetch';
 import { matchTier0Intent, type Tier0IntentMatch } from '../lib/tier0-intent';
 import { useHouseholdToday } from '../lib/use-household-today';
 import { useAgentStatus, useFindItemLocations, useHouseholdMap, useTier1Intent } from '../lib/queries';
-import { usePaletteCapture } from './command-palette-capture';
+import { usePaletteCapture, type PaletteOpenSource } from './command-palette-capture';
 import { NavIcon } from './nav-icon';
 
-/** 顶栏那个按钮也要能开，用一个自定义事件把两边接起来，免得再拉一层 context。 */
-export function openPalette() {
-  document.dispatchEvent(new CustomEvent('palette:open'));
+/** 顶栏、家里页（command_palette）与今天页搜索条（today_search）通过自定义事件打开，并携带原话来源。 */
+export function openPalette(options?: { source?: PaletteOpenSource } | unknown) {
+  const source: PaletteOpenSource =
+    options &&
+    typeof options === 'object' &&
+    'source' in options &&
+    (options as { source?: unknown }).source === 'today_search'
+      ? 'today_search'
+      : 'command_palette';
+  document.dispatchEvent(new CustomEvent<{ source: PaletteOpenSource }>('palette:open', { detail: { source } }));
 }
 
 interface Entry {
@@ -96,12 +103,16 @@ export function CommandPalette() {
   }, [finishCapture]);
 
   // 打开的同时把上次的输入清掉——放在打开动作里而不是 effect 里，少一次级联渲染
-  const show = useCallback(() => {
-    setQuery('');
-    setCursor(0);
-    startCapture();
-    setOpen(true);
-  }, [startCapture]);
+  const show = useCallback(
+    (source: PaletteOpenSource = 'command_palette') => {
+      if (hasOpenCapture()) finishCapture();
+      setQuery('');
+      setCursor(0);
+      startCapture(source);
+      setOpen(true);
+    },
+    [finishCapture, hasOpenCapture, startCapture],
+  );
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -112,13 +123,16 @@ export function CommandPalette() {
           if (value) return false;
           setQuery('');
           setCursor(0);
-          startCapture();
+          startCapture('command_palette');
           return true;
         });
       }
       if (event.key === 'Escape') close();
     };
-    const onOpen = () => show();
+    const onOpen = (event: Event) => {
+      const detail = (event as CustomEvent<{ source?: PaletteOpenSource }>).detail;
+      show(detail?.source === 'today_search' ? 'today_search' : 'command_palette');
+    };
     document.addEventListener('keydown', onKey);
     document.addEventListener('palette:open', onOpen);
     return () => {

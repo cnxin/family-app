@@ -104,10 +104,15 @@ export class InventoryBatchMovementsService {
     return query.getMany();
   }
 
+  today(householdId: string) {
+    return this.batchService.today(householdId);
+  }
+
   previewAllocations(
     batches: InventoryBatch[],
     inventoryItemId: string,
     quantity: number,
+    today?: string,
   ) {
     let remaining = roundQuantity(quantity);
     const allocations: ReturnType<typeof presentAllocation>[] = [];
@@ -123,7 +128,7 @@ export class InventoryBatchMovementsService {
       const consumed = Math.min(quantityBefore, remaining);
       const quantityAfter = roundQuantity(quantityBefore - consumed);
       allocations.push(
-        presentAllocation(batch, quantityBefore, consumed, quantityAfter),
+        presentAllocation(batch, quantityBefore, consumed, quantityAfter, today),
       );
       remaining = roundQuantity(remaining - consumed);
     }
@@ -151,10 +156,12 @@ export class InventoryBatchMovementsService {
       [input.item.id],
       true,
     );
+    const today = await this.batchService.today(input.actor.householdId);
     const preview = this.previewAllocations(
       batches,
       input.item.id,
       input.quantity,
+      today,
     );
     for (const allocation of preview.allocations) {
       const batch = batches.find((candidate) => candidate.id === allocation.batchId);

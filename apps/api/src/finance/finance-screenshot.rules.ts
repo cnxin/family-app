@@ -6,7 +6,7 @@ import {
   type FinanceAccountType,
   type FinanceScreenshotModelOutput,
 } from '@family/contracts';
-import { todayInShanghai } from '@family/shared';
+import { householdToday, SHANGHAI_TIME_ZONE } from '@family/shared';
 import { cleanTitle } from './import/text-cleaning';
 
 /** 系统提示词（固定模板，不带任何家庭数据）：只许返回一个 JSON 对象。 */
@@ -55,7 +55,10 @@ function validDate(year: number, month: number, day: number) {
  * 交易时间 → 记账日期（YYYY-MM-DD）。认「2026-10-09 12:30」「2026/10/09」「2026年10月9日」，
  * 以及没写年份的「10月9日」「10-09」（按今年；算出来在明天之后就当去年）。认不出返回 null（表单保持默认日期）。
  */
-export function normalizeOccurredOn(raw: string | null | undefined, today = todayInShanghai()): string | null {
+export function normalizeOccurredOn(
+  raw: string | null | undefined,
+  today = householdToday(SHANGHAI_TIME_ZONE),
+): string | null {
   if (!raw) return null;
   const text = raw.trim();
   const full = /^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})/.exec(text);

@@ -506,7 +506,7 @@ A + B 是「基础功能」，C + D 是「高级功能」。**A + B 不需要模
 
 **⌘K 记录规则**：一次打开 = 一次会话，只在输入结束时记一条——点了某条 → `navigated`（带 chosenKind / chosenId）；有候选没点就关（Esc / 点外面 / 再按 ⌘K）→ `candidates`；没候选 → `no_match`（「交给小管家」那条不算候选）；输过 ≥ 2 个字又全删掉再关 → `dismissed`（记最后一次非空文本）；空输入不记。只记 text、不记候选列表。`captureUtterances` 为 false，或者面板打开后还没读到 `/agent/status` 时不记（宁可少记）。`keepalive` fetch，失败静默。
 
-**今天页搜索条**：现在没有。家里页搜索条和顶栏放大镜打开的就是 ⌘K，统一记 `command_palette`；`today_search` 留给 J3 接今天页搜索条时用。
+**今天页搜索条**：今天页顶部 `TodayToolbar` 搜索条与家里页搜索条、顶栏放大镜共用同一个快速面板（共享第 0 档本机规则、第 1 档本地模型兜底与「交给小管家」）；从今天页搜索条打开时原话落表记 `today_search`，其余入口（`⌘K` 快捷键、家里页搜索条、顶栏放大镜）记 `command_palette`。
 
 **设置页**：小管家设置实际是 `components/agent-settings-ui.tsx` 里的对话框（`pages/assistant.tsx` 的 `?settings=1` 只负责打开），三档与原话记录两段放在新组件 `components/assistant-tiers.tsx`；`pages/assistant.tsx` 没有改动。管理员可改，成员只读；原话记录最近 20 条，管理员可切「全部 / 我的」、导出 CSV，所有人可「清空我的」（二次确认）。
 
@@ -679,7 +679,7 @@ lint 的 `max-lines`（400 行，不算空行和注释）在 web 是 error，在
 | J1 插件注册表（18 域） | ☑ | 见 §8.7 | 18 / 18 个插件都有 manifest，14 处登记里插件的条目全部由 manifest 导出，check-plugins 全量断言；剩余手写项与 J1b 输入见 §8.7 末尾；J1.7 合完后升演示栈 |
 | J1b 跨插件解耦 | ☑ | 见 §9 | 插件目录之间零 import（check-plugins 断言）；门面 6 个、事务内钩子 3 个、插件事件 1 个，manifest 的 `dependsOn` / `hooks` 与代码一致；assistant 内核工具清单收进 `core-assistant.ts`；实体层的跨插件读写与内核（agent）→ 插件的 import 不在范围，见 §9「没解的」；演示栈随本批升级，人工走查由 King 本人做 |
 | J2 助理数据与开关 | ☑ | 见 §8.8 | `assistant_utterances` 表与接口、三档开关、⌘K 原话落表；演示栈随本批升级，King 本人去 ⌘K 输几句再看「原话记录」做人工验收 |
-| J3 第 0 档引擎 | ☑ | `8d87454` | 本机零延迟槽位与意图解析（找东西、记账、购物、点菜、日程、任务），接进 ⌘K 与五个目标页预填，点菜补 `menus.order` 并收掉 manifest 顶层 `proposals`；原话落表带 `tier=0`、`intentId`、`confidence` 与 `correctedIntentId` |
+| J3 第 0 档引擎 | ☑ | `8d87454` + 本次合并 | 本机零延迟槽位与意图解析（找东西、记账、购物、点菜、日程、任务），接进 ⌘K、今天页搜索条（`today_search`）与五个目标页预填，点菜补 `menus.order` 并收掉 manifest 顶层 `proposals`；原话落表带 `tier=0`、`intentId`、`confidence` 与 `correctedIntentId` |
 | J4 agent 重建 | J4.0～J4.5 已完成，J4.6 等实测一周 | 见 `docs/j4-agent-plan.md` §4 | King 2026-10-09 拍板（§2 十件按建议）。已合：J4.0 `packages/agent-core`（provider / 工具注册表 / loop / 录制回放）、J4.1 工具由 manifest 生成（30 个现名不变，MCP tools/list 逐字节一致）、agent 目录零 import 插件目录、J4.2 NativeAgentRuntime（工具三层过滤、agent_chat 原话落表、agent*.mjs 在 native 下跑第二遍）、J4.3 云端档配置（服务商 / key 加密 / 测一下 / 每日上限 / tier2Scope / 脱敏，设置页「云端助理」分段）、J4.4 流式（`/events` 的 `agent.run` 事件，小管家页逐段出字、断线退回轮询）、J4.5 外围回归（渠道 / 记忆 / 例行任务在 native 下跑通，每日上限加锁，用量报告加流式占比）；J4.6 Hermes 下线等 King 实测一周；J4.7 设置页拉取模型列表（`POST /agent/settings/provider-models`，2026-10-13）。第四批（2026-10-10）：补提醒 / 投票 / 积分 / 访客 / 智能家居 5 个读工具、K2 截图记账（内核云端看图，见 `finance-plan.md` §8.8） |
 | J5 本地模型档 | ☑ | 见本次合并 | OpenAI 兼容与 Ollama `/api/tags` 探测（`POST /assistant/tier1/check`）、⌘K 未命中时本地模型意图与槽位提取（`POST /assistant/tier1/intent`，仅产意图 + 严验槽位，离线静默退回第 0 档），默认关 |
 | J6 收口 | ☑（2026-10-23） | 见 §10、[依赖升级评估](dependency-upgrade-assessment.md) | [插件开发指南](plugin-development.md) 已交付并接入 README、CLAUDE 与本进度表，插件及事件路由守门检查通过；2026-10-21 已修 API 清单生成器的多行装饰器误识别（纠正 7 个处理函数名，340 个端点的方法、路径、权限、契约不变，回归测试与 `--check` 通过）；2026-10-23 清掉 lint 里最后 5 条非超长警告、升级脚本自动修剪回滚标签、写了依赖升级评估。J6 范围内的事到此做完。不在 J6 里的：Hermes 下线归 J4.6；「实体层不许跨插件读写」的断言要等跨域关联改成只存 id，另立待办 |

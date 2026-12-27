@@ -1,7 +1,8 @@
-import { addDays, todayInShanghai } from '@family/shared';
+import { addDays } from '@family/shared';
 import { z } from 'zod';
 import {
   boundedInteger,
+  contextClock,
   dateOnly,
   defineTool,
   MAX_EXTENDED_RESULT_ITEMS,
@@ -17,8 +18,10 @@ export const getMealPlanTool = (deps: AgentToolDeps) =>
     schema: z.object({
       date: z.string().optional(),
     }),
-    async execute({ user }, input) {
-      const date = dateOnly(input.date, todayInShanghai());
+    async execute(ctx, input) {
+      const { user } = ctx;
+      const { today } = contextClock(ctx);
+      const date = dateOnly(input.date, today);
       const menus = await deps.facades.get('menus').listMenusOn(user.householdId, date);
       const mealOrder = { breakfast: 0, lunch: 1, dinner: 2 } as const;
       return menus
@@ -53,8 +56,10 @@ export const getDishPlanTool = (deps: AgentToolDeps) =>
       startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       days: z.number().int().min(1).max(30).optional(),
     }),
-    async execute({ user }, input) {
-      const startDate = dateOnly(input.startDate, todayInShanghai());
+    async execute(ctx, input) {
+      const { user } = ctx;
+      const { today } = contextClock(ctx);
+      const startDate = dateOnly(input.startDate, today);
       const days = boundedInteger(input.days, 7, 30, '查询天数');
       const dates = Array.from({ length: days }, (_, index) =>
         addDays(startDate, index),

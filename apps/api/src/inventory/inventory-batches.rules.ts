@@ -8,7 +8,7 @@ import {
   InventoryBatchMovementType,
   InventoryItem,
 } from '../entities';
-import { addDays, diffDays, todayInShanghai } from '@family/shared';
+import { addDays, diffDays, householdToday, SHANGHAI_TIME_ZONE } from '@family/shared';
 import { roundQuantity, quantityString } from './inventory-quantity';
 
 export interface BatchDatesInput {
@@ -130,6 +130,7 @@ export function presentAllocation(
   quantityBefore: number,
   quantity: number,
   quantityAfter: number,
+  today = householdToday(SHANGHAI_TIME_ZONE),
 ) {
   return {
     batchId: batch.id,
@@ -137,7 +138,7 @@ export function presentAllocation(
     productionDate: batch.productionDate,
     expiresOn: batch.expiresOn,
     openedOn: batch.openedOn,
-    status: statusFor(batch, 7, todayInShanghai()),
+    status: statusFor(batch, 7, today),
     quantityBefore,
     quantity,
     quantityAfter,
