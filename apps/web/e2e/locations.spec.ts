@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { householdToday } from '@family/shared';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -35,16 +36,13 @@ test('购物入库选「放哪儿」→ 库存按位置分组能看到 → 行�
   const item = await admin.post<{ id: string }>('/inventory-items', {
     name, category: '调料', quantity: 0, unit: '瓶', lowStockThreshold: 0, restockQuantity: 1,
   });
-  // 购物页的「今天」按设备日期（timezone-audit T3 后置），也不读 ?date=：购物项按浏览器自己的日期建，
-  // 否则 CI（UTC）在上海过了零点、UTC 还没过零点的那 8 小时里，页面上找不到这一项
-  const today = await page.evaluate(() => {
-    const now = new Date();
-    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-  });
+  // 购物页的「今天」已收口为按家庭时区（useHouseholdToday），不受檀香山设备日期左右
+  const today = householdToday('Asia/Shanghai');
   const bought = await admin.post<{ id: string }>('/shopping-items', { date: today, customName: name, totalQty: 2, unit: '瓶' });
   await admin.patch(`/shopping-items/${bought.id}`, { checked: true });
   try {
     await page.goto('/house/shopping');
+    await expect(page.getByLabel('选择日期')).toHaveValue(today);
     // 最里面那个同时含名字和「入库」按钮的 div 就是这一行（祖先在 DOM 顺序里排在前面）
     const row = page.locator('div').filter({ hasText: name }).filter({ has: page.getByRole('button', { name: '入库', exact: true }) }).last();
     await row.getByRole('button', { name: '入库', exact: true }).click();

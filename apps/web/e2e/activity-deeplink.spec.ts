@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { addDays, householdToday } from '@family/shared';
 import {
   apiClient,
   expectNoHorizontalOverflow,
-  isoDate,
   stamp,
   watchPageErrors,
   withoutLiveEvents,
@@ -17,7 +17,7 @@ test('家庭动态新域流水与七处深链落地页：直达目标视图、�
   const errors = watchPageErrors(page);
   const api = apiClient(request);
 
-  const futureDate = isoDate(3);
+  const futureDate = addDays(householdToday('Asia/Shanghai'), 3);
   const eventTitle = stamp('日历深链');
   const shopName = stamp('购物深链');
   const assetName = stamp('资产深链');

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ShoppingItem } from '@family/contracts';
-import { todayISO, useConfirmShoppingReceipt, useInventory, useShoppingInventoryPreview } from '../lib/queries';
+import { useConfirmShoppingReceipt, useInventory, useShoppingInventoryPreview } from '../lib/queries';
+import { useHouseholdToday } from '../lib/use-household-today';
 import { LocationField } from './location-field';
 import { pushToast } from '../lib/toast';
 import { Button, Dialog, Input, SectionTitle } from './ui';
@@ -23,6 +24,7 @@ function validOptionalDate(value: string) {
 
 /** 确认入库：先看预览（加到哪个库存项、加完是多少），再决定要不要记批次。 */
 export function StockDialog({ item, onClose }: { item: ShoppingItem; onClose: () => void }) {
+  const today = useHouseholdToday();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [trackBatch, setTrackBatch] = useState(false);
   const [productionDate, setProductionDate] = useState('');
@@ -53,7 +55,7 @@ export function StockDialog({ item, onClose }: { item: ShoppingItem; onClose: ()
         locationId: chosenLocation,
         batch: trackBatch
           ? {
-              receivedOn: todayISO(),
+              receivedOn: today,
               productionDate: productionDate.trim() || null,
               expiresOn: expiresOn.trim() || null,
               openedOn: openedOn.trim() || null,

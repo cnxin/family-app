@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import type { InventoryBatch, InventoryCategory, InventoryItem } from '@family/contracts';
 import { INVENTORY_CATEGORIES } from '@family/contracts';
 import {
-  todayISO,
   useAddManualShoppingItem,
   useDeleteInventoryItem,
   useInventory,
@@ -12,6 +11,7 @@ import {
   useShoppingList,
   useUpsertInventoryItem,
 } from '../lib/queries';
+import { useHouseholdToday } from '../lib/use-household-today';
 import { groupInventory, type InventoryGrouping } from '../lib/inventory-groups';
 import { pushToast } from '../lib/toast';
 import { QueryFrame } from '../components/query-state';
@@ -51,10 +51,11 @@ function batchStatusLabel(batch: InventoryBatch) {
 const NO_ITEMS: InventoryItem[] = [];
 
 export function InventoryView() {
+  const today = useHouseholdToday();
   const inventory = useInventory();
   const { data: items } = inventory;
   const { data: batches } = useInventoryBatches('all', 7);
-  const { data: shopping } = useShoppingList(todayISO());
+  const { data: shopping } = useShoppingList(today);
   const upsert = useUpsertInventoryItem();
   const remove = useDeleteInventoryItem();
   const addShopping = useAddManualShoppingItem();
@@ -106,7 +107,7 @@ export function InventoryView() {
     try {
       for (const item of targets) {
         await addShopping.mutateAsync({
-          date: todayISO(),
+          date: today,
           customName: item.name,
           totalQty: Number(item.restockQuantity),
           unit: item.unit,
