@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
+import { recordActivity } from '../activities/activity-log';
 import { InventoryItem, InventoryBatch, InventoryTransaction, Menu, MenuItem } from '../entities';
 import { InventoryBatchMovementsService } from './inventory-batch-movements.service';
 import { roundQuantity, quantityString } from './inventory-quantity';
@@ -224,6 +225,13 @@ export class InventoryMenuConsumptionService {
         });
         saved.push(savedTransaction);
       }
+      await recordActivity(manager, user, {
+        module: 'inventory',
+        action: 'inventory_menu_consumed',
+        summary: `${user.name} 确认扣减了本餐用料（${saved.length} 项）`,
+        targetPath: '/house/inventory',
+        metadata: { menuId: menu.id, count: saved.length },
+      });
       return { alreadyConfirmed: false, transactions: saved };
     });
   }

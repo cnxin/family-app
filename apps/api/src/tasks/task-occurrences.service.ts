@@ -8,6 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { TransactionHookRegistry } from '../system/transaction-hooks.registry';
 import { DataSource, Repository } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
+import { recordActivity } from '../activities/activity-log';
 import { EventBus } from '../events/event-bus';
 import { HouseholdTask, HouseholdTaskInstance, Notification } from '../entities';
 import {
@@ -194,6 +195,47 @@ export class TaskOccurrencesService {
             targetPath: `/tasks?date=${dueDate}&taskId=${task.id}`,
           }),
         );
+      }
+      const targetPath = `/schedule/tasks?date=${dueDate}&taskId=${task.id}`;
+      if (dto.status === 'done' && previousStatus !== 'done') {
+        await recordActivity(manager, user, {
+          module: 'task',
+          action: 'task_completed',
+          summary: `${user.name} 完成了任务「${task.title}」`,
+          detail: dueDate,
+          targetPath,
+          metadata: { taskId: task.id, instanceId: instance.id, dueDate },
+        });
+      } else if (dto.status === 'skipped' && previousStatus !== 'skipped') {
+        await recordActivity(manager, user, {
+          module: 'task',
+          action: 'task_skipped',
+          summary: `${user.name} 跳过了任务「${task.title}」`,
+          detail: dueDate,
+          targetPath,
+          metadata: { taskId: task.id, instanceId: instance.id, dueDate },
+        });
+      } else if (dto.status === 'pending' && previousStatus !== 'pending') {
+        await recordActivity(manager, user, {
+          module: 'task',
+          action: 'task_reopened',
+          summary: `${user.name} 重新打开了任务「${task.title}」`,
+          detail: dueDate,
+          targetPath,
+          metadata: { taskId: task.id, instanceId: instance.id, dueDate },
+        });
+      } else if (assignmentProvided && instance.assigneeId !== previousAssigneeId) {
+        await recordActivity(manager, user, {
+          module: 'task',
+          action: instance.assigneeId ? 'task_claimed' : 'task_unassigned',
+          summary: assignee
+            ? `${user.name} ${assignee.id === user.memberId ? '认领了' : `将「${task.title}」交给 ${assignee.name}`}${assignee.id === user.memberId ? `任务「${task.title}」` : ''}`
+            : `${user.name} 取消了「${task.title}」的认领`,
+          detail: dueDate,
+          subjectMemberId: assignee?.id ?? null,
+          targetPath,
+          metadata: { taskId: task.id, instanceId: instance.id, dueDate },
+        });
       }
     });
 

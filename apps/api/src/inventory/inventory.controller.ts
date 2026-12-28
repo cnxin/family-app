@@ -66,7 +66,7 @@ export class InventoryController {
   @Delete('inventory-items/:id')
   @RequireCapabilities('manage_inventory')
   remove(@ZodParam('id', uuid) id: string, @CurrentUser() user: JwtUser) {
-    return this.service.remove(id, user.householdId);
+    return this.service.remove(id, user.householdId, user);
   }
 
   @Get('inventory-transactions')

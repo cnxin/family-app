@@ -20,6 +20,7 @@ import {
   normalizeOptions,
   parseClosesAt,
   present,
+  recordGeneralPollActivity,
   validateRules,
   assertManageable,
   lockPoll,
@@ -171,6 +172,7 @@ export class PollsService {
         },
       });
     }
+    await recordGeneralPollActivity(manager, poll, user, 'poll_created', '发起了投票', mediaCandidates.length > 0);
     return poll.id;
   }
 
@@ -247,6 +249,7 @@ export class PollsService {
           ),
         );
       }
+      await recordGeneralPollActivity(manager, poll, user, 'poll_updated', '更新了投票', hasMediaCandidates);
     });
     return this.get(id, user);
   }
@@ -287,6 +290,14 @@ export class PollsService {
           ),
         );
       }
+      await recordGeneralPollActivity(
+        manager,
+        poll,
+        user,
+        'poll_voted',
+        dto.optionIds.length ? '参与了投票' : '撤回了投票',
+        options.some((option) => Boolean(option.mediaId)),
+      );
     });
     return this.get(id, user);
   }
@@ -308,13 +319,8 @@ export class PollsService {
       poll.closedById = user.memberId;
       await manager.getRepository(Poll).save(poll);
       await syncMediaSources(manager, poll, user, 'closed');
-      await notifyHousehold(
-        manager,
-        poll,
-        user,
-        'poll_closed',
-        `「${poll.title}」投票已结束`,
-      );
+      await notifyHousehold(manager, poll, user, 'poll_closed', `「${poll.title}」投票已结束`);
+      await recordGeneralPollActivity(manager, poll, user, 'poll_closed', '结束了投票');
     });
     return this.get(id, user);
   }
@@ -343,13 +349,8 @@ export class PollsService {
       poll.closedById = null;
       await manager.getRepository(Poll).save(poll);
       await syncMediaSources(manager, poll, user, 'reopened');
-      await notifyHousehold(
-        manager,
-        poll,
-        user,
-        'poll_reopened',
-        `「${poll.title}」重新开放投票`,
-      );
+      await notifyHousehold(manager, poll, user, 'poll_reopened', `「${poll.title}」重新开放投票`);
+      await recordGeneralPollActivity(manager, poll, user, 'poll_reopened', '重新开启了投票');
     });
     return this.get(id, user);
   }
@@ -368,6 +369,7 @@ export class PollsService {
       poll.isArchived = true;
       await manager.getRepository(Poll).save(poll);
       await syncMediaSources(manager, poll, user, 'archived');
+      await recordGeneralPollActivity(manager, poll, user, 'poll_archived', '归档了投票');
       await manager
         .getRepository(PollOption)
         .createQueryBuilder()

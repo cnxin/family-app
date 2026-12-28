@@ -1,6 +1,7 @@
 import { addDays, diffDays } from '@family/shared';
 import { useHouseholdToday } from '../lib/use-household-today';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCreateIntent } from '../lib/create-intent';
 import type { AssetCategory, HomeAsset } from '@family/contracts';
 import {
@@ -104,6 +105,13 @@ function AssetCard({ asset, today }: { asset: HomeAsset; today: string }) {
 }
 
 export function AssetsPage() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const targetAssetId = params.get('assetId')?.trim();
+  useEffect(() => {
+    if (!targetAssetId) return;
+    navigate(`/house/assets/${encodeURIComponent(targetAssetId)}`, { replace: true });
+  }, [navigate, targetAssetId]);
   const assets = useAssets('all');
   const [filter, setFilter] = useState<Filter>('active');
   const [category, setCategory] = useState<CategoryFilter>('all');

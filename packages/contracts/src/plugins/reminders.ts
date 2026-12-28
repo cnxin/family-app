@@ -42,11 +42,7 @@ export const remindersManifest = {
       propose: { actionType: 'reminder', label: '家庭提醒', domains: ['reminders', 'calendar'] },
     },
   ],
-  usage: {
-    label: '提醒',
-    activityModules: ['reminder'],
-    tables: [{ label: '提醒', table: 'reminders', memberColumn: 'createdById', createdColumn: 'createdAt' }],
-  },
+  usage: { label: '提醒', activityModules: ['reminder'] },
   queries: [
     { id: 'reminders.upcoming', label: '最近要提醒的事', server: 'reminders.upcoming', toolName: 'get_reminders' },
   ],

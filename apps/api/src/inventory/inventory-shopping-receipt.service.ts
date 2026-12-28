@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
+import { recordActivity } from '../activities/activity-log';
 import { InventoryItem, InventoryTransaction, ShoppingItem } from '../entities';
 import { InventoryBatchMovementsService } from './inventory-batch-movements.service';
 import { BatchDatesInput } from './inventory-batches.rules';
@@ -249,6 +250,13 @@ export class InventoryShoppingReceiptService {
           locationId: location,
         });
       }
+      await recordActivity(manager, user, {
+        module: 'inventory',
+        action: 'inventory_shopping_stocked',
+        summary: `${user.name} 将采购的「${target.name}」入库 +${quantity} ${target.unit}`,
+        targetPath: '/house/inventory',
+        metadata: { inventoryItemId: target.id, shoppingItemId: shoppingItem.id },
+      });
       return { alreadyConfirmed: false, transactions: [saved] };
     });
   }

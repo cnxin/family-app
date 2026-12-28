@@ -39,10 +39,6 @@ export const calendarManifest = {
   queries: [
     { id: 'calendar.range', label: '一段日子里的日程', server: 'calendar.range', toolName: 'get_calendar' },
   ],
-  usage: {
-    label: '日历',
-    activityModules: ['calendar'],
-    tables: [{ label: '日历', table: 'calendar_events', memberColumn: 'createdById', createdColumn: 'createdAt' }],
-  },
+  usage: { label: '日历', activityModules: ['calendar'] },
   notifications: [{ key: 'calendar', label: '日历', icon: '📅' }],
 } as const satisfies PluginManifest;

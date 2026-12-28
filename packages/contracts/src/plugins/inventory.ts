@@ -47,10 +47,6 @@ export const inventoryManifest = {
     { id: 'inventory.alerts', label: '库存提醒', server: 'inventory.alerts' },
     { id: 'inventory.summary', label: '库存摘要', server: 'inventory.summary' },
   ],
-  usage: {
-    label: '库存',
-    activityModules: ['inventory'],
-    tables: [{ label: '库存', table: 'inventory_transactions', memberColumn: 'actorId', createdColumn: 'createdAt' }],
-  },
+  usage: { label: '库存', activityModules: ['inventory'] },
   capabilities: [{ key: 'manage_inventory', roles: ['owner', 'admin', 'member'] }],
 } as const satisfies PluginManifest;

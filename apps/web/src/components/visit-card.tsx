@@ -20,19 +20,29 @@ function visitTime(visit: Visit) {
 /** 一次来访：时间、谁来、回复了没、这次用哪个 Wi-Fi，底下是邀请链接和取消。 */
 export function VisitCard({
   visit,
+  highlighted,
   onEdit,
   onInvite,
   onCancel,
   onRevokeInvitation,
 }: {
   visit: Visit;
+  highlighted?: boolean;
   onEdit: () => void;
   onInvite: () => void;
   onCancel: () => void;
   onRevokeInvitation: (invitationId: string, guestName: string) => void;
 }) {
   return (
-    <article aria-label={visit.title} className="surface-card overflow-hidden rounded-card border border-border bg-surface">
+    <article
+      aria-label={visit.title}
+      data-visit-id={visit.id}
+      data-highlighted={highlighted ? 'true' : undefined}
+      className={
+        'surface-card overflow-hidden rounded-card border bg-surface transition-shadow duration-200 ' +
+        (highlighted ? 'border-accent ring-2 ring-accent/45' : 'border-border')
+      }
+    >
       <div className="p-4">
         <div className="flex items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl tint-plum">

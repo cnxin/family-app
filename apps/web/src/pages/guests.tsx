@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useCreateIntent } from '../lib/create-intent';
 import type { Guest, GuestWifiProfile, Visit } from '@family/contracts';
 import {
@@ -33,7 +34,22 @@ export function GuestsPage() {
   const revokeInvitation = useRevokeGuestInvitation();
   const review = useReviewGuestMealRequest();
 
+  const [params, setParams] = useSearchParams();
+  const visitParam = params.get('visitId')?.trim() || null;
   const [view, setView] = useState<View>('visits');
+  const [focusVisitId, setFocusVisitId] = useState<string | null>(visitParam);
+  const [consumedVisitId, setConsumedVisitId] = useState<string | null>(visitParam);
+  if (visitParam && consumedVisitId !== visitParam) {
+    setConsumedVisitId(visitParam);
+    setFocusVisitId(visitParam);
+    setView('visits');
+  }
+  useEffect(() => {
+    if (!params.has('visitId')) return;
+    const next = new URLSearchParams(params);
+    next.delete('visitId');
+    setParams(next, { replace: true });
+  }, [params, setParams]);
   const [guestForm, setGuestForm] = useState<Guest | 'new' | null>(null);
   const [visitForm, setVisitForm] = useState<Visit | 'new' | null>(null);
   const [wifiForm, setWifiForm] = useState<GuestWifiProfile | 'new' | null>(null);
@@ -45,6 +61,12 @@ export function GuestsPage() {
   const visitRows = visits.data ?? [];
   const wifiRows = wifi.data ?? [];
   const upcoming = visitRows.filter((one) => one.status === 'scheduled');
+  useEffect(() => {
+    if (!focusVisitId || !visitRows.length) return;
+    document
+      .querySelector(`[data-visit-id="${CSS.escape(focusVisitId)}"]`)
+      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [focusVisitId, visitRows.length]);
   const pendingMeals = visitRows.flatMap((visit) =>
     visit.mealRequests.filter((one) => one.status === 'pending').map((one) => ({ visit, request: one })),
   );
@@ -93,6 +115,7 @@ export function GuestsPage() {
                 <VisitCard
                   key={visit.id}
                   visit={visit}
+                  highlighted={visit.id === focusVisitId}
                   onEdit={() => setVisitForm(visit)}
                   onInvite={() => setInviteFor(visit)}
                   onCancel={() =>

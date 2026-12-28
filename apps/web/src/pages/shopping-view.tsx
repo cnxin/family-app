@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { isDateOnly } from '@family/shared';
 import { useCreateIntent } from '../lib/create-intent';
 import type { ShoppingItem } from '@family/contracts';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useHouseholdToday } from '../lib/use-household-today';
 import {
-  todayISO,
   useAddManualShoppingItem,
   useCheckShoppingItem,
   useDeleteShoppingItem,
@@ -225,8 +225,23 @@ function ManualAdd({ date, onPickDate }: { date: string; onPickDate: (next: stri
 const NO_ITEMS: ShoppingItem[] = [];
 
 export function ShoppingView() {
-  const today = todayISO();
-  const [date, setDate] = useState(today);
+  const today = useHouseholdToday();
+  const [params, setParams] = useSearchParams();
+  const isCreating = params.get('create') === '1';
+  const dateParam = !isCreating ? params.get('date')?.trim() : null;
+  const validDateParam = dateParam && isDateOnly(dateParam) ? dateParam : null;
+  const [date, setDate] = useState(() => validDateParam ?? today);
+  const [consumedDate, setConsumedDate] = useState<string | null>(validDateParam);
+  if (validDateParam && consumedDate !== validDateParam) {
+    setConsumedDate(validDateParam);
+    setDate(validDateParam);
+  }
+  useEffect(() => {
+    if (isCreating || !params.has('date')) return;
+    const next = new URLSearchParams(params);
+    next.delete('date');
+    setParams(next, { replace: true });
+  }, [isCreating, params, setParams]);
   const [stocking, setStocking] = useState<ShoppingItem | null>(null);
   const [deleting, setDeleting] = useState<ShoppingItem | null>(null);
 

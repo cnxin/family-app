@@ -7,6 +7,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Between, EntityManager, In, Repository } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
+import { recordActivity } from '../activities/activity-log';
 import type {
   CalendarEntryView,
   CreateReminderBody,
@@ -218,6 +219,17 @@ export class RemindersService {
         }),
       ),
     );
+    await recordActivity(manager, user, {
+      module: 'reminder',
+      action: 'reminder_created',
+      summary: `${user.name} 为「${source.title}」设置了提醒`,
+      targetPath: '/schedule/reminders',
+      metadata: {
+        reminderId: reminder.id,
+        sourceModule: reminder.sourceModule,
+        sourceId: reminder.sourceId,
+      },
+    });
     return reminder.id;
   }
 
@@ -273,6 +285,13 @@ export class RemindersService {
           ),
         );
       }
+      await recordActivity(manager, user, {
+        module: 'reminder',
+        action: 'reminder_updated',
+        summary: `${user.name} 更新了「${source.title}」的提醒`,
+        targetPath: '/schedule/reminders',
+        metadata: { reminderId: reminder.id },
+      });
     });
     return this.get(id, user);
   }
@@ -289,6 +308,13 @@ export class RemindersService {
       reminder.cancelledAt = new Date();
       reminder.cancelReason = 'manual';
       await manager.getRepository(Reminder).save(reminder);
+      await recordActivity(manager, user, {
+        module: 'reminder',
+        action: 'reminder_cancelled',
+        summary: `${user.name} 取消了一条提醒`,
+        targetPath: '/schedule/reminders',
+        metadata: { reminderId: reminder.id },
+      });
     });
     return this.get(id, user);
   }

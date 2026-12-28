@@ -38,11 +38,6 @@ export const tasksManifest = {
     { id: 'tasks.household', label: '家里的任务', server: 'tasks.household', toolName: 'get_tasks' },
     { id: 'tasks.member', label: '某个成员的任务', server: 'tasks.member', toolName: 'get_member_tasks' },
   ],
-  usage: {
-    label: '任务',
-    activityModules: ['task'],
-    tables: [{ label: '任务', table: 'household_tasks', memberColumn: 'createdById', createdColumn: 'createdAt' }],
-    uncounted: ['任务完成：只数新建任务；完成 / 认领（household_task_instances.resolvedById）不是新增行，未计入'],
-  },
+  usage: { label: '任务', activityModules: ['task'] },
   notifications: [{ key: 'task', label: '任务', icon: '✅' }],
 } as const satisfies PluginManifest;

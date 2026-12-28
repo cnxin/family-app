@@ -10,7 +10,15 @@ import {
   startOfMonth,
   toDateStr,
 } from '../components/calendar-month';
-import { AgendaFlow, MODULE_NAV_KEY, MODULE_TINT, MonthBoard, WeekColumns } from '../components/calendar-views';
+import {
+  AgendaFlow,
+  calendarEntryMeta,
+  fullCalendarDate,
+  MODULE_NAV_KEY,
+  MODULE_TINT,
+  MonthBoard,
+  WeekColumns,
+} from '../components/calendar-views';
 import { EventForm } from '../components/event-form';
 import { NavIcon } from '../components/nav-icon';
 import { useCalendarEntries, useDeleteCalendarEvent } from '../lib/queries';
@@ -41,35 +49,6 @@ function defaultView(): View {
     : 'agenda';
 }
 
-function fullDate(value: string) {
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: 'long',
-    day: 'numeric',
-    weekday: 'long',
-  }).format(parseDate(value));
-}
-
-function eventTime(entry: CalendarEntry) {
-  if (!entry.startsAt) return '全天';
-  const format = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' });
-  const start = format.format(new Date(entry.startsAt));
-  return entry.endsAt ? `${start} - ${format.format(new Date(entry.endsAt))}` : start;
-}
-
-/** 右侧那行小字：每类来源最该先看到的一句，照旧客户端 ScheduleRow 的分法。 */
-function metaOf(entry: CalendarEntry) {
-  const meta = entry.metadata;
-  switch (entry.module) {
-    case 'menu': return entry.summary ?? '';
-    case 'task': return entry.status === 'done' ? '已完成' : entry.status === 'skipped' ? '已跳过' : (meta.assigneeName ?? '待认领');
-    case 'media': return entry.status === 'completed' ? '已看完' : entry.status === 'watching' ? '观看中' : '观影安排';
-    case 'guest': return `${meta.guestCount ?? 0} 位访客`;
-    case 'maintenance': return `每 ${meta.frequencyDays ?? '-'} 天`;
-    case 'travel': return `${meta.completedItems ?? 0}/${meta.totalItems ?? 0} 项`;
-    default: return eventTime(entry);
-  }
-}
-
 /** 已搬的域走新客户端，没搬的用契约给的 targetPath 回旧版。 */
 function useOpenEntry() {
   const navigate = useNavigate();
@@ -89,10 +68,12 @@ function useOpenEntry() {
 /** 一条安排的完整一行：用在「某天」的弹层和「流」视图里。 */
 function EntryRow({
   entry,
+  highlighted,
   onEdit,
   onDelete,
 }: {
   entry: CalendarEntry;
+  highlighted?: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }) {
@@ -102,7 +83,14 @@ function EntryRow({
   const canRemind = entry.date >= toDateStr(new Date()) && entry.status !== 'done';
 
   return (
-    <div className="flex items-start gap-2.5 border-b border-border/70 px-4 py-3 last:border-b-0">
+    <div
+      data-event-id={own ? entry.sourceId : undefined}
+      data-highlighted={highlighted ? 'true' : undefined}
+      className={
+        'flex items-start gap-2.5 border-b border-border/70 px-4 py-3 last:border-b-0 ' +
+        (highlighted ? 'bg-accent-soft/45 ring-1 ring-inset ring-accent/35' : '')
+      }
+    >
       <button
         type="button"
         disabled={own}
@@ -118,7 +106,7 @@ function EntryRow({
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{entry.title}</span>
-            <span className="shrink-0 rounded-full bg-muted/75 px-2 py-0.5 text-[11px] text-ink-soft">{metaOf(entry)}</span>
+            <span className="shrink-0 rounded-full bg-muted/75 px-2 py-0.5 text-[11px] text-ink-soft">{calendarEntryMeta(entry)}</span>
           </span>
           {entry.module !== 'menu' && entry.summary ? (
             <span className="mt-0.5 line-clamp-2 block text-[12px] text-ink-soft">
@@ -178,7 +166,7 @@ function startOfWeek(date: Date) {
 }
 
 const NO_ENTRIES: CalendarEntry[] = [];
-const CALENDAR_CREATE_KEYS = ['title', 'time'] as const;
+const CALENDAR_CREATE_KEYS = ['title', 'time', 'date'] as const;
 
 export function CalendarPage() {
   const today = toDateStr(new Date());
@@ -187,14 +175,21 @@ export function CalendarPage() {
   const view = (params.get('view') as View | null) ?? fallbackView;
   const isCreating = params.get('create') === '1';
   const targetDateParam = params.get('date');
+  const eventIdParam = !isCreating ? params.get('eventId')?.trim() || null : null;
   const validTargetDate = targetDateParam && isDateOnly(targetDateParam) ? targetDateParam : null;
   const [anchor, setAnchor] = useState(() => (validTargetDate ? parseDate(validTargetDate) : new Date()));
   const [dayOpen, setDayOpen] = useState<string | null>(() => (isCreating ? null : validTargetDate));
+  const [focusEventId, setFocusEventId] = useState<string | null>(eventIdParam);
   const [consumedDate, setConsumedDate] = useState<string | null>(validTargetDate);
+  const [consumedEventId, setConsumedEventId] = useState<string | null>(eventIdParam);
   if (validTargetDate && consumedDate !== validTargetDate) {
     setConsumedDate(validTargetDate);
     setAnchor(parseDate(validTargetDate));
     if (!isCreating) setDayOpen(validTargetDate);
+  }
+  if (eventIdParam && consumedEventId !== eventIdParam) {
+    setConsumedEventId(eventIdParam);
+    setFocusEventId(eventIdParam);
   }
   const [form, setForm] = useState<{ key?: number; editing: CalendarEntry | null; date?: string; title?: string; time?: string } | null>(null);
   useCreateIntent((_kind, search) => {
@@ -206,11 +201,12 @@ export function CalendarPage() {
     }));
   }, CALENDAR_CREATE_KEYS);
   useEffect(() => {
-    if (!params.has('date')) return;
+    if (isCreating || (!params.has('date') && !params.has('eventId'))) return;
     const next = new URLSearchParams(params);
     next.delete('date');
+    next.delete('eventId');
     setParams(next, { replace: true });
-  }, [params, setParams]);
+  }, [isCreating, params, setParams]);
   const [deleting, setDeleting] = useState<CalendarEntry | null>(null);
 
   // 每种视图要的区间不一样：月看六周、周看七天、流看往后一个月
@@ -340,7 +336,7 @@ export function CalendarPage() {
       </Panel>
 
       {dayOpen ? (
-        <Dialog title={fullDate(dayOpen)} onClose={() => setDayOpen(null)} maxWidth={520} place="center">
+        <Dialog title={fullCalendarDate(dayOpen)} onClose={() => setDayOpen(null)} maxWidth={520} place="center">
           {entries.isError && entries.data === undefined ? (
             <QueryFailure onRetry={() => void entries.refetch()} />
           ) : dayRows.length ? (
@@ -349,6 +345,7 @@ export function CalendarPage() {
                 <EntryRow
                   key={entry.id}
                   entry={entry}
+                  highlighted={entry.module === 'calendar' && entry.sourceId === focusEventId}
                   onEdit={() => {
                     setDayOpen(null);
                     setForm({ editing: entry });

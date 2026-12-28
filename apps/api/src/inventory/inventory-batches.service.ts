@@ -9,6 +9,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
+import { recordActivity } from '../activities/activity-log';
 import { Household, InventoryBatch, InventoryBatchMovement, InventoryItem } from '../entities';
 import { householdToday } from '@family/shared';
 import { PluginFacadeRegistry, toPluginTransaction } from '../system/plugin-facades.registry';
@@ -181,6 +182,13 @@ export class InventoryBatchesService {
           idempotencyKey: `batch-registration:${idempotencyKey}`,
         }),
       );
+      await recordActivity(manager, user, {
+        module: 'inventory',
+        action: 'inventory_batch_created',
+        summary: `${user.name} 为「${item.name}」登记了批次（${input.quantity} ${item.unit}）`,
+        targetPath: '/house/inventory',
+        metadata: { batchId: batch.id, inventoryItemId: item.id },
+      });
       return batch.id;
     });
     return this.get(id, user.householdId);

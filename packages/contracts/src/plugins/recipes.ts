@@ -26,11 +26,6 @@ export const recipesManifest = {
   queries: [
     { id: 'recipes.search', label: '搜家里的菜谱', server: 'recipes.search', toolName: 'search_recipes' },
   ],
-  usage: {
-    label: '菜谱',
-    activityModules: ['recipe'],
-    tables: [{ label: '菜谱', table: 'dishes', memberColumn: 'createdBy', createdColumn: 'createdAt', createdTz: false }],
-    uncounted: ['菜谱做法：dish_recipe_variants 没有创建人列，未计入'],
-  },
+  usage: { label: '菜谱', activityModules: ['recipe'] },
   capabilities: [{ key: 'manage_recipes', roles: ['owner', 'admin', 'member'] }],
 } as const satisfies PluginManifest;

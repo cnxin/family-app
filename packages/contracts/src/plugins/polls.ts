@@ -45,17 +45,7 @@ export const pollsManifest = {
   usage: {
     label: '投票',
     activityModules: ['poll'],
-    tables: [
-      {
-        label: '投票',
-        table: 'polls',
-        memberColumn: 'createdById',
-        createdColumn: 'createdAt',
-        where: `"sourceModule" IS DISTINCT FROM 'media'`,
-        note: '观影投票除外，已在流水',
-      },
-      { label: '投票（投票人）', table: 'poll_votes', memberColumn: 'memberId', createdColumn: 'createdAt' },
-    ],
+    uncounted: ['访客在公开邀请页投的选片票（guest_poll_votes）没有家庭成员身份，不进成员流水'],
   },
   queries: [{ id: 'polls.list', label: '家里的投票', server: 'polls.list', toolName: 'get_polls' }],
   notifications: [{ key: 'poll', label: '投票', icon: '🗳' }],
