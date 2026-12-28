@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
+import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
 import {
   CalendarEvent,
@@ -20,64 +21,9 @@ import {
 import { PluginFacadeRegistry } from '../system/plugin-facades.registry';
 import type { CreateCalendarEventBody, UpdateCalendarEventBody } from '@family/contracts';
 import { addDays, householdToday, parseDateOnly, startOfHouseholdDay } from '@family/shared';
+import { MEAL_LABELS, MEAL_ORDER, normalizeEventInput } from './calendar.helpers';
 
-interface NormalizedCalendarEventInput {
-  date: string;
-  startsAt: Date | null;
-  endsAt: Date | null;
-  title: string;
-  note: string | null;
-}
-
-const MEAL_LABELS: Record<MealType, string> = {
-  breakfast: '早餐',
-  lunch: '午餐',
-  dinner: '晚餐',
-};
-
-const MEAL_ORDER: Record<MealType, number> = {
-  breakfast: 0,
-  lunch: 1,
-  dinner: 2,
-};
-
-export function normalizeEventInput(
-  input: CreateCalendarEventBody | UpdateCalendarEventBody,
-  current?: CalendarEvent,
-): NormalizedCalendarEventInput {
-  const date = input.date ?? current?.date;
-  const title = input.title ?? current?.title;
-  if (!date || !title?.trim()) {
-    throw new BadRequestException('日期和事件名称不能为空');
-  }
-  parseDateOnly(date, '事件日期');
-
-  const startsAtValue = Object.prototype.hasOwnProperty.call(input, 'startsAt')
-    ? input.startsAt
-    : current?.startsAt;
-  const endsAtValue = Object.prototype.hasOwnProperty.call(input, 'endsAt')
-    ? input.endsAt
-    : current?.endsAt;
-  const startsAt = startsAtValue ? new Date(startsAtValue) : null;
-  const endsAt = endsAtValue ? new Date(endsAtValue) : null;
-  if (endsAt && !startsAt) {
-    throw new BadRequestException('设置结束时间前需要先设置开始时间');
-  }
-  if (startsAt && endsAt && endsAt.getTime() <= startsAt.getTime()) {
-    throw new BadRequestException('结束时间必须晚于开始时间');
-  }
-
-  const noteValue = Object.prototype.hasOwnProperty.call(input, 'note')
-    ? input.note
-    : current?.note;
-  return {
-    date,
-    startsAt,
-    endsAt,
-    title: title.trim(),
-    note: noteValue?.trim() || null,
-  };
-}
+export { normalizeEventInput };
 
 @Injectable()
 export class CalendarService {
@@ -365,27 +311,55 @@ export class CalendarService {
   }
 
   create(dto: CreateCalendarEventBody, user: JwtUser) {
-    return this.events.save(
-      this.events.create({
-        ...normalizeEventInput(dto),
-        householdId: user.householdId,
-        createdById: user.memberId,
-      }),
-    );
+    const input = normalizeEventInput(dto);
+    return this.events.manager.transaction(async (manager) => {
+      const repo = manager.getRepository(CalendarEvent);
+      const saved = await repo.save(
+        repo.create({ ...input, householdId: user.householdId, createdById: user.memberId }),
+      );
+      await recordActivity(manager, user, {
+        module: 'calendar',
+        action: 'calendar_event_created',
+        summary: `${user.name} 添加了日程「${saved.title}」`,
+        detail: saved.date,
+        targetPath: `/schedule/calendar?date=${saved.date}&eventId=${saved.id}`,
+        metadata: { eventId: saved.id, date: saved.date },
+      });
+      return saved;
+    });
   }
 
   async update(id: string, dto: UpdateCalendarEventBody, user: JwtUser) {
     const event = await this.findOwnedEvent(id, user);
-    if (!Object.keys(dto).length) {
-      throw new BadRequestException('至少需要修改一个字段');
-    }
+    if (!Object.keys(dto).length) throw new BadRequestException('至少需要修改一个字段');
     Object.assign(event, normalizeEventInput(dto, event));
-    return this.events.save(event);
+    return this.events.manager.transaction(async (manager) => {
+      const saved = await manager.getRepository(CalendarEvent).save(event);
+      await recordActivity(manager, user, {
+        module: 'calendar',
+        action: 'calendar_event_updated',
+        summary: `${user.name} 更新了日程「${saved.title}」`,
+        detail: saved.date,
+        targetPath: `/schedule/calendar?date=${saved.date}&eventId=${saved.id}`,
+        metadata: { eventId: saved.id, date: saved.date },
+      });
+      return saved;
+    });
   }
 
   async remove(id: string, user: JwtUser) {
     const event = await this.findOwnedEvent(id, user);
-    await this.events.remove(event);
+    await this.events.manager.transaction(async (manager) => {
+      await manager.getRepository(CalendarEvent).remove(event);
+      await recordActivity(manager, user, {
+        module: 'calendar',
+        action: 'calendar_event_removed',
+        summary: `${user.name} 删除了日程「${event.title}」`,
+        detail: event.date,
+        targetPath: `/schedule/calendar?date=${event.date}`,
+        metadata: { eventId: id, date: event.date },
+      });
+    });
     return { id, removed: true as const };
   }
 

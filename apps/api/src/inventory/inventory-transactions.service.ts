@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
+import { recordActivity } from '../activities/activity-log';
 import { InventoryItem, InventoryTransaction } from '../entities';
 import { InventoryBatchMovementsService } from './inventory-batch-movements.service';
 import { roundQuantity, quantityString, assertQuantityRange } from './inventory-quantity';
@@ -289,6 +290,13 @@ export class InventoryTransactionsService {
           movementType: 'adjustment',
         });
       }
+      await recordActivity(manager, user, {
+        module: 'inventory',
+        action: 'inventory_transaction_reversed',
+        summary: `${user.name} 撤销了库存变动（${saved.length} 项）`,
+        targetPath: '/house/inventory',
+        metadata: { transactionId, count: saved.length },
+      });
       return { alreadyReversed: false, transactions: saved };
     });
   }

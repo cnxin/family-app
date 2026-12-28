@@ -1,7 +1,8 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
+import { EntityManager, IsNull, Not } from 'typeorm';
+import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
-import { Member, Notification, Poll, PollVoteMode } from '../entities';
+import { Member, Notification, Poll, PollOption, PollVoteMode } from '../entities';
 import { isHouseholdManager } from '@family/shared';
 import { type PollOptionInput } from '@family/contracts';
 
@@ -190,4 +191,27 @@ export async function notifyHousehold(
       }),
     ),
   );
+}
+
+/** 普通家庭投票写 poll 动态流水（观影投票由 media_poll_* 单独记在 media 下，避免重复）。 */
+export async function recordGeneralPollActivity(
+  manager: EntityManager,
+  poll: Poll,
+  user: JwtUser,
+  action: 'poll_created' | 'poll_updated' | 'poll_voted' | 'poll_closed' | 'poll_reopened' | 'poll_archived',
+  verb: string,
+  hasMediaCandidates?: boolean,
+) {
+  if (poll.sourceModule === 'media') return;
+  const mediaLinked =
+    hasMediaCandidates ??
+    (await manager.getRepository(PollOption).existsBy({ pollId: poll.id, mediaId: Not(IsNull()) }));
+  if (mediaLinked) return;
+  await recordActivity(manager, user, {
+    module: 'poll',
+    action,
+    summary: `${user.name} ${verb}「${poll.title}」`,
+    targetPath: action === 'poll_archived' ? '/schedule/polls' : `/schedule/polls?pollId=${poll.id}`,
+    metadata: { pollId: poll.id },
+  });
 }

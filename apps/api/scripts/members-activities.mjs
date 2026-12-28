@@ -171,6 +171,137 @@ assert(
   '活动记录按家庭范围返回不可变成员审计并校验查询范围',
 );
 
+const targetDate = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+const remindAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
+const stampSuffix = Date.now().toString(36);
+let createdReminderId = null;
+let createdEventId = null;
+let createdTaskId = null;
+let createdShopId = null;
+let createdInvId = null;
+let createdDishId = null;
+let createdPollId = null;
+
+try {
+  const calEvent = await request('/calendar-events', owner.accessToken, 'POST', {
+    date: targetDate,
+    title: `动态验收日程-${stampSuffix}`,
+  });
+  assert(calEvent.status === 201, '创建日历事件成功');
+  createdEventId = calEvent.body.data.id;
+
+  const task = await request('/tasks', owner.accessToken, 'POST', {
+    title: `动态验收家务-${stampSuffix}`,
+    startsOn: targetDate,
+  });
+  assert(task.status === 201, '创建任务成功');
+  createdTaskId = task.body.data.id;
+
+  const taskDone = await request(
+    `/tasks/${createdTaskId}/instances/${targetDate}`,
+    owner.accessToken,
+    'PATCH',
+    { status: 'done' },
+  );
+  assert(taskDone.status === 200, '完成当日任务实例成功');
+
+  const reminder = await request('/reminders', owner.accessToken, 'POST', {
+    sourceModule: 'calendar',
+    sourceId: createdEventId,
+    remindAt,
+    recipientIds: [dad.id],
+  });
+  assert(reminder.status === 201, '创建日程提醒成功');
+  createdReminderId = reminder.body.data.id;
+
+  const shopItem = await request('/shopping-items', owner.accessToken, 'POST', {
+    date: targetDate,
+    customName: `动态验收抽纸-${stampSuffix}`,
+    totalQty: 2,
+    unit: '提',
+  });
+  assert(shopItem.status === 201, '添加手动购物项成功');
+  createdShopId = shopItem.body.data.id;
+
+  const shopChecked = await request(
+    `/shopping-items/${createdShopId}`,
+    owner.accessToken,
+    'PATCH',
+    { checked: true },
+  );
+  assert(shopChecked.status === 200, '勾选购物项成功');
+
+  const invItem = await request('/inventory-items', owner.accessToken, 'POST', {
+    name: `动态验收洗手液-${stampSuffix}`,
+    category: '日用品',
+    quantity: 3,
+    unit: '瓶',
+    lowStockThreshold: 1,
+    restockQuantity: 2,
+  });
+  assert(invItem.status === 201, '创建库存项成功');
+  createdInvId = invItem.body.data.id;
+
+  const dish = await request('/dishes', owner.accessToken, 'POST', {
+    name: `动态验收番茄汤-${stampSuffix}`,
+    category: '汤',
+  });
+  assert(dish.status === 201, '创建菜品成功');
+  createdDishId = dish.body.data.id;
+
+  const poll = await request('/polls', owner.accessToken, 'POST', {
+    title: `动态验收周末出游-${stampSuffix}`,
+    options: [{ label: '植物园' }, { label: '博物馆' }],
+  });
+  assert(poll.status === 201, '发起常规投票成功');
+  createdPollId = poll.body.data.id;
+
+  const pollVoted = await request(`/polls/${createdPollId}/votes`, member.accessToken, 'POST', {
+    optionIds: [poll.body.data.options[0].id],
+  });
+  assert(pollVoted.status === 200 || pollVoted.status === 201, '参与常规投票成功');
+
+  const allActivities = await request('/activities?scope=all&limit=100', member.accessToken);
+  assert(allActivities.status === 200, '读取全部家庭动态成功');
+  const rows = allActivities.body.data;
+  const expectedEntries = [
+    ['calendar_event_created', 'calendar', `/schedule/calendar?date=${targetDate}&eventId=${createdEventId}`],
+    ['task_created', 'task', `/schedule/tasks?date=${targetDate}&taskId=${createdTaskId}`],
+    ['task_completed', 'task', `/schedule/tasks?date=${targetDate}&taskId=${createdTaskId}`],
+    ['reminder_created', 'reminder', '/schedule/reminders'],
+    ['shopping_item_added', 'shopping', `/house/shopping?date=${targetDate}`],
+    ['shopping_item_checked', 'shopping', `/house/shopping?date=${targetDate}`],
+    ['inventory_item_created', 'inventory', '/house/inventory'],
+    ['dish_created', 'recipe', `/eat/recipes?dish=${createdDishId}`],
+    ['poll_created', 'poll', `/schedule/polls?pollId=${createdPollId}`],
+    ['poll_voted', 'poll', `/schedule/polls?pollId=${createdPollId}`],
+  ];
+  for (const [expectedAction, expectedModule, expectedPath] of expectedEntries) {
+    const matched = rows.find(
+      (item) =>
+        item.action === expectedAction &&
+        item.module === expectedModule &&
+        item.targetPath === expectedPath,
+    );
+    assert(Boolean(matched), `家庭动态已记录 ${expectedModule}:${expectedAction} -> ${expectedPath}`);
+  }
+
+  const membersOnly = await request('/activities?scope=members&limit=100', member.accessToken);
+  assert(
+    membersOnly.status === 200 &&
+      membersOnly.body.data.every((item) => ['member', 'invitation'].includes(item.module)),
+    '成员范围筛选不会被新增的 7 个日常域流水污染',
+  );
+} finally {
+  if (createdReminderId) await request(`/reminders/${createdReminderId}`, owner.accessToken, 'DELETE');
+  if (createdEventId) await request(`/calendar-events/${createdEventId}`, owner.accessToken, 'DELETE');
+  if (createdTaskId) await request(`/tasks/${createdTaskId}`, owner.accessToken, 'DELETE');
+  if (createdShopId) await request(`/shopping-items/${createdShopId}`, owner.accessToken, 'DELETE');
+  if (createdInvId) await request(`/inventory-items/${createdInvId}`, owner.accessToken, 'DELETE');
+  if (createdDishId) await request(`/dishes/${createdDishId}`, owner.accessToken, 'DELETE');
+  if (createdPollId) await request(`/polls/${createdPollId}`, owner.accessToken, 'DELETE');
+}
+
 const fakeInvitationToken = 't'.repeat(32);
 const badAuthRequests = await Promise.all([
   request('/auth/setup/bootstrap', null, 'POST', {

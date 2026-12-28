@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
 import {
   Dish,
@@ -135,6 +136,13 @@ export class RecipesService {
       } else {
         await ensureAuthorSkill(variant, manager);
       }
+      await recordActivity(manager, user, {
+        module: 'recipe',
+        action: 'recipe_variant_created',
+        summary: `${user.name} 为「${dish.name}」新增了做法「${variant.name}」`,
+        targetPath: `/eat/recipes?dish=${dish.id}`,
+        metadata: { dishId: dish.id, variantId: variant.id },
+      });
       return this.loadVariant(variant.id, user, manager);
     });
   }
@@ -191,24 +199,38 @@ export class RecipesService {
       await variants.save(variant);
       await this.replaceContent(variant, dto, user.householdId, manager);
       if (variant.isDefault) await syncLegacyDefault(variant, manager);
+      await recordActivity(manager, user, {
+        module: 'recipe',
+        action: 'recipe_variant_updated',
+        summary: `${user.name} 更新了做法「${variant.name}」`,
+        targetPath: `/eat/recipes?dish=${variant.dishId}`,
+        metadata: { dishId: variant.dishId, variantId: variant.id },
+      });
       return this.loadVariant(variant.id, user, manager);
     });
   }
 
   async archiveVariant(id: string, user: JwtUser) {
-    const variant = await this.variants.findOneBy({
-      id,
-      householdId: user.householdId,
+    await this.dataSource.transaction(async (manager) => {
+      const variants = manager.getRepository(DishRecipeVariant);
+      const variant = await variants.findOneBy({ id, householdId: user.householdId });
+      if (!variant || variant.isArchived) throw new NotFoundException('做法不存在');
+      assertVariantManageable(variant, user);
+      if (variant.isDefault) throw new ConflictException('家庭默认做法不能归档');
+      variant.isArchived = true;
+      await variants.save(variant);
+      await manager.getRepository(MemberDishSkill).update(
+        { householdId: user.householdId, preferredRecipeId: variant.id },
+        { preferredRecipeId: null },
+      );
+      await recordActivity(manager, user, {
+        module: 'recipe',
+        action: 'recipe_variant_archived',
+        summary: `${user.name} 归档了做法「${variant.name}」`,
+        targetPath: `/eat/recipes?dish=${variant.dishId}`,
+        metadata: { dishId: variant.dishId, variantId: variant.id },
+      });
     });
-    if (!variant || variant.isArchived) throw new NotFoundException('做法不存在');
-    assertVariantManageable(variant, user);
-    if (variant.isDefault) throw new ConflictException('家庭默认做法不能归档');
-    variant.isArchived = true;
-    await this.variants.save(variant);
-    await this.skills.update(
-      { householdId: user.householdId, preferredRecipeId: variant.id },
-      { preferredRecipeId: null },
-    );
     return { id, archived: true as const };
   }
 

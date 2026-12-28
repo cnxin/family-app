@@ -142,9 +142,18 @@ export function NotificationsPage() {
   const manager = session?.member.role !== 'member';
   const [params, setParams] = useSearchParams();
   const requested = params.get('view');
-  const [view, setView] = useState<View>(
-    requested === 'channels' || requested === 'deliveries' ? requested : 'inbox',
-  );
+  const mappedView: View | null =
+    requested === 'channels' || requested === 'settings'
+      ? 'channels'
+      : requested === 'deliveries'
+        ? 'deliveries'
+        : null;
+  const [view, setView] = useState<View>(() => mappedView ?? 'inbox');
+  const [consumedView, setConsumedView] = useState<View | null>(mappedView);
+  if (mappedView && consumedView !== mappedView) {
+    setConsumedView(mappedView);
+    setView(mappedView);
+  }
   useEffect(() => {
     if (!params.has('view')) return;
     const next = new URLSearchParams(params);

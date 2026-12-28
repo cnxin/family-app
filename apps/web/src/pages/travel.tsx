@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useCreateIntent } from '../lib/create-intent';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { TravelPlan } from '@family/contracts';
@@ -18,8 +18,14 @@ const NO_PLANS: TravelPlan[] = [];
 
 export function TravelPage() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const [view, setView] = useState<View>('plans');
+  const [params, setParams] = useSearchParams();
+  const viewParam = params.get('view') === 'templates' ? 'templates' : null;
+  const [view, setView] = useState<View>(() => viewParam ?? 'plans');
+  const [consumedView, setConsumedView] = useState<string | null>(viewParam);
+  if (viewParam && consumedView !== viewParam) {
+    setConsumedView(viewParam);
+    setView('templates');
+  }
   const [status, setStatus] = useState<Status>('active');
   const [composing, setComposing] = useState(false);
   const [composingTemplate, setComposingTemplate] = useState(false);
@@ -28,11 +34,18 @@ export function TravelPage() {
   const list = useTravelPlans(status);
   const rows = list.data ?? NO_PLANS;
 
-  // 日历和活动流给的是 /travel?planId=…，搬过来直接转到详情页
+  // 日历和活动流给的是 /travel?planId=…，搬过来直接转到详情页；?view=templates 打开打包模板分段后清参
   const wanted = params.get('planId');
-  if (wanted) {
-    navigate(`/life/travel/${wanted}`, { replace: true });
-  }
+  useEffect(() => {
+    if (wanted) {
+      navigate(`/life/travel/${wanted}`, { replace: true });
+      return;
+    }
+    if (!params.has('view')) return;
+    const next = new URLSearchParams(params);
+    next.delete('view');
+    setParams(next, { replace: true });
+  }, [navigate, params, setParams, wanted]);
 
   return (
     <Page

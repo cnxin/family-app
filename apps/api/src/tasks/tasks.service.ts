@@ -16,6 +16,7 @@ import {
   Repository,
 } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
+import { recordActivity } from '../activities/activity-log';
 import {
   HouseholdTask,
   HouseholdTaskInstance,
@@ -152,6 +153,15 @@ export class TasksService {
         }),
       );
     }
+    await recordActivity(manager, user, {
+      module: 'task',
+      action: 'task_created',
+      summary: `${user.name} 新建了任务「${task.title}」`,
+      detail: task.startsOn,
+      subjectMemberId: assignee?.id ?? null,
+      targetPath: `/schedule/tasks?date=${task.startsOn}&taskId=${task.id}`,
+      metadata: { taskId: task.id, startsOn: task.startsOn },
+    });
     return task.id;
   }
 
@@ -245,19 +255,36 @@ export class TasksService {
           }),
         );
       }
+      await recordActivity(manager, user, {
+        module: 'task',
+        action: task.isArchived ? 'task_archived' : 'task_updated',
+        summary: `${user.name} ${task.isArchived ? '归档' : '更新'}了任务「${task.title}」`,
+        subjectMemberId: assignee?.id ?? null,
+        targetPath: task.isArchived
+          ? '/schedule/tasks'
+          : `/schedule/tasks?date=${task.startsOn}&taskId=${task.id}`,
+        metadata: { taskId: task.id },
+      });
     });
     return this.findTask(id, user.householdId);
   }
 
   async archive(id: string, user: JwtUser) {
-    const task = await this.tasks.findOneBy({
-      id,
-      householdId: user.householdId,
+    await this.dataSource.transaction(async (manager) => {
+      const repo = manager.getRepository(HouseholdTask);
+      const task = await repo.findOneBy({ id, householdId: user.householdId });
+      if (!task) throw new NotFoundException('家庭任务不存在');
+      this.assertTaskManageable(task, user);
+      task.isArchived = true;
+      await repo.save(task);
+      await recordActivity(manager, user, {
+        module: 'task',
+        action: 'task_archived',
+        summary: `${user.name} 归档了任务「${task.title}」`,
+        targetPath: '/schedule/tasks',
+        metadata: { taskId: task.id },
+      });
     });
-    if (!task) throw new NotFoundException('家庭任务不存在');
-    this.assertTaskManageable(task, user);
-    task.isArchived = true;
-    await this.tasks.save(task);
     return { id, archived: true as const };
   }
 

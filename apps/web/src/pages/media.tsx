@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { HouseholdMedia } from '@family/contracts';
 import {
   MEDIA_CONNECTOR_STATE_LABELS,
@@ -38,6 +40,13 @@ function Tile({ label, value, icon, tint }: { label: string; value: number; icon
 }
 
 export function MediaPage() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const mediaId = params.get('mediaId')?.trim();
+  useEffect(() => {
+    if (!mediaId) return;
+    navigate(`/life/media/watchlist?mediaId=${encodeURIComponent(mediaId)}`, { replace: true });
+  }, [mediaId, navigate]);
   const { session } = useAuth();
   const canManage = session?.member.role !== 'member';
 

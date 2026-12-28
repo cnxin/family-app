@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { JwtUser } from '../auth/jwt.guard';
+import { recordActivity } from '../activities/activity-log';
 import {
   Ingredient,
   InventoryBatch,
@@ -110,6 +111,13 @@ export class InventoryService {
             }),
           );
         }
+        await recordActivity(manager, user, {
+          module: 'inventory',
+          action: 'inventory_item_created',
+          summary: `${user.name} 新增了库存物品「${item.name}」`,
+          targetPath: '/house/inventory',
+          metadata: { inventoryItemId: item.id },
+        });
         return item.id;
       });
       return this.reload(id, user.householdId);
@@ -242,6 +250,15 @@ export class InventoryService {
             });
           }
         }
+        await recordActivity(manager, user, {
+          module: 'inventory',
+          action: quantityChanged ? 'inventory_quantity_adjusted' : 'inventory_item_updated',
+          summary: quantityChanged
+            ? `${user.name} 调整了「${item.name}」库存至 ${quantityAfter} ${item.unit}`
+            : `${user.name} 更新了库存物品「${item.name}」`,
+          targetPath: '/house/inventory',
+          metadata: { inventoryItemId: item.id },
+        });
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -258,7 +275,7 @@ export class InventoryService {
     return saved;
   }
 
-  async remove(id: string, householdId: string) {
+  async remove(id: string, householdId: string, user?: JwtUser) {
     if (
       await this.dataSource
         .getRepository(MaintenanceConsumable)
@@ -279,8 +296,21 @@ export class InventoryService {
     if (await this.batches.existsBy({ inventoryItemId: id, householdId })) {
       throw new ConflictException('已有食品批次的库存项不能删除');
     }
-    const result = await this.items.delete({ id, householdId });
-    if (!result.affected) throw new NotFoundException('库存项不存在');
+    await this.dataSource.transaction(async (manager) => {
+      const repo = manager.getRepository(InventoryItem);
+      const item = await repo.findOneBy({ id, householdId });
+      if (!item) throw new NotFoundException('库存项不存在');
+      await repo.delete({ id, householdId });
+      if (user) {
+        await recordActivity(manager, user, {
+          module: 'inventory',
+          action: 'inventory_item_removed',
+          summary: `${user.name} 删除了库存物品「${item.name}」`,
+          targetPath: '/house/inventory',
+          metadata: { inventoryItemId: id },
+        });
+      }
+    });
     return { id, removed: true };
   }
 }

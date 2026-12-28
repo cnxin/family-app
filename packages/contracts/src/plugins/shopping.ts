@@ -41,10 +41,6 @@ export const shoppingManifest = {
   queries: [
     { id: 'shopping.list', label: '购物清单里有什么', server: 'shopping.list' },
   ],
-  usage: {
-    label: '购物',
-    activityModules: ['shopping'],
-    uncounted: ['购物：shopping_items 没有创建时间和创建人列，无法按成员计数'],
-  },
+  usage: { label: '购物', activityModules: ['shopping'] },
   capabilities: [{ key: 'manage_shopping', roles: ['owner', 'admin', 'member'] }],
 } as const satisfies PluginManifest;

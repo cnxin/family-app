@@ -1,8 +1,37 @@
 import { useMemo } from 'react';
 import type { CalendarEntry } from '@family/contracts';
-import { calendarDays, toDateStr } from './calendar-month';
+import { calendarDays, parseDate, toDateStr } from './calendar-month';
 import { NavIcon } from './nav-icon';
 import { EmptyState } from './ui';
+
+export function fullCalendarDate(value: string) {
+  return new Intl.DateTimeFormat('zh-CN', {
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long',
+  }).format(parseDate(value));
+}
+
+function eventTime(entry: CalendarEntry) {
+  if (!entry.startsAt) return '全天';
+  const format = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  const start = format.format(new Date(entry.startsAt));
+  return entry.endsAt ? `${start} - ${format.format(new Date(entry.endsAt))}` : start;
+}
+
+/** 右侧那行小字：每类来源最该先看到的一句，照旧客户端 ScheduleRow 的分法。 */
+export function calendarEntryMeta(entry: CalendarEntry) {
+  const meta = entry.metadata;
+  switch (entry.module) {
+    case 'menu': return entry.summary ?? '';
+    case 'task': return entry.status === 'done' ? '已完成' : entry.status === 'skipped' ? '已跳过' : (meta.assigneeName ?? '待认领');
+    case 'media': return entry.status === 'completed' ? '已看完' : entry.status === 'watching' ? '观看中' : '观影安排';
+    case 'guest': return `${meta.guestCount ?? 0} 位访客`;
+    case 'maintenance': return `每 ${meta.frequencyDays ?? '-'} 天`;
+    case 'travel': return `${meta.completedItems ?? 0}/${meta.totalItems ?? 0} 项`;
+    default: return eventTime(entry);
+  }
+}
 
 export const MODULE_TONE: Record<CalendarEntry['module'], string> = {
   menu: 'bg-warm',
