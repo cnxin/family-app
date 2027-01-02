@@ -45,6 +45,7 @@ export function EntityControl({
   const pending = commands.isPending(entityId);
   switch (control.kind) {
     case 'toggle':
+    case 'light':
       return (
         <Switch
           label={name}

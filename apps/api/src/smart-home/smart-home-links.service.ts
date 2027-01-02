@@ -31,6 +31,8 @@ const VALUE_LINK_ACTIONS = new Set<SmartHomeAction>([
   'set_temperature',
   'set_position',
   'clean_area',
+  'set_brightness',
+  'set_color_temp',
 ]);
 
 function pollMs() {
@@ -180,6 +182,18 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
     if (action === 'set_position') {
       if (typeof val !== 'number' || !Number.isFinite(val) || val < 0 || val > 100) {
         throw new BadRequestException('开合位置需在 0 到 100% 之间');
+      }
+      return;
+    }
+    if (action === 'set_brightness') {
+      if (typeof val !== 'number' || !Number.isInteger(val) || val < 0 || val > 100) {
+        throw new BadRequestException('灯光亮度需在 0 到 100% 之间');
+      }
+      return;
+    }
+    if (action === 'set_color_temp') {
+      if (typeof val !== 'number' || !Number.isInteger(val) || val < 1500 || val > 10000) {
+        throw new BadRequestException('灯光色温需在 1500K 到 10000K 之间');
       }
       return;
     }

@@ -56,7 +56,7 @@ export const proposeSmartHomeCommandTool = (deps: AgentToolDeps) =>
   defineTool({
     name: 'propose_smart_home_command',
     description:
-      '为家庭白名单智能家居设备或场景创建一条待成员确认的控制提案（如开关空调/灯、设定温度 set_temperature、调节窗帘位置 set_position、扫地机启停/回充/分区清扫 clean_area、执行场景 activate）。本工具不会直接操控硬件，成员确认后才真正发往 Home Assistant；必须单独调用并独立确认，不能放进 propose_plan。调用前请先用 get_device_status 获取准确的 deviceId 与 availableActions。',
+      '为家庭白名单智能家居设备或场景创建一条待成员确认的控制提案（如开关空调/灯、设定温度 set_temperature、调节灯光亮度 set_brightness 或色温 set_color_temp、调节窗帘位置 set_position、扫地机启停/回充/分区清扫 clean_area、执行场景 activate）。本工具不会直接操控硬件，成员确认后才真正发往 Home Assistant；必须单独调用并独立确认，不能放进 propose_plan。调用前请先用 get_device_status 获取准确的 deviceId 与 availableActions。',
     kind: 'propose',
     schema: z.object({
       deviceId: z.string().uuid(),

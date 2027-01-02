@@ -25,6 +25,8 @@ export const UNAVAILABLE_STATE: SmartHomeEntityState = {
   fanMode: null,
   swingMode: null,
   humidity: null,
+  brightness: null,
+  colorTempKelvin: null,
 };
 
 export function presentSmartHomeDevice(row: SmartHomeDevice): SmartHomeDeviceView {

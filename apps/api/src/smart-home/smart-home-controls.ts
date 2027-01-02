@@ -16,6 +16,9 @@ import type { HomeAssistantEntityRegistryEntry } from './home-assistant.ws';
 const COVER = { OPEN: 1, CLOSE: 2, SET_POSITION: 4, STOP: 8 };
 const VACUUM = { PAUSE: 4, RETURN_HOME: 16, FAN_SPEED: 32, START: 8192, CLEAN_AREA: 16384 };
 const CLIMATE = { FAN_MODE: 8, SWING_MODE: 32 };
+const DIMMABLE_LIGHT_MODES = new Set([
+  'brightness', 'color_temp', 'hs', 'rgb', 'rgbw', 'rgbww', 'xy', 'white',
+]);
 
 /** 常见原始值的中文（HA 翻译里没有时兜底）。 */
 const WORDS: Record<string, string> = {
@@ -81,9 +84,40 @@ export function describeEntity(domain: string, context: DescribeContext): SmartH
   const platform = registry?.platform ?? '';
   const key = registry?.translation_key ?? '';
   switch (domain) {
+    case 'light': {
+      const modes = strings(attributes.supported_color_modes);
+      const brightness =
+        Boolean(modes?.some((mode) => DIMMABLE_LIGHT_MODES.has(mode))) ||
+        typeof attributes.brightness === 'number';
+      const hasColorTemp =
+        Boolean(modes?.includes('color_temp')) ||
+        typeof attributes.color_temp_kelvin === 'number' ||
+        typeof attributes.color_temp === 'number';
+      if (!brightness && !hasColorTemp) return { kind: 'toggle' };
+      const minKelvin = Math.round(
+        numberOr(
+          attributes.min_color_temp_kelvin,
+          typeof attributes.max_mireds === 'number' && attributes.max_mireds > 0
+            ? 1_000_000 / attributes.max_mireds
+            : 2700,
+        ),
+      );
+      const maxKelvin = Math.round(
+        numberOr(
+          attributes.max_color_temp_kelvin,
+          typeof attributes.min_mireds === 'number' && attributes.min_mireds > 0
+            ? 1_000_000 / attributes.min_mireds
+            : 6500,
+        ),
+      );
+      return {
+        kind: 'light',
+        brightness,
+        colorTemp: hasColorTemp && maxKelvin > minKelvin ? { minKelvin, maxKelvin } : null,
+      };
+    }
     case 'switch':
     case 'input_boolean':
-    case 'light':
     case 'fan':
     case 'humidifier':
       return { kind: 'toggle' };
@@ -179,7 +213,7 @@ const DOMAIN_ACTIONS: Record<string, readonly SmartHomeAction[]> = {
   ],
   switch: ['turn_on', 'turn_off'],
   input_boolean: ['turn_on', 'turn_off'],
-  light: ['turn_on', 'turn_off'],
+  light: ['turn_on', 'turn_off', 'set_brightness', 'set_color_temp'],
   fan: ['turn_on', 'turn_off'],
   humidifier: ['turn_on', 'turn_off'],
   scene: ['activate'],
@@ -251,6 +285,26 @@ export function planCommand(
     case 'toggle':
       if (action === 'turn_on' || action === 'turn_off') return plan(domain, action);
       throw wrong();
+    case 'light': {
+      if (action === 'turn_on' || action === 'turn_off') return plan(domain, action);
+      if (action === 'set_brightness') {
+        if (!control.brightness) throw wrong();
+        if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 100) {
+          throw new SmartHomeControlError(400, '亮度要是 0 ~ 100 的整数');
+        }
+        if (value === 0) return plan(domain, 'turn_off', {}, '0%');
+        return plan(domain, 'turn_on', { brightness_pct: value }, `${value}%`);
+      }
+      if (action === 'set_color_temp') {
+        if (!control.colorTemp) throw wrong();
+        const { minKelvin, maxKelvin } = control.colorTemp;
+        if (typeof value !== 'number' || !Number.isInteger(value) || value < minKelvin || value > maxKelvin) {
+          throw new SmartHomeControlError(400, `色温要在 ${minKelvin}K ~ ${maxKelvin}K 之间`);
+        }
+        return plan(domain, 'turn_on', { color_temp_kelvin: value }, `${value}K`);
+      }
+      throw wrong();
+    }
     case 'button':
       if (action === 'press') return plan(domain, 'press');
       throw wrong();

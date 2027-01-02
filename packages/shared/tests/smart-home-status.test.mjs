@@ -105,3 +105,11 @@ test('isPercentEntity：单位 % 或名字带「百分比」', () => {
   assert.equal(isPercentEntity({ name: '电量', state: state('50', { unit: '%' }) }), true);
   assert.equal(isPercentEntity({ name: '出水TDS', state: state('8', { unit: 'ppm' }) }), false);
 });
+
+test('灯光亮度与色温状态展示：卡片带亮度百分比，详情头部附加色温', () => {
+  const lit = state('on', { brightness: 75, colorTempKelvin: 4000 });
+  assert.equal(smartHomeStateLine('light', lit).detail, '75% · 4000K');
+  assert.equal(deviceStatusLine(device('light', 'light', lit)).text, '开着 · 75%');
+  assert.equal(deviceStatusLine(device('light', 'light', lit), { long: true }).text, '开着 · 75% · 4000K');
+  assert.equal(deviceStatusLine(device('light', 'light', state('off', { brightness: 75 }))).text, '已关');
+});

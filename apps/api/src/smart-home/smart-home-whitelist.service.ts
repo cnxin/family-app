@@ -59,11 +59,16 @@ export class SmartHomeWhitelistService {
       if (draft.haDeviceId && (await repository.findOne({ where: { householdId, haDeviceId: draft.haDeviceId } }))) {
         throw new ConflictException('这台设备已经在白名单里了');
       }
+      const maxRow = await repository
+        .createQueryBuilder('device')
+        .select('COALESCE(MAX(device.sortOrder), -1)', 'maxOrder')
+        .where('device.householdId = :householdId', { householdId })
+        .getRawOne<{ maxOrder: number | string }>();
       const row = repository.create({
         householdId,
         ...draft,
         mergeState: 'ok',
-        sortOrder: await repository.count({ where: { householdId } }),
+        sortOrder: Number(maxRow?.maxOrder ?? -1) + 1,
       });
       const result = await repository.save(row);
       await recordActivity(manager, user, {

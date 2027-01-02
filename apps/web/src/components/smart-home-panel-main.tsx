@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import type { SmartHomeControl, SmartHomeDomain, SmartHomePanel, SmartHomePanelEntity } from '@family/contracts';
+import type { SmartHomeControl, SmartHomeDomain, SmartHomePanel } from '@family/contracts';
 import { isPercentEntity, smartHomeStateLine } from '@family/shared';
 import { percentLabel } from '../lib/smart-home-copy';
-import { useSmartHomeHistory } from '../lib/queries';
 import { choiceLayout } from '../lib/smart-home-controls';
 import type { PendingCommands } from '../lib/use-pending-commands';
 import { EntityRow } from './smart-home-entity-control';
+import { FeaturedTrendRow, LightPanel, Sparkline } from './smart-home-panel-light';
 import { ChoiceGroup } from './ui/choice';
 import { Slider } from './ui/slider';
 import { Stepper } from './ui/stepper';
@@ -259,6 +259,11 @@ function ClimatePanel({ panel, commands, control }: MainProps & { control: Of<'c
           {state?.humidity != null ? <Chip value={`${trim(state.humidity)}%`} label="湿度" /> : null}
         </div>
       ) : null}
+      {state?.currentTemperature != null ? (
+        <Block title="室内温度 · 最近 24 小时" aside={`现在 ${trim(state.currentTemperature)}°C`}>
+          <Sparkline deviceId={panel.device.id} entityId={entityId} unitFallback="°C" />
+        </Block>
+      ) : null}
     </>
   );
 }
@@ -272,33 +277,6 @@ function Chip({ value, label, warn = false }: { value: string; label: string; wa
   );
 }
 
-function Sparkline({ deviceId, entity }: { deviceId: string; entity: SmartHomePanelEntity }) {
-  const history = useSmartHomeHistory(deviceId, entity.entityId);
-  const points = history.data?.points ?? [];
-  if (points.length < 2) return null;
-  const values = points.map((point) => point.value);
-  const low = Math.min(...values);
-  const high = Math.max(...values);
-  const span = high - low || 1;
-  const path = values
-    .map((value, index) => `${((index / (values.length - 1)) * 100).toFixed(2)},${(36 - ((value - low) / span) * 32).toFixed(2)}`)
-    .join(' ');
-  return (
-    <figure className="flex flex-col gap-1">
-      <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="h-12 w-full text-accent" aria-label="最近 24 小时">
-        <polyline points={path} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <figcaption className="flex justify-between text-[11.5px] text-ink-soft">
-        <span>昨天这时</span>
-        <span>
-          最低 {low} · 最高 {high}
-        </span>
-        <span>现在</span>
-      </figcaption>
-    </figure>
-  );
-}
-
 /** 主实体那一块。没有控件（只读、没权限、断开）时按类型给只读显示。 */
 export function PrimaryPanel(props: MainProps) {
   const { panel, commands, timeZone } = props;
@@ -307,6 +285,7 @@ export function PrimaryPanel(props: MainProps) {
   if (control?.kind === 'vacuum') return <VacuumPanel {...props} control={control} />;
   if (control?.kind === 'cover') return <CoverPanel {...props} control={control} />;
   if (control?.kind === 'climate') return <ClimatePanel {...props} control={control} />;
+  if (control?.kind === 'light') return <LightPanel panel={panel} commands={commands} control={control} />;
   if (control) {
     return (
       <ul className="rounded-[14px] border border-border">
@@ -319,7 +298,7 @@ export function PrimaryPanel(props: MainProps) {
     return (
       // 数值本身头部已经写了，这里只放它最近 24 小时的走势
       <Block title={`${primary.name} · 最近 24 小时`} aside={smartHomeStateLine(primary.domain as SmartHomeDomain, primary.state, timeZone).text}>
-        <Sparkline deviceId={panel.device.id} entity={primary} />
+        <Sparkline deviceId={panel.device.id} entityId={primary.entityId} unitFallback={primary.state?.unit ?? null} />
       </Block>
     );
   }
@@ -363,7 +342,13 @@ export function FeaturedSection({ panel, commands, timeZone }: MainProps) {
       {leftover.length ? (
         <ul className="rounded-[14px] border border-border">
           {leftover.map((entity) => (
-            <EntityRow key={entity.entityId} entity={entity} commands={commands} timeZone={timeZone} />
+            <FeaturedTrendRow
+              key={entity.entityId}
+              deviceId={panel.device.id}
+              entity={entity}
+              commands={commands}
+              timeZone={timeZone}
+            />
           ))}
         </ul>
       ) : null}

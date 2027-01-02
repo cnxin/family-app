@@ -39,6 +39,8 @@ export function primaryButton(primaryDomain: string, state: SmartHomeEntityState
       if (value === 'opening' || value === 'closing') return { action: 'stop', label: '停' };
       return value === 'closed' ? { action: 'open', label: '打开' } : { action: 'close', label: '关上' };
     case 'switch':
+    case 'light':
+    case 'fan':
     case 'climate':
       return value === 'off' ? { action: 'turn_on', label: '打开' } : { action: 'turn_off', label: '关掉' };
     default:

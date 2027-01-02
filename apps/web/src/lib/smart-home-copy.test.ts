@@ -125,6 +125,8 @@ describe('primaryButton', () => {
     expect(primaryButton('cover', state('closing'))?.label).toBe('停');
     expect(primaryButton('climate', state('cool'))?.label).toBe('关掉');
     expect(primaryButton('switch', state('off'))?.label).toBe('打开');
+    expect(primaryButton('light', state('off'))).toEqual({ action: 'turn_on', label: '打开' });
+    expect(primaryButton('fan', state('on'))).toEqual({ action: 'turn_off', label: '关掉' });
     expect(primaryButton('sensor', state('12'))).toBeNull();
     expect(primaryButton('switch', state('unavailable'))).toBeNull();
   });

@@ -51,6 +51,8 @@ const VALUE_REQUIRED_ACTIONS = new Set<SmartHomeAction>([
   'clean_area',
   'select_option',
   'set_value',
+  'set_brightness',
+  'set_color_temp',
 ]);
 
 function validateProposalValue(
@@ -69,6 +71,18 @@ function validateProposalValue(
   if (action === 'set_position') {
     if (typeof value !== 'number' || value < 0 || value > 100) {
       throw new BadRequestException('窗帘开合位置需在 0 到 100 之间');
+    }
+    return;
+  }
+  if (action === 'set_brightness') {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 100) {
+      throw new BadRequestException('灯光亮度需在 0 到 100 之间');
+    }
+    return;
+  }
+  if (action === 'set_color_temp') {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1500 || value > 10000) {
+      throw new BadRequestException('灯光色温需在 1500K 到 10000K 之间');
     }
     return;
   }

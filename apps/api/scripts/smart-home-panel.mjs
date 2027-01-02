@@ -312,6 +312,89 @@ try {
   );
   await ha.start();
 
+  console.log('9. 灯光调光调色温、空调室内温度 24h 曲线与联动调光');
+  ha.devices = [
+    ...ha.devices,
+    { id: 'dev_ceiling_light', name: '客厅吸顶灯', name_by_user: null, area_id: 'living_room', manufacturer: 'Yeelight', model: 'ceiling1' },
+  ];
+  ha.entityRegistry = [
+    ...ha.entityRegistry,
+    { entity_id: 'light.living_room_ceiling', device_id: 'dev_ceiling_light', area_id: 'living_room', entity_category: null, disabled_by: null, hidden_by: null },
+  ];
+  ha.states = [
+    ...ha.states,
+    {
+      entity_id: 'light.living_room_ceiling',
+      state: 'on',
+      attributes: {
+        friendly_name: '客厅吸顶灯',
+        supported_color_modes: ['color_temp'],
+        brightness: 204,
+        color_temp_kelvin: 4000,
+        min_color_temp_kelvin: 2700,
+        max_color_temp_kelvin: 6500,
+      },
+      last_changed: new Date().toISOString(),
+    },
+  ];
+  await wait(2_100);
+  await request('/smart-home/connector-settings', owner, 'PUT', { isEnabled: true });
+  const lightId = await add({ haDeviceId: 'dev_ceiling_light' });
+  await patch(lightId, { controllable: true, minRole: 'member' });
+  const lightPanel = (await panel(lightId, member)).body.data.primary;
+  assert(
+    lightPanel.control?.kind === 'light' &&
+      lightPanel.control.brightness === true &&
+      lightPanel.control.colorTemp?.minKelvin === 2700 &&
+      lightPanel.control.colorTemp?.maxKelvin === 6500 &&
+      lightPanel.state?.brightness === 80 &&
+      lightPanel.state?.colorTempKelvin === 4000,
+    '可调光色温吸顶灯：返回 light 控件描述及当前百分比亮度（80%）与色温（4000K）',
+  );
+  const setBri = await command(member, lightId, 'set_brightness', { value: 35 });
+  assert(
+    setBri.status === 201 && lastCall().domain === 'light' && lastCall().service === 'turn_on' && lastCall().data.brightness_pct === 35,
+    'set_brightness(35) → light.turn_on(brightness_pct=35)',
+  );
+  const setCt = await command(member, lightId, 'set_color_temp', { value: 3000 });
+  assert(
+    setCt.status === 201 && lastCall().domain === 'light' && lastCall().service === 'turn_on' && lastCall().data.color_temp_kelvin === 3000,
+    'set_color_temp(3000) → light.turn_on(color_temp_kelvin=3000)',
+  );
+  const badLight = await Promise.all([
+    command(member, lightId, 'set_brightness', { value: 120 }),
+    command(member, lightId, 'set_color_temp', { value: 2000 }),
+  ]);
+  assert(badLight.every((res) => res.status === 400), '越界亮度或越界色温均返回 400');
+
+  const acHistory = await request(`/smart-home/devices/${acId}/history?entityId=climate.bedroom_ac`, member);
+  assert(
+    acHistory.status === 200 && acHistory.body.data.unit === '°C' && acHistory.body.data.points.length === 3,
+    '空调主实体支持提取最近 24 小时室内温度曲线（单位 °C）',
+  );
+
+  const createdLink = await request('/smart-home/links', owner, 'POST', {
+    name: '观影调暗吸顶灯',
+    trigger: 'calendar_before',
+    keyword: '电影',
+    offsetMinutes: 15,
+    targetDeviceId: lightId,
+    action: 'set_brightness',
+    value: 25,
+  });
+  const editedLink = await request(`/smart-home/links/${createdLink.body.data.id}`, owner, 'PATCH', {
+    keyword: '观影夜',
+    value: 15,
+  });
+  assert(
+    createdLink.status === 201 &&
+      editedLink.status === 200 &&
+      editedLink.body.data.keyword === '观影夜' &&
+      editedLink.body.data.value === 15,
+    'E4 联动支持灯光调亮度动作并支持原地修改关键词与亮度值',
+  );
+  await request(`/smart-home/links/${createdLink.body.data.id}`, owner, 'DELETE');
+
   console.log('\n智能家居 R1b 详情面板黑盒全部通过');
 } finally {
   await db.query(`DELETE FROM smart_home_commands`);

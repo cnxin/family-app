@@ -18,7 +18,11 @@ import { Button, EmptyState, Page, Panel } from '../components/ui';
 // （手机两列、桌面四列）；点卡片打开这台设备的完整控制面板（§9）。状态经 /events 推送，页面不需要刷新按钮；
 // HA 断开时顶上一条横幅（带「重试」），卡片保留上次状态去色、收起主按钮。
 
+type StatusFilter = 'all' | 'running' | 'attention';
+
 const isScene = (device: SmartHomeDeviceWithState) => device.primaryDomain === 'scene' || device.primaryDomain === 'script';
+const isRunningDevice = (device: SmartHomeDeviceWithState) => device.online && deviceStatusLine(device).tone === 'on';
+const isAttentionDevice = (device: SmartHomeDeviceWithState) => !device.online || deviceStatusLine(device).tone === 'warn';
 
 /** 房间按分组名排，没分组的归「其他」放最后；房间里离线的排到末尾（其余保持服务端的排序）。 */
 function rooms(devices: SmartHomeDeviceWithState[]) {
@@ -32,6 +36,7 @@ export function SmartHomePage() {
   const { session } = useAuth();
   const [picked, setOpened] = useState<{ id: string; name: string } | null>(null);
   const [room, setRoom] = useState<string>('全部');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   // ?device=<id>：今天页「滤芯快用完了」这类留意卡直接打开那台的详情
   const [params, setParams] = useSearchParams();
   const linked = params.get('device');
@@ -44,11 +49,27 @@ export function SmartHomePage() {
   const asOf = data?.asOf ? clock.format(new Date(data.asOf)) : null;
   const scenes = data?.devices.filter(isScene) ?? [];
   const nonScenes = data?.devices.filter((device) => !isScene(device)) ?? [];
-  const groups = data ? rooms(nonScenes) : [];
   const count = nonScenes.length;
-  const onCount = live ? nonScenes.filter((device) => deviceStatusLine(device).tone === 'on').length : 0;
-  const activeRoom = room === '全部' || groups.some((group) => group.area === room) ? room : '全部';
-  const visibleGroups = activeRoom === '全部' ? groups : groups.filter((group) => group.area === activeRoom);
+  const onCount = live ? nonScenes.filter(isRunningDevice).length : 0;
+  const attentionCount = live ? nonScenes.filter(isAttentionDevice).length : 0;
+  const effectiveStatus: StatusFilter =
+    !live
+      ? 'all'
+      : statusFilter === 'running' && onCount === 0
+        ? 'all'
+        : statusFilter === 'attention' && attentionCount === 0
+          ? 'all'
+          : statusFilter;
+  const statusFiltered =
+    effectiveStatus === 'running'
+      ? nonScenes.filter(isRunningDevice)
+      : effectiveStatus === 'attention'
+        ? nonScenes.filter(isAttentionDevice)
+        : nonScenes;
+  const allGroups = data ? rooms(nonScenes) : [];
+  const filteredGroups = data ? rooms(statusFiltered) : [];
+  const activeRoom = room === '全部' || filteredGroups.some((group) => group.area === room) ? room : '全部';
+  const visibleGroups = activeRoom === '全部' ? filteredGroups : filteredGroups.filter((group) => group.area === activeRoom);
   const linkedDevice = linked ? data?.devices.find((device) => device.id === linked) : undefined;
   const opened = picked ?? (linkedDevice ? { id: linkedDevice.id, name: linkedDevice.displayName } : null);
   const close = () => {
@@ -136,9 +157,42 @@ export function SmartHomePage() {
                   ))}
                 </div>
               ) : null}
-              {groups.length > 1 ? (
+              {live && count > 1 && (onCount > 0 || attentionCount > 0) ? (
+                <div aria-label="状态筛选" role="group" className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      { value: 'all' as const, label: `全部 ${count}`, show: true, warn: false },
+                      { value: 'running' as const, label: `运行中 ${onCount}`, show: onCount > 0, warn: false },
+                      { value: 'attention' as const, label: `需留意 ${attentionCount}`, show: attentionCount > 0, warn: true },
+                    ] as const
+                  )
+                    .filter((item) => item.show)
+                    .map((item) => {
+                      const active = effectiveStatus === item.value;
+                      return (
+                        <button
+                          key={item.value}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setStatusFilter(item.value)}
+                          className={
+                            'min-h-8 rounded-full border px-3 text-[12.5px] font-medium tabular-nums transition-colors duration-150 ' +
+                            (active
+                              ? item.warn
+                                ? 'border-warm/40 bg-warm-soft text-warm'
+                                : 'border-accent bg-accent-soft text-accent'
+                              : 'border-border bg-surface text-ink-soft hover:bg-muted/60 hover:text-ink')
+                          }
+                        >
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                </div>
+              ) : null}
+              {allGroups.length > 1 && filteredGroups.length > 1 ? (
                 <nav aria-label="房间筛选" className="no-scrollbar -mx-1 flex items-center gap-5 overflow-x-auto px-1">
-                  {['全部', ...groups.map((group) => group.area)].map((area) => {
+                  {['全部', ...filteredGroups.map((group) => group.area)].map((area) => {
                     const selected = activeRoom === area;
                     return (
                       <button

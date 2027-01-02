@@ -164,8 +164,8 @@ export class SmartHomeService {
     return this.devices
       .createQueryBuilder('device')
       .where('device.householdId = :householdId', { householdId })
-      .orderBy('device.area', 'ASC', 'NULLS LAST')
-      .addOrderBy('device.sortOrder', 'ASC')
+      .orderBy('device.sortOrder', 'ASC')
+      .addOrderBy('device.area', 'ASC', 'NULLS LAST')
       .addOrderBy('device.displayName', 'ASC')
       .getMany();
   }

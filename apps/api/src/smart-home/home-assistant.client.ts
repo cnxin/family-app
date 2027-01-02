@@ -120,6 +120,17 @@ export function presentHomeAssistantState(raw: HomeAssistantRawState): SmartHome
   const attributes = raw.attributes && typeof raw.attributes === 'object' ? raw.attributes : {};
   const changed = raw.last_changed ? new Date(raw.last_changed) : null;
   const updated = raw.last_updated ? new Date(raw.last_updated) : changed;
+  const rawBri = numberOrNull(attributes.brightness);
+  const brightness =
+    rawBri !== null ? Math.max(0, Math.min(100, Math.round((rawBri / 255) * 100))) : null;
+  const rawKelvin = numberOrNull(attributes.color_temp_kelvin);
+  const rawMireds = numberOrNull(attributes.color_temp);
+  const colorTempKelvin =
+    rawKelvin !== null
+      ? Math.round(rawKelvin)
+      : rawMireds !== null && rawMireds > 0
+        ? Math.round(1_000_000 / rawMireds)
+        : null;
   return {
     state: raw.state.slice(0, 255),
     unit: stringOrNull(attributes.unit_of_measurement),
@@ -140,23 +151,39 @@ export function presentHomeAssistantState(raw: HomeAssistantRawState): SmartHome
     fanMode: stringOrNull(attributes.fan_mode),
     swingMode: stringOrNull(attributes.swing_mode),
     humidity: numberOrNull(attributes.current_humidity),
+    brightness,
+    colorTempKelvin,
   };
 }
 
 /**
- * 一个实体一段时间的历史（GET /api/history/period/<开始>，minimal_response + no_attributes）。
- * 返回 [时间, 值]，只留能当数字读的点。
+ * 一个实体一段时间的历史（GET /api/history/period/<开始>）。
+ * 数值实体读 state（minimal_response + no_attributes）；climate 读 attributes.current_temperature（室内温度 24h 曲线）。
  */
 export async function fetchHomeAssistantHistory(target: HomeAssistantTarget, entityId: string, start: Date, end: Date) {
+  const isClimate = entityId.startsWith('climate.');
+  const suffix = isClimate ? '' : '&minimal_response&no_attributes';
   const query = new URLSearchParams({ filter_entity_id: entityId, end_time: end.toISOString() });
-  const body = await request(target, `api/history/period/${start.toISOString()}?${query}&minimal_response&no_attributes`);
+  const body = await request(target, `api/history/period/${start.toISOString()}?${query}${suffix}`);
   const series = Array.isArray(body) && Array.isArray(body[0]) ? (body[0] as unknown[]) : [];
   const points: { at: Date; value: number }[] = [];
   for (const entry of series) {
     if (!entry || typeof entry !== 'object') continue;
-    const { state, last_changed: changed } = entry as { state?: unknown; last_changed?: unknown };
-    const value = typeof state === 'string' && state.trim() !== '' ? Number(state) : Number.NaN;
-    const at = typeof changed === 'string' ? new Date(changed) : null;
+    const rec = entry as {
+      state?: unknown;
+      attributes?: Record<string, unknown>;
+      last_changed?: unknown;
+      last_updated?: unknown;
+    };
+    const value = isClimate
+      ? typeof rec.attributes?.current_temperature === 'number'
+        ? rec.attributes.current_temperature
+        : Number.NaN
+      : typeof rec.state === 'string' && rec.state.trim() !== ''
+        ? Number(rec.state)
+        : Number.NaN;
+    const stamp = isClimate && typeof rec.last_updated === 'string' ? rec.last_updated : rec.last_changed;
+    const at = typeof stamp === 'string' ? new Date(stamp) : null;
     if (Number.isFinite(value) && at && !Number.isNaN(at.getTime())) points.push({ at, value });
   }
   return points;
