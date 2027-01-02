@@ -27,6 +27,7 @@ export const ACTIONS: Action[] = [
   ...fromPlugin('guests'),
   ...fromPlugin('travel'),
   ...fromPlugin('locations'),
+  ...fromPlugin('inventory'),
   ...fromPlugin('assets'),
   ...fromPlugin('polls'),
   ...fromPlugin('memories'),
@@ -38,6 +39,7 @@ export const ACTIONS: Action[] = [
   ...fromPlugin('menus'),
   ...fromPlugin('recipes'),
   ...fromPlugin('points'),
+  ...fromPlugin('media'),
   ...fromPlugin('smart-home'),
   ...fromPlugin('external-access'),
 ];

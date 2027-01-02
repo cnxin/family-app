@@ -9,6 +9,7 @@ import { LOGIN_SCENE_URL } from '../lib/visuals';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { DeviceCard, SceneChip } from '../components/smart-home-card';
+import { RoomBatchOffButton, WholeHomeBatchBar } from '../components/smart-home-batch';
 import { DeviceDetail } from '../components/smart-home-panel';
 import { NavIcon } from '../components/nav-icon';
 import { SoftLink } from '../components/soft-link';
@@ -158,37 +159,42 @@ export function SmartHomePage() {
                 </div>
               ) : null}
               {live && count > 1 && (onCount > 0 || attentionCount > 0) ? (
-                <div aria-label="状态筛选" role="group" className="flex flex-wrap items-center gap-2">
-                  {(
-                    [
-                      { value: 'all' as const, label: `全部 ${count}`, show: true, warn: false },
-                      { value: 'running' as const, label: `运行中 ${onCount}`, show: onCount > 0, warn: false },
-                      { value: 'attention' as const, label: `需留意 ${attentionCount}`, show: attentionCount > 0, warn: true },
-                    ] as const
-                  )
-                    .filter((item) => item.show)
-                    .map((item) => {
-                      const active = effectiveStatus === item.value;
-                      return (
-                        <button
-                          key={item.value}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setStatusFilter(item.value)}
-                          className={
-                            'min-h-8 rounded-full border px-3 text-[12.5px] font-medium tabular-nums transition-colors duration-150 ' +
-                            (active
-                              ? item.warn
-                                ? 'border-warm/40 bg-warm-soft text-warm'
-                                : 'border-accent bg-accent-soft text-accent'
-                              : 'border-border bg-surface text-ink-soft hover:bg-muted/60 hover:text-ink')
-                          }
-                        >
-                          {item.label}
-                        </button>
-                      );
-                    })}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div aria-label="状态筛选" role="group" className="flex flex-wrap items-center gap-2">
+                    {(
+                      [
+                        { value: 'all' as const, label: `全部 ${count}`, show: true, warn: false },
+                        { value: 'running' as const, label: `运行中 ${onCount}`, show: onCount > 0, warn: false },
+                        { value: 'attention' as const, label: `需留意 ${attentionCount}`, show: attentionCount > 0, warn: true },
+                      ] as const
+                    )
+                      .filter((item) => item.show)
+                      .map((item) => {
+                        const active = effectiveStatus === item.value;
+                        return (
+                          <button
+                            key={item.value}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setStatusFilter(item.value)}
+                            className={
+                              'min-h-8 rounded-full border px-3 text-[12.5px] font-medium tabular-nums transition-colors duration-150 ' +
+                              (active
+                                ? item.warn
+                                  ? 'border-warm/40 bg-warm-soft text-warm'
+                                  : 'border-accent bg-accent-soft text-accent'
+                                : 'border-border bg-surface text-ink-soft hover:bg-muted/60 hover:text-ink')
+                            }
+                          >
+                            {item.label}
+                          </button>
+                        );
+                      })}
+                  </div>
+                  <WholeHomeBatchBar devices={nonScenes} />
                 </div>
+              ) : live ? (
+                <WholeHomeBatchBar devices={nonScenes} />
               ) : null}
               {allGroups.length > 1 && filteredGroups.length > 1 ? (
                 <nav aria-label="房间筛选" className="no-scrollbar -mx-1 flex items-center gap-5 overflow-x-auto px-1">
@@ -223,6 +229,7 @@ export function SmartHomePage() {
                     <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink-soft">
                       {group.items.length}
                     </span>
+                    {live ? <RoomBatchOffButton roomName={group.area} devices={group.items} /> : null}
                   </div>
                   <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     {group.items.map((device) => (

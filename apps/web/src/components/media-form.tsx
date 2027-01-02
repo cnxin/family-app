@@ -8,11 +8,11 @@ import type {
 import {
   MEDIA_STATUS_LABELS,
   MEDIA_STATUS_TRANSITIONS,
-  todayISO,
   useCreateMedia,
   useUpdateMedia,
 } from '../lib/queries';
 import { pushToast } from '../lib/toast';
+import { useHouseholdToday } from '../lib/use-household-today';
 import { MediaSearchPanel } from './media-search-panel';
 import { Button, Checkbox, Dialog, Input } from './ui';
 
@@ -48,9 +48,10 @@ export function MediaForm({
   const [overview, setOverview] = useState(editing?.mediaTitle.overview ?? '');
   const [posterUrl, setPosterUrl] = useState(editing?.mediaTitle.posterUrl ?? '');
   const [refs, setRefs] = useState<Record<string, string>>({});
+  const householdToday = useHouseholdToday();
   const [status, setStatus] = useState<HouseholdMediaStatus>(editing?.status ?? 'watchlist');
   const [scheduled, setScheduled] = useState(Boolean(editing?.scheduledFor));
-  const [scheduledFor, setScheduledFor] = useState(editing?.scheduledFor ?? todayISO());
+  const [scheduledFor, setScheduledFor] = useState(editing?.scheduledFor ?? householdToday);
   const [note, setNote] = useState(editing?.note ?? '');
   const [message, setMessage] = useState<string | null>(null);
 

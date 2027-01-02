@@ -10,7 +10,6 @@ import { avatarText } from '../lib/visuals';
 import {
   MEAL_LABELS,
   shiftDays,
-  todayISO,
   useAddMenuItems,
   useCreateDish,
   useDishes,
@@ -19,6 +18,7 @@ import {
   useRecipes,
 } from '../lib/queries';
 import { pushToast } from '../lib/toast';
+import { useHouseholdToday } from '../lib/use-household-today';
 import { MenuPosterDialog } from '../components/menu-poster-dialog';
 import { MenuShareDialog } from '../components/menu-share-dialog';
 import { OrderCartPanel } from '../components/order-cart-panel';
@@ -55,7 +55,7 @@ export function OrderPage() {
     setParams(next, { replace: true });
   }, [params, setParams, setTarget, cart.date]);
 
-  const today = todayISO();
+  const today = useHouseholdToday();
   const tomorrow = shiftDays(today, 1);
   const weekend = upcomingSaturday(today);
 

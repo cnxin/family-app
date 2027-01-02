@@ -113,3 +113,16 @@ test('灯光亮度与色温状态展示：卡片带亮度百分比，详情头�
   assert.equal(deviceStatusLine(device('light', 'light', lit), { long: true }).text, '开着 · 75% · 4000K');
   assert.equal(deviceStatusLine(device('light', 'light', state('off', { brightness: 75 }))).text, '已关');
 });
+
+test('风扇风速百分比与加湿器目标湿度状态展示', () => {
+  const fanOn = state('on', { fanPercentage: 60, oscillating: true });
+  assert.equal(smartHomeStateLine('fan', fanOn).detail, '60% · 摇头');
+  assert.equal(deviceStatusLine(device('fan', 'fan', fanOn)).text, '开着 · 60%');
+  assert.equal(deviceStatusLine(device('fan', 'fan', fanOn), { long: true }).text, '开着 · 60% · 摇头');
+  assert.equal(deviceStatusLine(device('fan', 'fan', state('off', { fanPercentage: 60 }))).text, '已关');
+
+  const humOn = state('on', { targetHumidity: 55, humidity: 48 });
+  assert.equal(smartHomeStateLine('humidifier', humOn).detail, '设定 55% · 当前 48%');
+  assert.equal(deviceStatusLine(device('other', 'humidifier', humOn)).text, '开着 · 设定 55%');
+  assert.equal(deviceStatusLine(device('other', 'humidifier', humOn), { long: true }).text, '开着 · 设定 55% · 当前 48%');
+});

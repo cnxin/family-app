@@ -33,13 +33,29 @@ export function MemoriesPage() {
 
   const list = useMemories({ status, category, q });
   const rows = list.data ?? NO_MEMORIES;
-
-  // 活动流里的 targetPath 是 /memories?memoryId=…，跳过来要直接把那条打开
   const wanted = params.get('memoryId');
+  const needsArchivedLookup = Boolean(
+    wanted && !selected && list.isSuccess && !rows.some((one) => one.id === wanted) && status !== 'archived',
+  );
+  const archivedList = useMemories({ status: 'archived', category: 'all', q: '' }, needsArchivedLookup);
+
+  // 活动流里的 targetPath 是 /memories?memoryId=…，若目标已归档则自动切到「已归档」并打开详情
   if (wanted && !selected) {
     const hit = rows.find((one) => one.id === wanted);
     if (hit) {
       setSelected(hit);
+      setParams({}, { replace: true });
+    } else if (list.isSuccess && status === 'archived') {
+      setParams({}, { replace: true });
+    } else if (needsArchivedLookup && archivedList.isSuccess) {
+      const archivedHit = (archivedList.data ?? NO_MEMORIES).find((one) => one.id === wanted);
+      if (archivedHit) {
+        setStatus('archived');
+        setCategory('all');
+        setDraft('');
+        setQ('');
+        setSelected(archivedHit);
+      }
       setParams({}, { replace: true });
     }
   }

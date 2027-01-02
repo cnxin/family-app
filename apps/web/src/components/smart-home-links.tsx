@@ -26,12 +26,15 @@ const time = new Intl.DateTimeFormat('zh-CN', {
 });
 
 function describe(link: SmartHomeLink, deviceName: string) {
+  const cycle = link.offsetMinutes === 1 ? '工作日' : link.offsetMinutes === 2 ? '周末' : '每天';
   const when =
     link.trigger === 'task_done'
       ? `标题含「${link.keyword}」的家务打勾后`
       : link.trigger === 'meal_done'
         ? `厨房「${link.keyword}」整餐做完后`
-        : `标题含「${link.keyword}」的日程开始前 ${link.offsetMinutes} 分钟`;
+        : link.trigger === 'daily_time'
+          ? `${cycle} ${link.keyword}`
+          : `标题含「${link.keyword}」的日程开始前 ${link.offsetMinutes} 分钟`;
   const val = formatSmartHomeActionValue(link.action, link.value);
   const act = val
     ? `${SMART_HOME_ACTION_LABELS[link.action]}（${val}）`
@@ -155,7 +158,7 @@ export function SmartHomeLinksPanel() {
   return (
     <Panel title="小管家 → Home Assistant" grow={false}>
       <p className="px-3.5 pt-3 text-[12px] leading-relaxed text-ink-soft">
-        家务打勾、厨房整餐做完、日程快开始时让设备动一下。HA 连不上时家务、做饭和日程照常，只在家庭动态里记一句；同一次只跑一次。
+        家务打勾、厨房整餐做完、日程快开始或每天定时让设备动一下。HA 连不上时家务、做饭和日程照常，只在家庭动态里记一句；同一次只跑一次。
       </p>
       <QueryFrame query={links} skeleton={<div className="p-3"><ListSkeleton rows={2} /></div>}>
         {links.data?.length ? (

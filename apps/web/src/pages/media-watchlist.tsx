@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useCreateIntent } from '../lib/create-intent';
 import type {
   HouseholdMedia,
   HouseholdMediaStatus,
@@ -52,6 +53,7 @@ export function MediaWatchlistPage() {
 
   const [editing, setEditing] = useState<HouseholdMedia | null>(null);
   const [composing, setComposing] = useState(false);
+  useCreateIntent(() => setComposing(true));
   const [removing, setRemoving] = useState<HouseholdMedia | null>(null);
   const [subscribing, setSubscribing] = useState<HouseholdMedia | null>(null);
   const [linking, setLinking] = useState<HouseholdMedia | null>(null);

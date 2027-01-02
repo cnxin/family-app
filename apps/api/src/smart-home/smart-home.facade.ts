@@ -53,6 +53,10 @@ const VALUE_REQUIRED_ACTIONS = new Set<SmartHomeAction>([
   'set_value',
   'set_brightness',
   'set_color_temp',
+  'set_fan_percentage',
+  'set_oscillating',
+  'set_humidity',
+  'set_preset_mode',
 ]);
 
 function validateProposalValue(
@@ -83,6 +87,24 @@ function validateProposalValue(
   if (action === 'set_color_temp') {
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 1500 || value > 10000) {
       throw new BadRequestException('灯光色温需在 1500K 到 10000K 之间');
+    }
+    return;
+  }
+  if (action === 'set_fan_percentage') {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 100) {
+      throw new BadRequestException('风扇风速需在 0 到 100% 之间');
+    }
+    return;
+  }
+  if (action === 'set_humidity') {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 20 || value > 95) {
+      throw new BadRequestException('目标湿度需在 20% 到 95% 之间');
+    }
+    return;
+  }
+  if (action === 'set_oscillating') {
+    if (value !== 'on' && value !== 'off') {
+      throw new BadRequestException('摇头开关需设为 on 或 off');
     }
     return;
   }

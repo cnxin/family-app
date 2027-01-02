@@ -5,6 +5,7 @@ import { percentLabel } from '../lib/smart-home-copy';
 import { choiceLayout } from '../lib/smart-home-controls';
 import type { PendingCommands } from '../lib/use-pending-commands';
 import { EntityRow } from './smart-home-entity-control';
+import { FanPanel, HumidifierPanel } from './smart-home-panel-air';
 import { FeaturedTrendRow, LightPanel, Sparkline } from './smart-home-panel-light';
 import { ChoiceGroup } from './ui/choice';
 import { Slider } from './ui/slider';
@@ -286,6 +287,8 @@ export function PrimaryPanel(props: MainProps) {
   if (control?.kind === 'cover') return <CoverPanel {...props} control={control} />;
   if (control?.kind === 'climate') return <ClimatePanel {...props} control={control} />;
   if (control?.kind === 'light') return <LightPanel panel={panel} commands={commands} control={control} />;
+  if (control?.kind === 'fan') return <FanPanel panel={panel} commands={commands} control={control} />;
+  if (control?.kind === 'humidifier') return <HumidifierPanel panel={panel} commands={commands} control={control} />;
   if (control) {
     return (
       <ul className="rounded-[14px] border border-border">

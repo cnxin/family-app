@@ -4,6 +4,7 @@ import type { MapRoomCleanTarget, RoomSmartHomeSummary } from '../../lib/map-sma
 import { useSmartHomeCommand } from '../../lib/queries';
 import { primaryButton } from '../../lib/smart-home-copy';
 import { pushToast } from '../../lib/toast';
+import { RoomBatchOffButton } from '../smart-home-batch';
 import { SmartHomeIcon } from '../smart-home-icon';
 
 // 地图房间抽屉里的智能家居实况与快捷控制：温湿度、一键派扫地机清扫此房间、房间内设备的单键开关与打开详情面板。
@@ -152,12 +153,15 @@ export function MapRoomDevices({
     <section data-map-room-devices className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <h3 className="text-[12px] font-medium text-ink-soft">房间设备与环境</h3>
-        {summary.temperature !== null || summary.humidity !== null ? (
-          <div data-map-room-climate className="flex items-center gap-2 text-[12px] font-medium text-ink-soft">
-            {summary.temperature !== null ? <span>🌡️ {Math.round(summary.temperature * 10) / 10}°C</span> : null}
-            {summary.humidity !== null ? <span>💧 {Math.round(summary.humidity)}%</span> : null}
-          </div>
-        ) : null}
+        <div className="flex items-center gap-2">
+          {summary.temperature !== null || summary.humidity !== null ? (
+            <div data-map-room-climate className="flex items-center gap-2 text-[12px] font-medium text-ink-soft">
+              {summary.temperature !== null ? <span>🌡️ {Math.round(summary.temperature * 10) / 10}°C</span> : null}
+              {summary.humidity !== null ? <span>💧 {Math.round(summary.humidity)}%</span> : null}
+            </div>
+          ) : null}
+          {summary.live ? <RoomBatchOffButton roomName={roomName} devices={summary.devices} /> : null}
+        </div>
       </div>
       {!summary.live ? (
         <p role="status" className="px-1 text-[12px] text-danger">

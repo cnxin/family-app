@@ -39,13 +39,29 @@ export function KnowledgePage() {
 
   const list = useKnowledgeArticles({ status, category, q });
   const rows = list.data ?? NO_ARTICLES;
-
-  // 小管家给的链接是 /knowledge?articleId=…，搬过来这条深链要认得
   const wanted = params.get('articleId');
+  const needsArchivedLookup = Boolean(
+    wanted && !selected && list.isSuccess && !rows.some((one) => one.id === wanted) && status !== 'archived',
+  );
+  const archivedList = useKnowledgeArticles({ status: 'archived', category: 'all', q: '' }, needsArchivedLookup);
+
+  // 小管家与动态给的链接是 /knowledge?articleId=…，若文章已归档则自动切到「已归档」并打开详情
   if (wanted && !selected) {
     const hit = rows.find((one) => one.id === wanted);
     if (hit) {
       setSelected(hit);
+      setParams({}, { replace: true });
+    } else if (list.isSuccess && status === 'archived') {
+      setParams({}, { replace: true });
+    } else if (needsArchivedLookup && archivedList.isSuccess) {
+      const archivedHit = (archivedList.data ?? NO_ARTICLES).find((one) => one.id === wanted);
+      if (archivedHit) {
+        setStatus('archived');
+        setCategory('all');
+        setDraft('');
+        setQ('');
+        setSelected(archivedHit);
+      }
       setParams({}, { replace: true });
     }
   }

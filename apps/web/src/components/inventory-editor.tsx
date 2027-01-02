@@ -2,13 +2,13 @@ import { useState } from 'react';
 import type { InventoryBatch, InventoryCategory, InventoryItem } from '@family/contracts';
 import { INVENTORY_CATEGORIES } from '@family/contracts';
 import {
-  todayISO,
   useCreateInventoryBatch,
   useUpdateInventoryBatch,
   useUpsertInventoryItem,
 } from '../lib/queries';
 import { pushToast } from '../lib/toast';
 import { useSetLocation } from '../lib/queries/locations';
+import { useHouseholdToday } from '../lib/use-household-today';
 import { LocationField } from './location-field';
 import { MapLink } from './map/map-link';
 import { Button, Dialog, Input, selectClass } from './ui';
@@ -205,8 +205,9 @@ export function BatchDialog({
   const [inventoryItemId, setInventoryItemId] = useState(
     batch?.inventoryItemId ?? inventory[0]?.id ?? '',
   );
+  const householdToday = useHouseholdToday();
   const [quantity, setQuantity] = useState(String(Number(batch?.quantity ?? 1)));
-  const [receivedOn, setReceivedOn] = useState(batch?.receivedOn ?? todayISO());
+  const [receivedOn, setReceivedOn] = useState(batch?.receivedOn ?? householdToday);
   const [productionDate, setProductionDate] = useState(batch?.productionDate ?? '');
   const [expiresOn, setExpiresOn] = useState(batch?.expiresOn ?? '');
   const [openedOn, setOpenedOn] = useState(batch?.openedOn ?? '');

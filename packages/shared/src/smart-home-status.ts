@@ -13,6 +13,11 @@ export interface SmartHomeStateLike {
   currentTemperature: number | null;
   brightness?: number | null;
   colorTempKelvin?: number | null;
+  humidity?: number | null;
+  fanPercentage?: number | null;
+  oscillating?: boolean | null;
+  presetMode?: string | null;
+  targetHumidity?: number | null;
 }
 
 /** 一句状态。tone 决定颜色：on 高亮、warn 提醒、off 平常、muted 连不上。 */
@@ -124,9 +129,23 @@ export function smartHomeStateLine(
     }
     case 'switch':
     case 'input_boolean':
-    case 'fan':
-    case 'humidifier':
       return state.state === 'on' ? { text: '开着', detail: null, tone: 'on' } : { text: '关着', detail: null, tone: 'off' };
+    case 'fan': {
+      if (state.state !== 'on') return { text: '关着', detail: null, tone: 'off' };
+      const parts = [
+        state.fanPercentage != null ? `${state.fanPercentage}%` : null,
+        state.oscillating ? '摇头' : null,
+      ].filter(Boolean);
+      return { text: '开着', detail: parts.length ? parts.join(' · ') : null, tone: 'on' };
+    }
+    case 'humidifier': {
+      if (state.state !== 'on') return { text: '关着', detail: null, tone: 'off' };
+      const parts = [
+        state.targetHumidity != null ? `设定 ${state.targetHumidity}%` : null,
+        state.humidity != null ? `当前 ${state.humidity}%` : null,
+      ].filter(Boolean);
+      return { text: '开着', detail: parts.length ? parts.join(' · ') : null, tone: 'on' };
+    }
     case 'binary_sensor': {
       const [on, off] = BINARY[state.deviceClass ?? ''] ?? ['是', '否'];
       return state.state === 'on' ? { text: on, detail: null, tone: 'on' } : { text: off, detail: null, tone: 'off' };
@@ -239,9 +258,21 @@ export function deviceStatusLine(device: SmartHomeDeviceLike, { long = false } =
       return { text: `开着${bri}${kelvin}`, detail: null, tone: 'on' };
     }
     case 'switch':
-    case 'fan':
       return state.state === 'on' ? { text: '开着', detail: null, tone: 'on' } : { text: '已关', detail: null, tone: 'off' };
-    default:
+    case 'fan': {
+      if (state.state !== 'on') return { text: '已关', detail: null, tone: 'off' };
+      const pct = state.fanPercentage != null ? ` · ${state.fanPercentage}%` : '';
+      const osc = long && state.oscillating ? ' · 摇头' : '';
+      return { text: `开着${pct}${osc}`, detail: null, tone: 'on' };
+    }
+    default: {
+      if (device.primaryDomain === 'humidifier') {
+        if (state.state !== 'on') return { text: '已关', detail: null, tone: 'off' };
+        const target = state.targetHumidity != null ? ` · 设定 ${state.targetHumidity}%` : '';
+        const cur = long && state.humidity != null ? ` · 当前 ${state.humidity}%` : '';
+        return { text: `开着${target}${cur}`, detail: null, tone: 'on' };
+      }
       return { ...base, detail: long ? base.detail : null };
+    }
   }
 }

@@ -21,10 +21,12 @@ import {
 } from '@family/contracts';
 import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
+import { Clock } from '../common/clock';
 import { SmartHomeDevice, SmartHomeLink, SmartHomeLinkRun } from '../entities';
 import { EventBus } from '../events/event-bus';
 import { isSmartHomeActor, smartHomeActor } from './smart-home-actor';
 import { SmartHomeCommandsService } from './smart-home-commands.service';
+import { assertValidDailySchedule, evaluateDailySchedule } from './smart-home-daily-schedule';
 
 const SETTINGS_PATH = '/house/smart-home/settings?section=linkages';
 const VALUE_LINK_ACTIONS = new Set<SmartHomeAction>([
@@ -33,6 +35,10 @@ const VALUE_LINK_ACTIONS = new Set<SmartHomeAction>([
   'clean_area',
   'set_brightness',
   'set_color_temp',
+  'set_fan_percentage',
+  'set_oscillating',
+  'set_humidity',
+  'set_preset_mode',
 ]);
 
 function pollMs() {
@@ -69,6 +75,7 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
     private readonly dataSource: DataSource,
     private readonly commands: SmartHomeCommandsService,
     private readonly bus: EventBus,
+    private readonly clock: Clock,
   ) {}
 
   onModuleInit() {
@@ -106,7 +113,12 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
       name: input.name,
       trigger: input.trigger,
       keyword: input.keyword,
-      offsetMinutes: input.trigger === 'calendar_before' ? input.offsetMinutes ?? 10 : 0,
+      offsetMinutes:
+        input.trigger === 'calendar_before'
+          ? input.offsetMinutes ?? 10
+          : input.trigger === 'daily_time'
+            ? input.offsetMinutes ?? 0
+            : 0,
       targetDeviceId: input.targetDeviceId,
       targetEntityId: '',
       action: input.action,
@@ -129,7 +141,8 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
     } else if (input.action !== undefined && !VALUE_LINK_ACTIONS.has(row.action as SmartHomeAction)) {
       row.actionValue = null;
     }
-    if (row.trigger !== 'calendar_before') row.offsetMinutes = 0;
+    if (row.trigger !== 'calendar_before' && row.trigger !== 'daily_time') row.offsetMinutes = 0;
+    if (row.trigger === 'daily_time') assertValidDailySchedule(row.keyword, row.offsetMinutes);
     // 目标设备不在了的旧联动只能停用或删掉：只关开关时不校验目标
     if (
       row.enabled ||
@@ -158,6 +171,7 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
 
   /** 目标必须是白名单里开放了控制的设备，动作它的主实体支持。执行时 E2 还会再校验一遍。 */
   private async validateTarget(row: SmartHomeLink, householdId: string) {
+    if (row.trigger === 'daily_time') assertValidDailySchedule(row.keyword, row.offsetMinutes);
     const device = row.targetDeviceId
       ? await this.devices.findOne({ where: { householdId, id: row.targetDeviceId } })
       : null;
@@ -195,6 +209,31 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
       if (typeof val !== 'number' || !Number.isInteger(val) || val < 1500 || val > 10000) {
         throw new BadRequestException('灯光色温需在 1500K 到 10000K 之间');
       }
+      return;
+    }
+    if (action === 'set_fan_percentage') {
+      if (typeof val !== 'number' || !Number.isInteger(val) || val < 0 || val > 100) {
+        throw new BadRequestException('风扇风速需在 0 到 100% 之间');
+      }
+      return;
+    }
+    if (action === 'set_humidity') {
+      if (typeof val !== 'number' || !Number.isInteger(val) || val < 20 || val > 95) {
+        throw new BadRequestException('目标湿度需在 20% 到 95% 之间');
+      }
+      return;
+    }
+    if (action === 'set_oscillating') {
+      if (val !== 'on' && val !== 'off') {
+        throw new BadRequestException('摇头开关需设为 on 或 off');
+      }
+      return;
+    }
+    if (action === 'set_preset_mode') {
+      if (typeof val !== 'string' || !val.trim()) {
+        throw new BadRequestException('预设模式不能为空');
+      }
+      row.actionValue = val.trim();
       return;
     }
     if (action === 'clean_area') {
@@ -275,10 +314,34 @@ export class SmartHomeLinksService implements OnModuleInit, OnModuleDestroy {
         const key = `calendar:${row.eventId}:${new Date(row.startsAt).toISOString().replace(/\.\d{3}Z$/, 'Z')}`;
         await this.run(link, key, `日程「${row.title}」快开始了`);
       }
+      await this.pollDailySchedules();
     } catch (error) {
       this.logger.warn(`smart_home_links_poll_failed ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       this.polling = false;
+    }
+  }
+
+  private async pollDailySchedules() {
+    const rows: { id: string; keyword: string; offsetMinutes: number; timezone: string }[] =
+      await this.dataSource.query(
+        `SELECT l.id, l.keyword, l."offsetMinutes", COALESCE(NULLIF(h.timezone, ''), 'Asia/Shanghai') AS timezone
+         FROM smart_home_links l
+         JOIN households h ON h.id = l."householdId"
+         WHERE l.enabled AND l.trigger = 'daily_time'`,
+      );
+    if (!rows.length) return;
+    const now = this.clock.now();
+    for (const row of rows) {
+      const evaluated = evaluateDailySchedule(row.keyword, row.offsetMinutes, row.timezone, now);
+      if (!evaluated?.due) continue;
+      const already: { ok: number }[] = await this.dataSource.query(
+        `SELECT 1 AS ok FROM smart_home_link_runs WHERE "linkId" = $1 AND "occurrenceKey" = $2 LIMIT 1`,
+        [row.id, evaluated.occurrenceKey],
+      );
+      if (already.length) continue;
+      const link = await this.links.findOne({ where: { id: row.id } });
+      if (link && link.enabled) await this.run(link, evaluated.occurrenceKey, evaluated.reason);
     }
   }
 

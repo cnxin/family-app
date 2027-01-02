@@ -263,7 +263,7 @@ export class SmartHomeEventRecord {
 @Entity('smart_home_links')
 @Index('IDX_smart_home_links_household', ['householdId'])
 @Index('IDX_smart_home_links_target_device', ['targetDeviceId'])
-@Check('CHK_smart_home_links_trigger', `"trigger" IN ('task_done', 'calendar_before', 'meal_done')`)
+@Check('CHK_smart_home_links_trigger', `"trigger" IN ('task_done', 'calendar_before', 'meal_done', 'daily_time')`)
 @Check('CHK_smart_home_links_offset', `"offsetMinutes" >= 0 AND "offsetMinutes" <= 720`)
 export class SmartHomeLink {
   @PrimaryGeneratedColumn('uuid', { primaryKeyConstraintName: 'PK_smart_home_links' })
@@ -280,7 +280,7 @@ export class SmartHomeLink {
   name: string;
 
   @Column({ type: 'varchar', length: 24 })
-  trigger: 'task_done' | 'calendar_before' | 'meal_done';
+  trigger: 'task_done' | 'calendar_before' | 'meal_done' | 'daily_time';
 
   @Column({ type: 'varchar', length: 40 })
   keyword: string;

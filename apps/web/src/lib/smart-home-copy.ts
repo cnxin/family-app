@@ -41,6 +41,7 @@ export function primaryButton(primaryDomain: string, state: SmartHomeEntityState
     case 'switch':
     case 'light':
     case 'fan':
+    case 'humidifier':
     case 'climate':
       return value === 'off' ? { action: 'turn_on', label: '打开' } : { action: 'turn_off', label: '关掉' };
     default:
@@ -109,7 +110,15 @@ export const SMART_HOME_KINDS: { value: SmartHomeKind; label: string }[] = [
 
 export function smartHomeKind(domain: SmartHomeDomain): SmartHomeKind {
   if (domain === 'vacuum' || domain === 'cover' || domain === 'climate') return domain;
-  if (domain === 'switch' || domain === 'light' || domain === 'input_boolean' || domain === 'fan') return 'switch';
+  if (
+    domain === 'switch' ||
+    domain === 'light' ||
+    domain === 'input_boolean' ||
+    domain === 'fan' ||
+    domain === 'humidifier'
+  ) {
+    return 'switch';
+  }
   if (domain === 'sensor' || domain === 'binary_sensor') return 'sensor';
   return 'other';
 }

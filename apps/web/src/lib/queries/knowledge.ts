@@ -25,11 +25,14 @@ export const KNOWLEDGE_CHANGE_LABELS: Record<KnowledgeRevisionChangeType, string
 };
 
 /** 后端按「置顶优先 + 最近更新」排好序，最多 100 条，没有分页。 */
-export function useKnowledgeArticles(input: {
-  status: 'active' | 'archived' | 'all';
-  category: KnowledgeArticleCategory | 'all';
-  q: string;
-}) {
+export function useKnowledgeArticles(
+  input: {
+    status: 'active' | 'archived' | 'all';
+    category: KnowledgeArticleCategory | 'all';
+    q: string;
+  },
+  enabled = true,
+) {
   const query = new URLSearchParams({ status: input.status });
   if (input.category !== 'all') query.set('category', input.category);
   if (input.q.trim()) query.set('q', input.q.trim());
@@ -37,6 +40,7 @@ export function useKnowledgeArticles(input: {
   return useQuery({
     queryKey: ['knowledge', search],
     queryFn: () => api<KnowledgeArticle[]>(`/knowledge-articles?${search}`),
+    enabled,
   });
 }
 
