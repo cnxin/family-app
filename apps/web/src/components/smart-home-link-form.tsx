@@ -291,8 +291,14 @@ export function LinkForm({
             className={`${selectClass} min-h-11 w-full`}
             value={target}
             onChange={(event) => {
-              setTarget(event.target.value);
-              setAction('');
+              const nextTarget = event.target.value;
+              const nextDomain = devices.find((device) => device.id === nextTarget)?.primaryDomain ?? '';
+              const nextActions = smartHomeLinkActionsFor(nextDomain);
+              setTarget(nextTarget);
+              setAction((prev) => {
+                const current = prev || chosen;
+                return current && nextActions.includes(current) ? current : '';
+              });
             }}
           >
             {devices.map((device) => (

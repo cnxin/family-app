@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { householdToday } from '@family/shared';
 import { apiClient, apiURL, expectNoHorizontalOverflow, stamp, watchPageErrors } from './helpers';
 
 interface FakeHomeAssistant {
@@ -40,7 +41,7 @@ test('今天页原地勾购物与点提醒直达、购物清单未买快筛与�
   test.setTimeout(90_000);
   const errors = watchPageErrors(page);
   const admin = apiClient(request);
-  const { today } = await admin.get<{ today: string }>('/attention');
+  const today = householdToday('Asia/Shanghai');
   const priorShopping = await admin.get<{ id: string; checked: boolean }[]>(`/shopping-list?date=${today}`);
   const temporarilyChecked: string[] = [];
   for (const existing of priorShopping.filter((row) => !row.checked).slice(2)) {
