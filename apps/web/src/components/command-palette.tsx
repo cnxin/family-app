@@ -7,8 +7,19 @@ import { coreSegments, shelfSegments, settingsSegments } from '../lib/nav';
 import { useAuth } from '../lib/auth';
 import { prefetchSearchSources } from '../lib/prefetch';
 import { matchTier0Intent, type Tier0IntentMatch } from '../lib/tier0-intent';
+import { matchSmartHomePaletteEntries, type SmartHomePaletteHit } from '../lib/command-palette-smart-home';
+import { SMART_HOME_ACTION_LABELS } from '../lib/smart-home-copy';
+import { pushToast } from '../lib/toast';
 import { useHouseholdToday } from '../lib/use-household-today';
-import { useAgentStatus, useFindItemLocations, useHouseholdMap, useTier1Intent } from '../lib/queries';
+import {
+  useAgentStatus,
+  useFindItemLocations,
+  useHouseholdMap,
+  useSmartHomeCommand,
+  useSmartHomeStates,
+  useTier1Intent,
+} from '../lib/queries';
+import { useModules } from '../lib/queries/modules';
 import { usePaletteCapture, type PaletteOpenSource } from './command-palette-capture';
 import { NavIcon } from './nav-icon';
 
@@ -29,6 +40,8 @@ interface Entry {
   label: string;
   hint: string;
   kind: 'action' | 'page' | 'dish' | 'item' | 'agent';
+  section?: 'action' | 'smart-home' | 'page' | 'dish' | 'item' | 'agent';
+  icon?: string;
   go: () => void;
 }
 
@@ -83,7 +96,28 @@ export function CommandPalette() {
   }, [effectiveItemQuery, open]);
   const found = useFindItemLocations(itemQuery, open);
   const map = useHouseholdMap(open);
+  const modules = useModules();
+  const smartHomeReady = Boolean(modules.state('smart-home')?.hasData);
+  const smartHomeStates = useSmartHomeStates(open && smartHomeReady);
+  const smartHomeCommand = useSmartHomeCommand();
   const listRef = useRef<HTMLDivElement>(null);
+
+  const runSmartHomeHit = useCallback(
+    (hit: SmartHomePaletteHit) => {
+      if (hit.kind === 'command' && hit.action) {
+        const action = hit.action;
+        smartHomeCommand.mutate({ deviceId: hit.deviceId, action }, {
+          onSuccess: () => {
+            navigator.vibrate?.(10);
+            pushToast(`已执行：${hit.deviceName} · ${SMART_HOME_ACTION_LABELS[action]}`, undefined, 'success');
+          },
+        });
+        return;
+      }
+      navigate(`/house/smart-home?device=${encodeURIComponent(hit.deviceId)}`);
+    },
+    [navigate, smartHomeCommand],
+  );
 
   const matchedIntent = useMemo(
     () =>
@@ -172,7 +206,7 @@ export function CommandPalette() {
     return [...pages, ...dishEntries];
   }, [dishes, navigate, session?.member]);
 
-  const results = useMemo(() => {
+  const results = useMemo<Entry[]>(() => {
     const keyword = query.trim().toLowerCase();
     const pages = entries.filter((entry) => entry.kind === 'page');
     const dishesOnly = entries.filter((entry) => entry.kind === 'dish');
@@ -181,75 +215,32 @@ export function CommandPalette() {
     const availableActions = ACTIONS.filter((action) => !action.managerOnly || manager);
     const itemSynced = itemQuery.trim() === effectiveItemQuery.trim();
     const itemHits: Entry[] = (itemSynced ? found.data ?? [] : []).slice(0, 6).map((hit) => ({
-      id: `item-${hit.type}-${hit.id}-${hit.locationId}`,
-      label: hit.name,
-      hint: `上次放在 ${hit.pathLabel}`,
-      kind: 'item' as const,
-      go: () =>
-        navigate(
-          map.data
-            ? `/house/map?${new URLSearchParams({ focus: hit.locationId, q: hit.name })}`
-            : hit.type === 'asset'
-              ? `/house/assets/${hit.id}`
-              : '/house/inventory',
-        ),
+      id: `item-${hit.type}-${hit.id}-${hit.locationId}`, label: hit.name, hint: `上次放在 ${hit.pathLabel}`, kind: 'item',
+      go: () => navigate(map.data ? `/house/map?${new URLSearchParams({ focus: hit.locationId, q: hit.name })}` : hit.type === 'asset' ? `/house/assets/${hit.id}` : '/house/inventory'),
     }));
     const tierActions: Entry[] =
       activeMatch?.kind === 'action' && availableActions.some((one) => one.id === activeMatch.intentId)
-        ? [{
-            id: activeMatch.intentId,
-            label: activeMatch.label,
-            hint: activeMatch.hint,
-            kind: 'action' as const,
-            go: () => navigate(activeMatch.to),
-          }]
+        ? [{ id: activeMatch.intentId, label: activeMatch.label, hint: activeMatch.hint, kind: 'action', go: () => navigate(activeMatch.to) }]
         : activeMatch?.kind === 'find-item' && itemSynced && !found.isFetching && itemHits.length === 0
-          ? [{
-              id: activeMatch.intentId,
-              label: activeMatch.label,
-              hint: `${activeMatch.hint} · 未记位置`,
-              kind: 'action' as const,
-              go: () => navigate(activeMatch.to),
-            }]
+          ? [{ id: activeMatch.intentId, label: activeMatch.label, hint: `${activeMatch.hint} · 未记位置`, kind: 'action', go: () => navigate(activeMatch.to) }]
           : [];
     const tierIds = new Set(tierActions.map((one) => one.id));
-    const named = availableActions
-      .filter((action) => !tierIds.has(action.id) && includes(action.label, keyword))
-      .map((action) => ({
-        id: action.id,
-        label: action.label,
-        hint: '动作',
-        kind: 'action' as const,
-        go: () => navigate(action.to),
-      }));
-    const aliased = availableActions
-      .filter(
-        (action) =>
-          !tierIds.has(action.id) &&
-          !includes(action.label, keyword) &&
-          action.keywords.some((item) => includes(item, keyword)),
-      )
-      .map((action) => ({
-        id: action.id,
-        label: action.label,
-        hint: '动作',
-        kind: 'action' as const,
-        go: () => navigate(action.to),
-      }));
+    const toAction = (action: (typeof availableActions)[number]): Entry => ({ id: action.id, label: action.label, hint: '动作', kind: 'action', go: () => navigate(action.to) });
+    const named = availableActions.filter((action) => !tierIds.has(action.id) && includes(action.label, keyword)).map(toAction);
+    const aliased = availableActions.filter((action) => !tierIds.has(action.id) && !includes(action.label, keyword) && action.keywords.some((item) => includes(item, keyword))).map(toAction);
+    const smartMatches = matchSmartHomePaletteEntries(query, smartHomeStates.data);
+    const toSmartEntry = (section: 'action' | 'smart-home') => (hit: SmartHomePaletteHit): Entry => ({
+      id: hit.id, label: hit.label, hint: hit.hint, kind: 'action', section, icon: 'smart-home', go: () => runSmartHomeHit(hit),
+    });
+    const smartHomeDirect = smartMatches.direct.map(toSmartEntry('action'));
+    const smartHomeHits = smartMatches.devices.map(toSmartEntry('smart-home'));
     const pageHits = pages.filter((entry) => includes(entry.label, keyword));
     const dishHits = dishesOnly.filter((entry) => includes(entry.label, keyword));
-    const ask = agent.data?.enabled
-      ? [{
-          id: 'ask-agent',
-          label: '交给小管家',
-          hint: '把这句话带过去',
-          kind: 'agent' as const,
-          go: () => navigate(`/me/assistant?draft=${encodeURIComponent(query.trim())}`),
-        }]
+    const ask: Entry[] = agent.data?.enabled
+      ? [{ id: 'ask-agent', label: '交给小管家', hint: '把这句话带过去', kind: 'agent', go: () => navigate(`/me/assistant?draft=${encodeURIComponent(query.trim())}`) }]
       : [];
-    // 顺序和下面分组显示的顺序一致，上下键和回车才对得上
-    return [...tierActions, ...named, ...aliased, ...pageHits, ...dishHits, ...itemHits, ...ask].slice(0, 20);
-  }, [activeMatch, agent.data?.enabled, effectiveItemQuery, entries, found.data, found.isFetching, itemQuery, map.data, navigate, query, session?.member.role]);
+    return [...smartHomeDirect, ...tierActions, ...named, ...aliased, ...smartHomeHits, ...pageHits, ...dishHits, ...itemHits, ...ask].slice(0, 20);
+  }, [activeMatch, agent.data?.enabled, effectiveItemQuery, entries, found.data, found.isFetching, itemQuery, map.data, navigate, query, runSmartHomeHit, session?.member.role, smartHomeStates.data]);
   // 「交给小管家」那条总在，不算候选
   const candidates = results.filter((entry) => entry.kind !== 'agent').length;
   useEffect(() => {
@@ -271,12 +262,14 @@ export function CommandPalette() {
   if (!open) return null;
 
 
+  const sectionOf = (entry: Entry) => entry.section ?? entry.kind;
   const groups = [
-    { title: '动作', items: results.filter((entry) => entry.kind === 'action') },
-    { title: '页面', items: results.filter((entry) => entry.kind === 'page') },
-    { title: '菜品', items: results.filter((entry) => entry.kind === 'dish') },
-    { title: '东西放在哪', items: results.filter((entry) => entry.kind === 'item') },
-    { title: '小管家', items: results.filter((entry) => entry.kind === 'agent') },
+    { title: '动作', items: results.filter((entry) => sectionOf(entry) === 'action') },
+    { title: '智能家居', items: results.filter((entry) => sectionOf(entry) === 'smart-home') },
+    { title: '页面', items: results.filter((entry) => sectionOf(entry) === 'page') },
+    { title: '菜品', items: results.filter((entry) => sectionOf(entry) === 'dish') },
+    { title: '东西放在哪', items: results.filter((entry) => sectionOf(entry) === 'item') },
+    { title: '小管家', items: results.filter((entry) => sectionOf(entry) === 'agent') },
   ];
   let shown = 0;
 
@@ -340,11 +333,12 @@ export function CommandPalette() {
                     shown += 1;
                     const active = index === cursor;
                     const iconName =
-                      entry.kind === 'page'
+                      entry.icon ??
+                      (entry.kind === 'page'
                         ? entry.id
                         : entry.kind === 'agent'
                           ? 'assistant'
-                          : entry.kind;
+                          : entry.kind);
                     return (
                       <button
                         key={entry.id}

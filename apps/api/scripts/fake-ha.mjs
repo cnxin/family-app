@@ -251,10 +251,16 @@ export async function startFakeHomeAssistant({
       const now = Date.now();
       const series =
         ha.history[entityId] ??
-        [3, 2, 1].map((hoursAgo, index) => ({
-          state: String(Number(current.state) - index),
-          last_changed: new Date(now - hoursAgo * 3_600_000).toISOString(),
-        }));
+        (entityId?.startsWith('climate.') && typeof current.attributes?.current_temperature === 'number'
+          ? [3, 2, 1].map((hoursAgo, index) => ({
+              state: current.state,
+              attributes: { current_temperature: Number(current.attributes.current_temperature) - index },
+              last_updated: new Date(now - hoursAgo * 3_600_000).toISOString(),
+            }))
+          : [3, 2, 1].map((hoursAgo, index) => ({
+              state: String(Number(current.state) - index),
+              last_changed: new Date(now - hoursAgo * 3_600_000).toISOString(),
+            })));
       return send(200, [series.map((point) => ({ entity_id: entityId, ...point }))]);
     }
     const service = /^\/api\/services\/([a-z_]+)\/([a-z_]+)$/.exec(request.url ?? '');
@@ -304,7 +310,17 @@ export async function startFakeHomeAssistant({
       'select.select_option': [data.option ?? current.state],
       'number.set_value': [String(data.value ?? current.state)],
       'button.press': [new Date().toISOString()],
-      'light.turn_on': ['on'],
+      'light.turn_on': [
+        'on',
+        {
+          ...(typeof data.brightness_pct === 'number'
+            ? { brightness: Math.round((data.brightness_pct / 100) * 255) }
+            : {}),
+          ...(typeof data.color_temp_kelvin === 'number'
+            ? { color_temp_kelvin: data.color_temp_kelvin }
+            : {}),
+        },
+      ],
       'light.turn_off': ['off'],
     };
     const [state, attributes] = transitions[`${domain}.${service}`] ?? [current.state];

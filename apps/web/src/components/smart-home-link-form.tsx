@@ -1,0 +1,245 @@
+import { useState } from 'react';
+import {
+  smartHomeLinkActionsFor,
+  type SmartHomeAction,
+  type SmartHomeLink,
+  type SmartHomeLinkTrigger,
+} from '@family/contracts';
+import { useCreateSmartHomeLink, useUpdateSmartHomeLink } from '../lib/queries';
+import { SMART_HOME_ACTION_LABELS } from '../lib/smart-home-copy';
+import { pushToast } from '../lib/toast';
+import { Field } from './media-settings-parts';
+import { Button, Input, Segmented, selectClass } from './ui';
+
+export type ControllableDevice = { id: string; displayName: string; primaryDomain: string };
+
+const TRIGGERS: { value: SmartHomeLinkTrigger; label: string }[] = [
+  { value: 'task_done', label: '家务打勾' },
+  { value: 'meal_done', label: '整餐做完' },
+  { value: 'calendar_before', label: '日程开始前' },
+];
+
+function initialAreasText(link?: SmartHomeLink | null) {
+  if (link?.action !== 'clean_area') return '';
+  if (Array.isArray(link.value)) return link.value.join('、');
+  return typeof link.value === 'string' ? link.value : '';
+}
+
+export function LinkForm({
+  devices,
+  editing = null,
+  onDone,
+}: {
+  devices: ControllableDevice[];
+  editing?: SmartHomeLink | null;
+  onDone?: () => void;
+}) {
+  const create = useCreateSmartHomeLink();
+  const update = useUpdateSmartHomeLink();
+  const pending = create.isPending || update.isPending;
+  const [name, setName] = useState(editing?.name ?? '');
+  const [trigger, setTrigger] = useState<SmartHomeLinkTrigger>(editing?.trigger ?? 'task_done');
+  const [keyword, setKeyword] = useState(editing?.keyword ?? '');
+  const [offset, setOffset] = useState(editing?.trigger === 'calendar_before' ? editing.offsetMinutes : 10);
+  const [target, setTarget] = useState(
+    (editing?.targetDeviceId && devices.some((d) => d.id === editing.targetDeviceId)
+      ? editing.targetDeviceId
+      : devices[0]?.id) ?? '',
+  );
+  const domain = devices.find((device) => device.id === target)?.primaryDomain ?? '';
+  const actions = smartHomeLinkActionsFor(domain);
+  const [action, setAction] = useState<SmartHomeAction | ''>(editing?.action ?? '');
+  const chosen = action && actions.includes(action) ? action : actions[0] ?? '';
+  const [temperature, setTemperature] = useState(
+    editing?.action === 'set_temperature' && typeof editing.value === 'number' ? editing.value : 26,
+  );
+  const [position, setPosition] = useState(
+    editing?.action === 'set_position' && typeof editing.value === 'number' ? editing.value : 20,
+  );
+  const [brightness, setBrightness] = useState(
+    editing?.action === 'set_brightness' && typeof editing.value === 'number' ? editing.value : 80,
+  );
+  const [colorTemp, setColorTemp] = useState(
+    editing?.action === 'set_color_temp' && typeof editing.value === 'number' ? editing.value : 4000,
+  );
+  const [areasText, setAreasText] = useState(() => initialAreasText(editing));
+  const cleanAreas = areasText
+    .split(/[,，、;；]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  if (!devices.length) {
+    return (
+      <p className="px-3.5 py-3 text-[12px] text-ink-soft">
+        先在「连接与设备」里给想联动的设备勾上「允许在小管家里控制」，这里才能选它。
+      </p>
+    );
+  }
+
+  const keywordLabel =
+    trigger === 'task_done'
+      ? '家务标题里有这个词'
+      : trigger === 'meal_done'
+        ? '哪一餐或哪道菜（晚餐 / 午餐 / 早餐 / 全部 或菜名）'
+        : '日程标题里有这个词';
+  const keywordPlaceholder =
+    trigger === 'task_done' ? '比如：打扫' : trigger === 'meal_done' ? '比如：晚餐' : '比如：电影';
+
+  return (
+    <form
+      {...(editing ? { 'data-smart-home-link-edit-form': editing.id } : { 'data-smart-home-link-form': true })}
+      className="flex flex-col gap-3 border-t border-border px-3.5 py-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!chosen) return;
+        const value =
+          chosen === 'set_temperature'
+            ? temperature
+            : chosen === 'set_position'
+              ? position
+              : chosen === 'set_brightness'
+                ? brightness
+                : chosen === 'set_color_temp'
+                  ? colorTemp
+                  : chosen === 'clean_area'
+                    ? cleanAreas
+                    : undefined;
+        if (editing) {
+          update.mutate(
+            {
+              id: editing.id,
+              body: {
+                name: name.trim(),
+                trigger,
+                keyword: keyword.trim(),
+                offsetMinutes: trigger === 'calendar_before' ? offset : 0,
+                targetDeviceId: target,
+                action: chosen,
+                value: value ?? null,
+              },
+            },
+            {
+              onSuccess: () => {
+                navigator.vibrate?.(10);
+                pushToast(`已保存联动「${name.trim()}」`, undefined, 'success');
+                onDone?.();
+              },
+            },
+          );
+          return;
+        }
+        create.mutate(
+          {
+            name: name.trim(),
+            trigger,
+            keyword: keyword.trim(),
+            ...(trigger === 'calendar_before' ? { offsetMinutes: offset } : {}),
+            targetDeviceId: target,
+            action: chosen,
+            ...(value !== undefined ? { value } : {}),
+          },
+          {
+            onSuccess: () => {
+              navigator.vibrate?.(10);
+              pushToast(`联动「${name.trim()}」建好了`, undefined, 'success');
+              setName('');
+              setKeyword('');
+              setAreasText('');
+            },
+          },
+        );
+      }}
+    >
+      <p className="text-[13px] font-medium">{editing ? '修改这条联动' : '新建一条'}</p>
+      <Segmented<SmartHomeLinkTrigger> value={trigger} options={TRIGGERS} onChange={setTrigger} />
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Field label="名字">
+          <Input aria-label="联动名字" maxLength={40} placeholder="比如：打扫就扫地" value={name} onChange={(event) => setName(event.target.value)} />
+        </Field>
+        <Field label={keywordLabel}>
+          <Input aria-label="标题关键词" maxLength={40} placeholder={keywordPlaceholder} value={keyword} onChange={(event) => setKeyword(event.target.value)} />
+        </Field>
+      </div>
+      {trigger === 'calendar_before' ? (
+        <Field label="提前几分钟">
+          <Input
+            aria-label="提前几分钟"
+            type="number"
+            min={0}
+            max={720}
+            value={offset}
+            onChange={(event) => setOffset(Math.min(720, Math.max(0, Math.round(Number(event.target.value) || 0))))}
+          />
+        </Field>
+      ) : null}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Field label="让哪台设备">
+          <select
+            aria-label="联动目标设备"
+            className={`${selectClass} min-h-11 w-full`}
+            value={target}
+            onChange={(event) => {
+              setTarget(event.target.value);
+              setAction('');
+            }}
+          >
+            {devices.map((device) => (
+              <option key={device.id} value={device.id}>
+                {device.displayName}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="做什么">
+          <select
+            aria-label="联动动作"
+            className={`${selectClass} min-h-11 w-full`}
+            value={chosen}
+            onChange={(event) => setAction(event.target.value as SmartHomeAction)}
+          >
+            {actions.map((one) => (
+              <option key={one} value={one}>
+                {SMART_HOME_ACTION_LABELS[one]}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      {chosen === 'set_temperature' ? (
+        <Field label="设定温度（°C，10-45）">
+          <Input aria-label="联动参数值" type="number" min={10} max={45} value={temperature} onChange={(event) => setTemperature(Math.min(45, Math.max(10, Math.round(Number(event.target.value) || 26))))} />
+        </Field>
+      ) : chosen === 'set_position' ? (
+        <Field label="开合位置（0-100%）">
+          <Input aria-label="联动参数值" type="number" min={0} max={100} value={position} onChange={(event) => setPosition(Math.min(100, Math.max(0, Math.round(Number(event.target.value) || 0))))} />
+        </Field>
+      ) : chosen === 'set_brightness' ? (
+        <Field label="灯光亮度（0-100%）">
+          <Input aria-label="联动参数值" type="number" min={0} max={100} value={brightness} onChange={(event) => setBrightness(Math.min(100, Math.max(0, Math.round(Number(event.target.value) || 0))))} />
+        </Field>
+      ) : chosen === 'set_color_temp' ? (
+        <Field label="灯光色温（1500-10000K）">
+          <Input aria-label="联动参数值" type="number" min={1500} max={10000} step={100} value={colorTemp} onChange={(event) => setColorTemp(Math.min(10000, Math.max(1500, Math.round(Number(event.target.value) || 4000))))} />
+        </Field>
+      ) : chosen === 'clean_area' ? (
+        <Field label="清扫房间或区域（多个用顿号或逗号隔开）">
+          <Input aria-label="联动参数值" maxLength={100} placeholder="比如：餐厅、厨房" value={areasText} onChange={(event) => setAreasText(event.target.value)} />
+        </Field>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="submit"
+          className="min-h-11"
+          disabled={pending || !name.trim() || !keyword.trim() || !chosen || (chosen === 'clean_area' && !cleanAreas.length)}
+        >
+          {editing ? '保存修改' : '建这条联动'}
+        </Button>
+        {editing && onDone ? (
+          <Button type="button" variant="ghost" className="min-h-11" disabled={pending} onClick={onDone}>
+            取消
+          </Button>
+        ) : null}
+      </div>
+    </form>
+  );
+}

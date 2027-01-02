@@ -231,7 +231,8 @@ export class SmartHomePanelService {
     const context = await this.smartHome.deviceContext(row);
     const access = entityAccess(row, context, entityId);
     if (access.kind !== 'ok') throw new NotFoundException('这台设备没有这个实体');
-    const unit = typeof access.raw?.attributes?.unit_of_measurement === 'string' ? access.raw.attributes.unit_of_measurement : null;
+    const rawUnit = typeof access.raw?.attributes?.unit_of_measurement === 'string' ? access.raw.attributes.unit_of_measurement : null;
+    const unit = rawUnit ?? (entityId.startsWith('climate.') ? '°C' : null);
     const empty = { entityId, unit, points: [] };
     const key = `${user.householdId}:${entityId}`;
     const cached = this.historyCache.get(key);

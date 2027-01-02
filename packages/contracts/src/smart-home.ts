@@ -96,6 +96,9 @@ export const smartHomeEntityStateSchema = z.object({
   fanMode: z.string().nullable(),
   swingMode: z.string().nullable(),
   humidity: z.number().nullable(),
+  /** light：当前亮度百分比（0-100）与色温（K），不支持或关灯未上报时为 null */
+  brightness: z.number().nullable().optional(),
+  colorTempKelvin: z.number().nullable().optional(),
 });
 export type SmartHomeEntityState = z.infer<typeof smartHomeEntityStateSchema>;
 
@@ -292,6 +295,8 @@ export const SMART_HOME_ACTIONS = {
   vacuum: ['start', 'pause', 'return_to_base'],
   cover: ['open', 'stop', 'close'],
   switch: ['turn_on', 'turn_off'],
+  light: ['turn_on', 'turn_off'],
+  fan: ['turn_on', 'turn_off'],
   scene: ['activate'],
   // 场景行里的脚本（King 2026-09-29 拍板 4）：script.turn_on，只限白名单里的脚本
   script: ['activate'],
@@ -309,6 +314,7 @@ export const smartHomeAction = z.enum([
   // R1b 详情面板（redesign §9.5）：带值的动作，值按 HA 当前属性校验
   'set_position', 'set_temperature', 'set_hvac_mode', 'set_fan_mode', 'set_swing_mode', 'set_fan_speed',
   'clean_area', 'select_option', 'set_value', 'press',
+  'set_brightness', 'set_color_temp',
 ]);
 export type SmartHomeAction = z.infer<typeof smartHomeAction>;
 
@@ -316,12 +322,12 @@ export function smartHomeActionsFor(domain: string): readonly SmartHomeAction[] 
   return (SMART_HOME_ACTIONS as Record<string, readonly SmartHomeAction[]>)[domain] ?? [];
 }
 
-/** 联动与小管家提案在主实体上额外支持的带参数动作（调温、窗帘位置、分区清扫）。 */
+/** 联动与小管家提案在主实体上额外支持的带参数动作（调温、窗帘位置、分区清扫、调光调色温）。 */
 const SMART_HOME_PARAMETERIZED_ACTIONS: Partial<Record<string, readonly SmartHomeAction[]>> = {
   climate: ['set_temperature'],
   cover: ['set_position'],
   vacuum: ['clean_area'],
-  light: ['turn_on', 'turn_off'],
+  light: ['turn_on', 'turn_off', 'set_brightness', 'set_color_temp'],
   fan: ['turn_on', 'turn_off'],
   humidifier: ['turn_on', 'turn_off'],
   water_heater: ['turn_on', 'turn_off'],
@@ -360,6 +366,8 @@ export const SMART_HOME_ACTION_LABELS: Record<SmartHomeAction, string> = {
   select_option: '换选项',
   set_value: '调数值',
   press: '按一下',
+  set_brightness: '调亮度',
+  set_color_temp: '调色温',
 };
 
 export function formatSmartHomeActionValue(
@@ -369,7 +377,8 @@ export function formatSmartHomeActionValue(
   if (value === null || value === undefined) return null;
   if (Array.isArray(value)) return value.join('、');
   if (action === 'set_temperature') return `${value}°C`;
-  if (action === 'set_position') return `${value}%`;
+  if (action === 'set_position' || action === 'set_brightness') return `${value}%`;
+  if (action === 'set_color_temp') return `${value}K`;
   return String(value);
 }
 
@@ -468,6 +477,16 @@ export const smartHomeControlSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('toggle') }),
   z.object({ kind: z.literal('button') }),
   z.object({ kind: z.literal('scene') }),
+  z.object({
+    kind: z.literal('light'),
+    brightness: z.boolean(),
+    colorTemp: z
+      .object({
+        minKelvin: z.number(),
+        maxKelvin: z.number(),
+      })
+      .nullable(),
+  }),
   z.object({ kind: z.literal('select'), options: z.array(smartHomeChoiceSchema) }),
   z.object({
     kind: z.literal('number'),

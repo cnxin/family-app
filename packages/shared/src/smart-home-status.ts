@@ -11,6 +11,8 @@ export interface SmartHomeStateLike {
   battery: number | null;
   targetTemperature: number | null;
   currentTemperature: number | null;
+  brightness?: number | null;
+  colorTempKelvin?: number | null;
 }
 
 /** 一句状态。tone 决定颜色：on 高亮、warn 提醒、off 平常、muted 连不上。 */
@@ -112,7 +114,14 @@ export function smartHomeStateLine(
         state.position != null && state.state !== 'closed' && state.position !== 100 ? `开了 ${state.position}%` : null;
       return { text, detail, tone };
     }
-    case 'light':
+    case 'light': {
+      if (state.state !== 'on') return { text: '关着', detail: null, tone: 'off' };
+      const parts = [
+        state.brightness != null ? `${state.brightness}%` : null,
+        state.colorTempKelvin != null ? `${state.colorTempKelvin}K` : null,
+      ].filter(Boolean);
+      return { text: '开着', detail: parts.length ? parts.join(' · ') : null, tone: 'on' };
+    }
     case 'switch':
     case 'input_boolean':
     case 'fan':
@@ -223,8 +232,13 @@ export function deviceStatusLine(device: SmartHomeDeviceLike, { long = false } =
       }
       return { ...base, detail: null };
     }
+    case 'light': {
+      if (state.state !== 'on') return { text: '已关', detail: null, tone: 'off' };
+      const bri = state.brightness != null ? ` · ${state.brightness}%` : '';
+      const kelvin = long && state.colorTempKelvin != null ? ` · ${state.colorTempKelvin}K` : '';
+      return { text: `开着${bri}${kelvin}`, detail: null, tone: 'on' };
+    }
     case 'switch':
-    case 'light':
     case 'fan':
       return state.state === 'on' ? { text: '开着', detail: null, tone: 'on' } : { text: '已关', detail: null, tone: 'off' };
     default:
