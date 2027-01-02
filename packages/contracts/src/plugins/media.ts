@@ -51,7 +51,7 @@ export const mediaManifest = {
     {
       id: 'media.add-watchlist',
       label: '加一部想看的影视进片单',
-      keywords: ['片单', '想看', '电影', '电视剧', '观影'],
+      keywords: ['片单', '想看', '电影', '电视剧', '追剧'],
       deepLink: '/life/media/watchlist?create=1',
     },
   ],

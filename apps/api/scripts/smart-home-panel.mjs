@@ -439,9 +439,9 @@ try {
     },
   ];
   await wait(2_100);
-  const fanId = await add({ entityId: 'fan.living_room_fan' });
+  const fanId = await add({ haDeviceId: 'dev_living_fan' });
   await patch(fanId, { controllable: true, minRole: 'member' });
-  const humId = await add({ entityId: 'humidifier.bedroom_humidifier' });
+  const humId = await add({ haDeviceId: 'dev_bedroom_hum' });
   await patch(humId, { controllable: true, minRole: 'member' });
 
   const fanPrimary = (await panel(fanId, member)).body.data.primary;

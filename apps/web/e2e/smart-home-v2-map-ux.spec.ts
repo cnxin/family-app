@@ -169,10 +169,10 @@ test('家庭地图抽屉一键换位置与桌面画布拖拽换柜子', async ({
     await picker.locator(`[data-location-option="${cabB.id}"]`).click();
     await expect
       .poll(async () => {
-        const rows = await admin.get<{ id: string; defaultLocationId: string | null }[]>('/inventory-items');
-        return rows.find((r) => r.id === item.id)?.defaultLocationId;
+        const contents = await admin.get<{ items: { id: string }[] }>(`/locations/${cabB.id}/contents`);
+        return contents.items.some((r) => r.id === item.id);
       })
-      .toBe(cabB.id);
+      .toBe(true);
 
     // 2. 桌面端：直接从餐边柜抽屉把物品拖到画布上的「电视柜」
     if (!isMobile) {
@@ -184,10 +184,10 @@ test('家庭地图抽屉一键换位置与桌面画布拖拽换柜子', async ({
       await row.dragTo(targetCab);
       await expect
         .poll(async () => {
-          const rows = await admin.get<{ id: string; defaultLocationId: string | null }[]>('/inventory-items');
-          return rows.find((r) => r.id === item.id)?.defaultLocationId;
+          const contents = await admin.get<{ items: { id: string }[] }>(`/locations/${cabA.id}/contents`);
+          return contents.items.some((r) => r.id === item.id);
         })
-        .toBe(cabA.id);
+        .toBe(true);
     }
 
     expect(errors).toEqual([]);
