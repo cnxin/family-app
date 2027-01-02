@@ -181,7 +181,7 @@ export function ItemDetail({
           data-kitchen-dish-recipe={item.dishId}
           className="mb-1.5 text-[12.5px] font-medium text-accent hover:underline"
         >
-          {variants.length === 0 ? '去菜谱页补做法 →' : '去菜谱页看完整做法 →'}
+          {!current || current.steps.length === 0 ? '去菜谱页补做法 →' : '去菜谱页看完整做法 →'}
         </Link>
       </div>
 
