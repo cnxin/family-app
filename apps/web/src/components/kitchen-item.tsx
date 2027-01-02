@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import type {
   MemberProfile,
   MenuEvent,
@@ -174,6 +175,14 @@ export function ItemDetail({
             ))}
           </select>
         </label>
+
+        <Link
+          to={`/eat/recipes?dish=${item.dishId}`}
+          data-kitchen-dish-recipe={item.dishId}
+          className="mb-1.5 text-[12.5px] font-medium text-accent hover:underline"
+        >
+          {variants.length === 0 ? '去菜谱页补做法 →' : '去菜谱页看完整做法 →'}
+        </Link>
       </div>
 
       {recipe.isPending ? (
