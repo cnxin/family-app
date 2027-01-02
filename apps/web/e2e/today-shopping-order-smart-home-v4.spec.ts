@@ -106,7 +106,8 @@ test('今天页原地勾购物与点提醒直达、购物清单未买快筛与�
     temporarilyChecked.length = 0;
 
     // 2. 购物清单页（独立日期）：「只看未买」快筛与「清理已买 1 项」批量移除
-    const isolatedDate = '2099-06-15';
+    const isolatedDate = isMobile ? '2099-06-16' : '2099-06-15';
+    const orderDate = isMobile ? '2099-06-18' : '2099-06-17';
     const isoA = await admin.post<{ id: string }>('/shopping-items', {
       date: isolatedDate,
       customName: stamp('有机菠菜'),
@@ -147,8 +148,10 @@ test('今天页原地勾购物与点提醒直达、购物清单未买快筛与�
       await admin.delete(`/shopping-items/${isoB.id}`).catch(() => undefined);
     }
 
-    // 3. 点菜页：提交菜单后展示确认条与快捷入口，手机端浮条高亮显示本餐已点
-    await page.goto('/eat/order');
+    // 3. 点菜页（独立远期晚餐，避免污染今天午餐卡空白态断言）：提交菜单后展示确认条与快捷入口，手机端浮条高亮显示本餐已点
+    await page.goto(`/eat/order?date=${orderDate}&meal=dinner`);
+    await expect(page.getByLabel('选择日期')).toHaveValue(orderDate);
+    await expect(page.getByRole('button', { name: '晚餐', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.getByPlaceholder('搜菜名').fill(dish.name);
     await page.getByRole('button', { name: `把${dish.name}加进菜单` }).click();
     if (isMobile) {
@@ -158,7 +161,10 @@ test('今天页原地勾购物与点提醒直达、购物清单未买快筛与�
     const banner = page.locator('[data-order-submitted-banner]');
     await expect(banner).toBeVisible();
     await expect(banner).toContainText(dish.name);
-    await expect(banner.getByRole('link', { name: /去厨房看这一餐/ })).toBeVisible();
+    await expect(banner.getByRole('link', { name: /去厨房看这一餐/ })).toHaveAttribute(
+      'href',
+      `/eat/kitchen?date=${orderDate}&meal=dinner`,
+    );
     if (isMobile) {
       await expect(page.getByRole('button', { name: /本餐已点 .* 道 · 查看或加菜/ })).toBeVisible();
     }
