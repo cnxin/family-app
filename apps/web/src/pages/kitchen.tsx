@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { MemberAvatar } from '../components/visuals';
 import {
   MEAL_LABELS,
-  todayISO,
   useConfirmConsumption,
   useGenerateShoppingList,
   useMembers,
@@ -13,6 +12,7 @@ import {
   useMenuMutations,
   useMenusOfDate,
 } from '../lib/queries';
+import { useHouseholdToday } from '../lib/use-household-today';
 import { useMealDeepLink } from '../lib/meal-deep-link';
 import { pushToast } from '../lib/toast';
 import { QueryFrame } from '../components/query-state';
@@ -265,7 +265,7 @@ function MealSection({
 
 export function KitchenPage() {
   const { session } = useAuth();
-  const today = todayISO();
+  const today = useHouseholdToday();
   const { date, setDate, locate } = useMealDeepLink(today);
   const [rejecting, setRejecting] = useState<{ item: MenuItem; reason: string } | null>(null);
   const [posterOpen, setPosterOpen] = useState(false);

@@ -322,6 +322,18 @@ export async function startFakeHomeAssistant({
         },
       ],
       'light.turn_off': ['off'],
+      'fan.turn_on': ['on'],
+      'fan.turn_off': ['off'],
+      'fan.set_percentage': [
+        data.percentage === 0 ? 'off' : 'on',
+        { percentage: data.percentage },
+      ],
+      'fan.oscillate': [current.state, { oscillating: Boolean(data.oscillating) }],
+      'fan.set_preset_mode': ['on', { preset_mode: data.preset_mode }],
+      'humidifier.turn_on': ['on'],
+      'humidifier.turn_off': ['off'],
+      'humidifier.set_humidity': [current.state, { humidity: data.humidity }],
+      'humidifier.set_mode': [current.state, { mode: data.mode }],
     };
     const [state, attributes] = transitions[`${domain}.${service}`] ?? [current.state];
     return setState(entityId, state, attributes);

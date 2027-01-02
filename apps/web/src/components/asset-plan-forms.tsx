@@ -2,12 +2,12 @@ import { useState } from 'react';
 import type { MaintenanceConsumable, MaintenancePlan } from '@family/contracts';
 import {
   shiftDays,
-  todayISO,
   useCreateMaintenancePlan,
   useInventory,
   useUpsertMaintenanceConsumable,
 } from '../lib/queries';
 import { pushToast } from '../lib/toast';
+import { useHouseholdToday } from '../lib/use-household-today';
 import { Button, Dialog, Input } from './ui';
 
 const label = 'mb-1 block text-[12px] text-ink-soft';
@@ -22,9 +22,10 @@ export function PlanForm({
   onClose: () => void;
 }) {
   const create = useCreateMaintenancePlan();
+  const householdToday = useHouseholdToday();
   const [title, setTitle] = useState('');
   const [frequency, setFrequency] = useState('180');
-  const [nextDueDate, setNextDueDate] = useState(shiftDays(todayISO(), 30));
+  const [nextDueDate, setNextDueDate] = useState(shiftDays(householdToday, 30));
   const [note, setNote] = useState('');
   const [message, setMessage] = useState<string | null>(null);
 

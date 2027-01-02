@@ -131,6 +131,11 @@ export function presentHomeAssistantState(raw: HomeAssistantRawState): SmartHome
       : rawMireds !== null && rawMireds > 0
         ? Math.round(1_000_000 / rawMireds)
         : null;
+  const rawPct = numberOrNull(attributes.percentage);
+  const fanPercentage = rawPct !== null ? Math.max(0, Math.min(100, Math.round(rawPct))) : null;
+  const oscillating = typeof attributes.oscillating === 'boolean' ? attributes.oscillating : null;
+  const presetMode = stringOrNull(attributes.preset_mode) ?? stringOrNull(attributes.mode);
+  const targetHumidity = raw.entity_id.startsWith('humidifier.') ? numberOrNull(attributes.humidity) : null;
   return {
     state: raw.state.slice(0, 255),
     unit: stringOrNull(attributes.unit_of_measurement),
@@ -153,6 +158,10 @@ export function presentHomeAssistantState(raw: HomeAssistantRawState): SmartHome
     humidity: numberOrNull(attributes.current_humidity),
     brightness,
     colorTempKelvin,
+    fanPercentage,
+    oscillating,
+    presetMode,
+    targetHumidity,
   };
 }
 

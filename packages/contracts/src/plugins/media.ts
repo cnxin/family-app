@@ -1,7 +1,6 @@
 // 观影（J1.6）。片单、片库（Plex / Emby）、观看记录、MoviePilot 求片；没有跨插件 Service import。
 // 观影投票写的是投票插件的数据（polls 路由推 media），访客邀请里的观影投票登记在 guests.ts，都属跨插件引用（J1b）。
 // 财务流水的 sourceType 'media_subscription'、日历条目来源图标是业务数据引用，不在这里。
-// ⌘K 还没有观影动作（§8.2 缺项，J3 补）。
 import type { PluginManifest } from './types';
 
 export const mediaManifest = {
@@ -48,6 +47,14 @@ export const mediaManifest = {
       'media-connector-settings', 'media-metadata-sources', 'media-playback-users', 'viewing-sessions',
     ],
   },
+  actions: [
+    {
+      id: 'media.add-watchlist',
+      label: '加一部想看的影视进片单',
+      keywords: ['片单', '想看', '电影', '电视剧', '追剧'],
+      deepLink: '/life/media/watchlist?create=1',
+    },
+  ],
   queries: [
     { id: 'media.watch-candidates', label: '片单里能看的', server: 'media.watch-candidates', toolName: 'get_watch_candidates' },
   ],

@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Dish, MealType } from '@family/contracts';
-import { defaultMealType, todayISO } from './queries';
+import { defaultMealType } from './queries';
+import { useHouseholdToday } from './use-household-today';
 
 /** 购物车语义照搬旧客户端（H1 已删除）的菜篮：
  *  选菜只进购物车，备注在点菜当下就写，最后一次性「提交菜单」。
@@ -28,22 +29,28 @@ interface Cart {
 const CartContext = createContext<Cart | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [date, setDate] = useState(todayISO);
+  const householdToday = useHouseholdToday();
+  const [pickedDate, setPickedDate] = useState<string | null>(null);
+  const date = pickedDate ?? householdToday;
   const [mealType, setMealType] = useState<MealType>(defaultMealType);
   const [entries, setEntries] = useState<CartEntry[]>([]);
 
   const setTarget = useCallback((nextDate: string, nextMeal: MealType) => {
-    setDate(nextDate);
+    setPickedDate(nextDate);
     setMealType(nextMeal);
   }, []);
 
-  const add = useCallback((dish: Dish, note = '', recipeVariantId?: string) => {
-    setEntries((current) =>
-      current.some((entry) => entry.dish.id === dish.id)
-        ? current
-        : [...current, { dish, note, recipeVariantId }],
-    );
-  }, []);
+  const add = useCallback(
+    (dish: Dish, note = '', recipeVariantId?: string) => {
+      setPickedDate((current) => current ?? householdToday);
+      setEntries((current) =>
+        current.some((entry) => entry.dish.id === dish.id)
+          ? current
+          : [...current, { dish, note, recipeVariantId }],
+      );
+    },
+    [householdToday],
+  );
 
   const setNote = useCallback((dishId: string, note: string) => {
     setEntries((current) =>

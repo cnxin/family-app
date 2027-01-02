@@ -54,11 +54,14 @@ export function memoryKey(prefix: string) {
   return `${prefix}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
 }
 
-export function useMemories(input: {
-  status: 'active' | 'archived';
-  category: FamilyMemoryCategory | 'all';
-  q: string;
-}) {
+export function useMemories(
+  input: {
+    status: 'active' | 'archived';
+    category: FamilyMemoryCategory | 'all';
+    q: string;
+  },
+  enabled = true,
+) {
   const query = new URLSearchParams({ status: input.status });
   if (input.category !== 'all') query.set('category', input.category);
   if (input.q.trim()) query.set('q', input.q.trim());
@@ -66,6 +69,7 @@ export function useMemories(input: {
   return useQuery({
     queryKey: ['memories', search],
     queryFn: () => api<FamilyMemory[]>(`/memories?${search}`),
+    enabled,
   });
 }
 

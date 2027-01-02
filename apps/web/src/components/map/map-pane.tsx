@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { HouseholdMap, StorageLocation } from '@family/contracts';
 import { shapeBounds } from '@family/shared';
-import { useFindItemLocations, useMapBackground, useSmartHomeStates } from '../../lib/queries';
+import { useFindItemLocations, useMapBackground, useSetLocation, useSmartHomeStates } from '../../lib/queries';
 import { useModules } from '../../lib/queries/modules';
 import { roomBadgesMap, summarizeRoomSmartHome } from '../../lib/map-smart-home';
 import { pushToast } from '../../lib/toast';
@@ -9,12 +9,29 @@ import { DeviceDetail } from '../smart-home-panel';
 import { DetentSheet } from '../ui/detent-sheet';
 import { Button } from '../ui';
 import { MapCanvas, type MapCanvasHandle } from './map-canvas';
-import { MapDrawer } from './map-drawer';
+import { MAP_ITEM_DRAG_MIME, MapDrawer, type DraggableMapItem } from './map-drawer';
 import { MapSearch } from './map-search';
 import { mapItems } from './map-items';
 
-// 地图这一栏的看模式（item-location-plan §3 I2b）：搜索 → 画布 → 点了什么就出抽屉。
+// 地图这一栏的看模式（item-location-plan §3 I2b、§I4）：搜索 → 画布 → 点了什么就出抽屉，支持把抽屉里的物品拖到别的柜子 / 房间。
 // 编辑是另一个全屏组件（editor/map-editor.tsx，地图编辑器 v2）。
+
+function resolveDropLocationId(event: DragEvent<HTMLElement>): string | null {
+  const fromTarget = (el: Element | null | undefined): string | null => {
+    if (!el) return null;
+    const container = el.closest('[data-map-container]');
+    if (container) return container.getAttribute('data-map-container');
+    const room = el.closest('[data-map-room]');
+    if (room) return room.getAttribute('data-map-room');
+    return null;
+  };
+  const direct = fromTarget(event.target instanceof Element ? event.target : null);
+  if (direct) return direct;
+  if (typeof document !== 'undefined' && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
+    return fromTarget(document.elementFromPoint(event.clientX, event.clientY));
+  }
+  return null;
+}
 
 export function MapPane({
   map,
@@ -36,9 +53,12 @@ export function MapPane({
 }) {
   const canvas = useRef<MapCanvasHandle>(null);
   const background = useMapBackground(map);
+  const setLocation = useSetLocation();
   const [query, setQuery] = useState(initialQuery);
   const [debounced, setDebounced] = useState(initialQuery);
   const [openedDevice, setOpenedDevice] = useState<{ id: string; name: string } | null>(null);
+  const [draggingItem, setDraggingItem] = useState<DraggableMapItem | null>(null);
+  const [dropLocationId, setDropLocationId] = useState<string | null>(null);
   const hits = useFindItemLocations(debounced);
   const modules = useModules();
   const smartHomeEnabled = !modules.initialLoading && modules.visible('smart-home');
@@ -68,10 +88,11 @@ export function MapPane({
       const shown = placed(hit.locationId);
       if (shown) ids.add(shown.id);
     }
+    if (dropLocationId) ids.add(dropLocationId);
     return ids;
     // placed 只读 byId
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hitList, byId]);
+  }, [hitList, byId, dropLocationId]);
   const hitIds = useMemo(() => new Set(hitList.map((hit) => hit.locationId)), [hitList]);
   const hitNames = useMemo(() => new Set(hitList.map((hit) => hit.name)), [hitList]);
 
@@ -104,7 +125,13 @@ export function MapPane({
     }
   };
 
+  const handleDragItem = (next: DraggableMapItem | null) => {
+    setDraggingItem(next);
+    if (!next) setDropLocationId(null);
+  };
+
   const selected = selectedId ? byId.get(selectedId) ?? null : null;
+  const dropLocation = dropLocationId ? byId.get(dropLocationId) ?? null : null;
   const mapRooms = useMemo(
     () => locations.filter((one) => one.kind === 'room' && Boolean(one.mapShape) && !one.archivedAt),
     [locations],
@@ -123,6 +150,7 @@ export function MapPane({
       hitNames={hitNames}
       roomSmartHome={selectedRoomSmartHome}
       onOpenDevice={setOpenedDevice}
+      onDragItem={desktop ? handleDragItem : undefined}
       onPick={(id) => {
         select(id);
         focusOn(id);
@@ -133,22 +161,68 @@ export function MapPane({
 
   return (
     <div className="relative flex h-full min-h-0 flex-1 flex-col">
-        <MapSearch
-          query={query}
-          onQuery={setQuery}
-          hits={hitList}
-          loading={hits.isFetching}
-          onPick={(hit) => {
-            const shown = placed(hit.locationId);
-            if (!shown) {
-              pushToast(`「${hit.pathLabel}」还没画到地图上`);
-              return;
+      <MapSearch
+        query={query}
+        onQuery={setQuery}
+        hits={hitList}
+        loading={hits.isFetching}
+        onPick={(hit) => {
+          const shown = placed(hit.locationId);
+          if (!shown) {
+            pushToast(`「${hit.pathLabel}」还没画到地图上`);
+            return;
+          }
+          select(shown.id);
+          focusOn(shown.id);
+        }}
+      />
+      <div
+        className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-border bg-muted"
+        onDragOver={(event) => {
+          const hasPayload =
+            Boolean(draggingItem) || Array.from(event.dataTransfer?.types ?? []).includes(MAP_ITEM_DRAG_MIME);
+          if (!hasPayload) return;
+          const hoveredId = resolveDropLocationId(event);
+          const hovered = hoveredId ? byId.get(hoveredId) : null;
+          setDropLocationId(hovered && !hovered.archivedAt ? hovered.id : null);
+          if (hovered && !hovered.archivedAt) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+          }
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setDropLocationId(null);
+          }
+        }}
+        onDrop={(event) => {
+          const raw = event.dataTransfer?.getData(MAP_ITEM_DRAG_MIME);
+          let payload: DraggableMapItem | null = draggingItem;
+          if (raw) {
+            try {
+              payload = JSON.parse(raw) as DraggableMapItem;
+            } catch {
+              // ignore invalid drag payload
             }
-            select(shown.id);
-            focusOn(shown.id);
-          }}
-        />
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-card border border-border bg-muted">
+          }
+          const targetId = resolveDropLocationId(event) ?? dropLocationId;
+          const target = targetId ? byId.get(targetId) ?? null : null;
+          setDraggingItem(null);
+          setDropLocationId(null);
+          if (!payload || !target || target.archivedAt) return;
+          event.preventDefault();
+          if (target.id === payload.fromLocationId) return;
+          setLocation.mutate(
+            { target: payload.target, id: payload.targetId, locationId: target.id },
+            {
+              onSuccess: () => {
+                navigator.vibrate?.(10);
+                pushToast(`已把「${payload.name}」挪到「${target.pathLabel}」`, undefined, 'success');
+              },
+            },
+          );
+        }}
+      >
         <MapCanvas
           ref={canvas}
           label="家庭地图"
@@ -173,6 +247,17 @@ export function MapPane({
             </div>
           }
         />
+        {draggingItem ? (
+          <p
+            role="status"
+            data-map-drop-hint={dropLocation?.id ?? ''}
+            className="pointer-events-none absolute left-3 top-3 z-10 rounded-full border border-accent/35 bg-surface/95 px-3.5 py-1.5 text-[12.5px] font-medium text-ink shadow-sm backdrop-blur"
+          >
+            {dropLocation
+              ? `松手把「${draggingItem.name}」挪到「${dropLocation.pathLabel}」`
+              : `拖到画布上的柜子或房间即可给「${draggingItem.name}」换位置`}
+          </p>
+        ) : null}
         {!hasRooms ? (
           <p className="pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded-full bg-surface/90 px-3 py-1.5 text-[12.5px] text-ink-soft backdrop-blur">
             房间还没画上去，管理员在「编辑」里画

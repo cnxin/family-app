@@ -17,7 +17,14 @@ const TRIGGERS: { value: SmartHomeLinkTrigger; label: string }[] = [
   { value: 'task_done', label: '家务打勾' },
   { value: 'meal_done', label: '整餐做完' },
   { value: 'calendar_before', label: '日程开始前' },
+  { value: 'daily_time', label: '每天定时' },
 ];
+
+const DAILY_CYCLES = [
+  { value: 0, label: '每天' },
+  { value: 1, label: '工作日（周一至周五）' },
+  { value: 2, label: '周末（周六至周日）' },
+] as const;
 
 function initialAreasText(link?: SmartHomeLink | null) {
   if (link?.action !== 'clean_area') return '';
@@ -39,7 +46,15 @@ export function LinkForm({
   const pending = create.isPending || update.isPending;
   const [name, setName] = useState(editing?.name ?? '');
   const [trigger, setTrigger] = useState<SmartHomeLinkTrigger>(editing?.trigger ?? 'task_done');
-  const [keyword, setKeyword] = useState(editing?.keyword ?? '');
+  const [keyword, setKeyword] = useState(editing && editing.trigger !== 'daily_time' ? editing.keyword : '');
+  const [dailyTime, setDailyTime] = useState(
+    editing?.trigger === 'daily_time' && /^([01]\d|2[0-3]):[0-5]\d$/.test(editing.keyword)
+      ? editing.keyword
+      : '23:00',
+  );
+  const [dailyCycle, setDailyCycle] = useState(
+    editing?.trigger === 'daily_time' && [0, 1, 2].includes(editing.offsetMinutes) ? editing.offsetMinutes : 0,
+  );
   const [offset, setOffset] = useState(editing?.trigger === 'calendar_before' ? editing.offsetMinutes : 10);
   const [target, setTarget] = useState(
     (editing?.targetDeviceId && devices.some((d) => d.id === editing.targetDeviceId)
@@ -61,6 +76,18 @@ export function LinkForm({
   );
   const [colorTemp, setColorTemp] = useState(
     editing?.action === 'set_color_temp' && typeof editing.value === 'number' ? editing.value : 4000,
+  );
+  const [fanPct, setFanPct] = useState(
+    editing?.action === 'set_fan_percentage' && typeof editing.value === 'number' ? editing.value : 50,
+  );
+  const [humidity, setHumidity] = useState(
+    editing?.action === 'set_humidity' && typeof editing.value === 'number' ? editing.value : 55,
+  );
+  const [oscillating, setOscillating] = useState<'on' | 'off'>(
+    editing?.action === 'set_oscillating' && editing.value === 'off' ? 'off' : 'on',
+  );
+  const [presetMode, setPresetMode] = useState(
+    editing?.action === 'set_preset_mode' && typeof editing.value === 'string' ? editing.value : 'sleep',
   );
   const [areasText, setAreasText] = useState(() => initialAreasText(editing));
   const cleanAreas = areasText
@@ -84,6 +111,8 @@ export function LinkForm({
         : '日程标题里有这个词';
   const keywordPlaceholder =
     trigger === 'task_done' ? '比如：打扫' : trigger === 'meal_done' ? '比如：晚餐' : '比如：电影';
+  const effectiveKeyword = trigger === 'daily_time' ? dailyTime.trim() : keyword.trim();
+  const effectiveOffset = trigger === 'calendar_before' ? offset : trigger === 'daily_time' ? dailyCycle : 0;
 
   return (
     <form
@@ -101,9 +130,17 @@ export function LinkForm({
                 ? brightness
                 : chosen === 'set_color_temp'
                   ? colorTemp
-                  : chosen === 'clean_area'
-                    ? cleanAreas
-                    : undefined;
+                  : chosen === 'set_fan_percentage'
+                    ? fanPct
+                    : chosen === 'set_humidity'
+                      ? humidity
+                      : chosen === 'set_oscillating'
+                        ? oscillating
+                        : chosen === 'set_preset_mode'
+                          ? presetMode.trim()
+                          : chosen === 'clean_area'
+                            ? cleanAreas
+                            : undefined;
         if (editing) {
           update.mutate(
             {
@@ -111,8 +148,8 @@ export function LinkForm({
               body: {
                 name: name.trim(),
                 trigger,
-                keyword: keyword.trim(),
-                offsetMinutes: trigger === 'calendar_before' ? offset : 0,
+                keyword: effectiveKeyword,
+                offsetMinutes: effectiveOffset,
                 targetDeviceId: target,
                 action: chosen,
                 value: value ?? null,
@@ -132,8 +169,8 @@ export function LinkForm({
           {
             name: name.trim(),
             trigger,
-            keyword: keyword.trim(),
-            ...(trigger === 'calendar_before' ? { offsetMinutes: offset } : {}),
+            keyword: effectiveKeyword,
+            ...(trigger === 'calendar_before' || trigger === 'daily_time' ? { offsetMinutes: effectiveOffset } : {}),
             targetDeviceId: target,
             action: chosen,
             ...(value !== undefined ? { value } : {}),
@@ -152,14 +189,62 @@ export function LinkForm({
     >
       <p className="text-[13px] font-medium">{editing ? '修改这条联动' : '新建一条'}</p>
       <Segmented<SmartHomeLinkTrigger> value={trigger} options={TRIGGERS} onChange={setTrigger} />
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Field label="名字">
-          <Input aria-label="联动名字" maxLength={40} placeholder="比如：打扫就扫地" value={name} onChange={(event) => setName(event.target.value)} />
-        </Field>
-        <Field label={keywordLabel}>
-          <Input aria-label="标题关键词" maxLength={40} placeholder={keywordPlaceholder} value={keyword} onChange={(event) => setKeyword(event.target.value)} />
-        </Field>
-      </div>
+      {trigger === 'daily_time' ? (
+        <div className="grid gap-2 sm:grid-cols-3">
+          <Field label="名字">
+            <Input
+              aria-label="联动名字"
+              maxLength={40}
+              placeholder="比如：夜里自动关灯"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Field>
+          <Field label="定时时刻（家庭时区）">
+            <Input
+              aria-label="定时时间"
+              type="time"
+              value={dailyTime}
+              onChange={(event) => setDailyTime(event.target.value)}
+            />
+          </Field>
+          <Field label="重复周期">
+            <select
+              aria-label="重复周期"
+              className={`${selectClass} min-h-11 w-full`}
+              value={dailyCycle}
+              onChange={(event) => setDailyCycle(Number(event.target.value))}
+            >
+              {DAILY_CYCLES.map((cycle) => (
+                <option key={cycle.value} value={cycle.value}>
+                  {cycle.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Field label="名字">
+            <Input
+              aria-label="联动名字"
+              maxLength={40}
+              placeholder="比如：打扫就扫地"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </Field>
+          <Field label={keywordLabel}>
+            <Input
+              aria-label="标题关键词"
+              maxLength={40}
+              placeholder={keywordPlaceholder}
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+            />
+          </Field>
+        </div>
+      )}
       {trigger === 'calendar_before' ? (
         <Field label="提前几分钟">
           <Input
@@ -221,6 +306,25 @@ export function LinkForm({
         <Field label="灯光色温（1500-10000K）">
           <Input aria-label="联动参数值" type="number" min={1500} max={10000} step={100} value={colorTemp} onChange={(event) => setColorTemp(Math.min(10000, Math.max(1500, Math.round(Number(event.target.value) || 4000))))} />
         </Field>
+      ) : chosen === 'set_fan_percentage' ? (
+        <Field label="风扇风速（0-100%）">
+          <Input aria-label="联动参数值" type="number" min={0} max={100} value={fanPct} onChange={(event) => setFanPct(Math.min(100, Math.max(0, Math.round(Number(event.target.value) || 0))))} />
+        </Field>
+      ) : chosen === 'set_humidity' ? (
+        <Field label="目标湿度（20-95%）">
+          <Input aria-label="联动参数值" type="number" min={20} max={95} value={humidity} onChange={(event) => setHumidity(Math.min(95, Math.max(20, Math.round(Number(event.target.value) || 55))))} />
+        </Field>
+      ) : chosen === 'set_oscillating' ? (
+        <Field label="摇头状态">
+          <select aria-label="联动参数值" className={`${selectClass} min-h-11 w-full`} value={oscillating} onChange={(event) => setOscillating(event.target.value as 'on' | 'off')}>
+            <option value="on">开启摇头</option>
+            <option value="off">关闭摇头</option>
+          </select>
+        </Field>
+      ) : chosen === 'set_preset_mode' ? (
+        <Field label="预设模式标识（如 sleep / eco / natural）">
+          <Input aria-label="联动参数值" maxLength={60} value={presetMode} onChange={(event) => setPresetMode(event.target.value)} />
+        </Field>
       ) : chosen === 'clean_area' ? (
         <Field label="清扫房间或区域（多个用顿号或逗号隔开）">
           <Input aria-label="联动参数值" maxLength={100} placeholder="比如：餐厅、厨房" value={areasText} onChange={(event) => setAreasText(event.target.value)} />
@@ -230,7 +334,14 @@ export function LinkForm({
         <Button
           type="submit"
           className="min-h-11"
-          disabled={pending || !name.trim() || !keyword.trim() || !chosen || (chosen === 'clean_area' && !cleanAreas.length)}
+          disabled={
+            pending ||
+            !name.trim() ||
+            !effectiveKeyword ||
+            !chosen ||
+            (chosen === 'clean_area' && !cleanAreas.length) ||
+            (chosen === 'set_preset_mode' && !presetMode.trim())
+          }
         >
           {editing ? '保存修改' : '建这条联动'}
         </Button>

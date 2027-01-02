@@ -395,6 +395,141 @@ try {
   );
   await request(`/smart-home/links/${createdLink.body.data.id}`, owner, 'DELETE');
 
+  console.log('10. 风扇调速摇头预设模式、加湿器目标湿度与按家庭时区每日定时联动');
+  ha.devices = [
+    ...ha.devices,
+    { id: 'dev_living_fan', name: '空气循环扇', name_by_user: null, area_id: 'living_room', manufacturer: 'Xiaomi', model: 'fan.p30' },
+    { id: 'dev_bedroom_hum', name: '卧室加湿器', name_by_user: null, area_id: 'bedroom', manufacturer: 'Xiaomi', model: 'humidifier.v2' },
+  ];
+  ha.entityRegistry = [
+    ...ha.entityRegistry,
+    { entity_id: 'fan.living_room_fan', device_id: 'dev_living_fan', area_id: 'living_room', entity_category: null, disabled_by: null, hidden_by: null },
+    { entity_id: 'humidifier.bedroom_humidifier', device_id: 'dev_bedroom_hum', area_id: 'bedroom', entity_category: null, disabled_by: null, hidden_by: null },
+  ];
+  ha.states = [
+    ...ha.states,
+    {
+      entity_id: 'fan.living_room_fan',
+      state: 'on',
+      attributes: {
+        friendly_name: '空气循环扇',
+        supported_features: 11,
+        percentage: 50,
+        percentage_step: 1,
+        oscillating: false,
+        preset_mode: 'normal',
+        preset_modes: ['normal', 'natural', 'sleep'],
+      },
+      last_changed: new Date().toISOString(),
+    },
+    {
+      entity_id: 'humidifier.bedroom_humidifier',
+      state: 'on',
+      attributes: {
+        friendly_name: '卧室加湿器',
+        supported_features: 1,
+        humidity: 55,
+        current_humidity: 46,
+        min_humidity: 35,
+        max_humidity: 75,
+        mode: 'auto',
+        available_modes: ['auto', 'sleep', 'boost'],
+      },
+      last_changed: new Date().toISOString(),
+    },
+  ];
+  await wait(2_100);
+  const fanId = await add({ haDeviceId: 'dev_living_fan' });
+  await patch(fanId, { controllable: true, minRole: 'member' });
+  const humId = await add({ haDeviceId: 'dev_bedroom_hum' });
+  await patch(humId, { controllable: true, minRole: 'member' });
+
+  const fanPrimary = (await panel(fanId, member)).body.data.primary;
+  assert(
+    fanPrimary.control?.kind === 'fan' &&
+      fanPrimary.control.percentageStep === 1 &&
+      fanPrimary.control.oscillate === true &&
+      fanPrimary.control.presetModes?.length === 3 &&
+      fanPrimary.state?.fanPercentage === 50 &&
+      fanPrimary.state?.oscillating === false,
+    '空气循环扇返回 fan 控件描述（百分比步长、摇头、3 种预设模式）与当前 50% 风速',
+  );
+  const setFanPct = await command(member, fanId, 'set_fan_percentage', { value: 75 });
+  const setFanOsc = await command(member, fanId, 'set_oscillating', { value: 'on' });
+  const setFanPreset = await command(member, fanId, 'set_preset_mode', { value: 'natural' });
+  assert(
+    setFanPct.status === 201 &&
+      setFanOsc.status === 201 &&
+      setFanPreset.status === 201 &&
+      ha.serviceCalls.some((c) => c.domain === 'fan' && c.service === 'set_percentage' && c.data.percentage === 75) &&
+      ha.serviceCalls.some((c) => c.domain === 'fan' && c.service === 'oscillate' && c.data.oscillating === true) &&
+      ha.serviceCalls.some((c) => c.domain === 'fan' && c.service === 'set_preset_mode' && c.data.preset_mode === 'natural'),
+    '风扇百分比调速、摇头开关与预设模式均映射到对应 HA fan 服务',
+  );
+
+  const humPrimary = (await panel(humId, member)).body.data.primary;
+  assert(
+    humPrimary.control?.kind === 'humidifier' &&
+      humPrimary.control.minHumidity === 35 &&
+      humPrimary.control.maxHumidity === 75 &&
+      humPrimary.state?.targetHumidity === 55 &&
+      humPrimary.state?.humidity === 46,
+    '加湿器返回 humidifier 控件描述（35%~75% 范围、模式列表）与目标/当前湿度',
+  );
+  const setHum = await command(member, humId, 'set_humidity', { value: 60 });
+  const badHum = await command(member, humId, 'set_humidity', { value: 85 });
+  assert(
+    setHum.status === 201 &&
+      badHum.status === 400 &&
+      ha.serviceCalls.some((c) => c.domain === 'humidifier' && c.service === 'set_humidity' && c.data.humidity === 60),
+    '加湿器设定湿度成功映射到 humidifier.set_humidity，越界湿度返回 400',
+  );
+
+  const badDaily = await request('/smart-home/links', owner, 'POST', {
+    name: '非法时刻',
+    trigger: 'daily_time',
+    keyword: '25:99',
+    targetDeviceId: lightId,
+    action: 'turn_off',
+  });
+  const [{ timezone }] = (
+    await db.query(`SELECT timezone FROM households WHERE id IN (SELECT "householdId" FROM members WHERE name = '爸爸') LIMIT 1`)
+  ).rows;
+  const nowParts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone || 'Asia/Shanghai',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date());
+  const rawHh = Number(nowParts.find((p) => p.type === 'hour')?.value ?? '0');
+  const hh = String(rawHh === 24 ? 0 : rawHh).padStart(2, '0');
+  const mm = String(Number(nowParts.find((p) => p.type === 'minute')?.value ?? '0')).padStart(2, '0');
+  const beforeOffCalls = ha.serviceCalls.filter((c) => c.domain === 'light' && c.service === 'turn_off').length;
+  const dailyLink = await request('/smart-home/links', owner, 'POST', {
+    name: '定时关吸顶灯',
+    trigger: 'daily_time',
+    keyword: `${hh}:${mm}`,
+    offsetMinutes: 0,
+    targetDeviceId: lightId,
+    action: 'turn_off',
+  });
+  let dailyTriggered = false;
+  const deadline = Date.now() + 3_000;
+  while (Date.now() < deadline) {
+    if (ha.serviceCalls.filter((c) => c.domain === 'light' && c.service === 'turn_off').length === beforeOffCalls + 1) {
+      dailyTriggered = true;
+      break;
+    }
+    await wait(80);
+  }
+  await wait(500);
+  const afterOffCalls = ha.serviceCalls.filter((c) => c.domain === 'light' && c.service === 'turn_off').length;
+  assert(
+    badDaily.status === 400 && dailyLink.status === 201 && dailyTriggered && afterOffCalls === beforeOffCalls + 1,
+    '按家庭时区的每日定时联动：非法时刻 400，当前时刻自动触发且同一天严格只执行一次',
+  );
+  await request(`/smart-home/links/${dailyLink.body.data.id}`, owner, 'DELETE');
+
   console.log('\n智能家居 R1b 详情面板黑盒全部通过');
 } finally {
   await db.query(`DELETE FROM smart_home_commands`);

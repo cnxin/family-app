@@ -5,13 +5,13 @@ import {
   TRAVEL_CATEGORY_EMOJI,
   TRAVEL_CATEGORY_LABELS,
   shiftDays,
-  todayISO,
   travelKey,
   useMembers,
   useSaveTravelItem,
   useSaveTravelPlan,
 } from '../lib/queries';
 import { pushToast } from '../lib/toast';
+import { useHouseholdToday } from '../lib/use-household-today';
 import { Button, Dialog, Input } from './ui';
 
 const label = 'mb-1 block text-[12px] text-ink-soft';
@@ -31,10 +31,11 @@ export function PlanForm({
   onClose: () => void;
 }) {
   const save = useSaveTravelPlan();
+  const householdToday = useHouseholdToday();
   const [title, setTitle] = useState(editing?.title ?? '');
   const [destination, setDestination] = useState(editing?.destination ?? '');
-  const [startDate, setStartDate] = useState(editing?.startDate ?? shiftDays(todayISO(), 7));
-  const [endDate, setEndDate] = useState(editing?.endDate ?? shiftDays(todayISO(), 8));
+  const [startDate, setStartDate] = useState(editing?.startDate ?? shiftDays(householdToday, 7));
+  const [endDate, setEndDate] = useState(editing?.endDate ?? shiftDays(householdToday, 8));
   const [note, setNote] = useState(editing?.note ?? '');
   const [message, setMessage] = useState<string | null>(null);
   const [idempotencyKey] = useState(() =>

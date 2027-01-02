@@ -4,10 +4,10 @@ import {
   ASSET_CATEGORY_LABELS,
   WARRANTY_CATEGORIES,
   shiftDays,
-  todayISO,
   useUpsertAsset,
 } from '../lib/queries';
 import { pushToast } from '../lib/toast';
+import { useHouseholdToday } from '../lib/use-household-today';
 import { Button, Checkbox, Dialog, Input } from './ui';
 import { LocationField } from './location-field';
 
@@ -65,17 +65,18 @@ export function AssetForm({ editing, onClose }: { editing: HomeAsset | null; onC
   const [brand, setBrand] = useState(editing?.brand ?? '');
   const [model, setModel] = useState(editing?.model ?? '');
   const [serialNumber, setSerialNumber] = useState(editing?.serialNumber ?? '');
+  const householdToday = useHouseholdToday();
   const [purchaseOn, setPurchaseOn] = useState(Boolean(editing?.purchaseDate));
-  const [purchaseDate, setPurchaseDate] = useState(editing?.purchaseDate ?? todayISO());
+  const [purchaseDate, setPurchaseDate] = useState(editing?.purchaseDate ?? householdToday);
   const [purchasePrice, setPurchasePrice] = useState(
     editing?.purchasePrice ? String(Number(editing.purchasePrice)) : '',
   );
   const [warrantyOn, setWarrantyOn] = useState(Boolean(editing?.warrantyExpiresOn));
   const [warrantyExpiresOn, setWarrantyExpiresOn] = useState(
-    editing?.warrantyExpiresOn ?? shiftDays(todayISO(), 365),
+    editing?.warrantyExpiresOn ?? shiftDays(householdToday, 365),
   );
   const [renewalOn, setRenewalOn] = useState(Boolean(editing?.renewsOn));
-  const [renewsOn, setRenewsOn] = useState(editing?.renewsOn ?? shiftDays(todayISO(), 30));
+  const [renewsOn, setRenewsOn] = useState(editing?.renewsOn ?? shiftDays(householdToday, 30));
   const [renewInterval, setRenewInterval] = useState<AssetRenewalIntervalMonths>(
     editing?.renewalIntervalMonths ?? 1,
   );

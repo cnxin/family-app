@@ -90,6 +90,7 @@ import { AddRewardLimitsAndTaskProofPhoto1785235200000 } from './1785235200000-a
 import { AddSmartHomeAssistantLinkage1785235300000 } from './1785235300000-add-smart-home-assistant-linkage';
 import { AddCalendarAndPointsProposals1785235400000 } from './1785235400000-add-calendar-and-points-proposals';
 import { AddStorageLocationPhoto1785235500000 } from './1785235500000-add-storage-location-photo';
+import { AddSmartHomeDailyTimeLink1785235600000 } from './1785235600000-add-smart-home-daily-time-link';
 
 export const ALL_MIGRATIONS = [
   InitialSchema1785226400000,
@@ -184,4 +185,5 @@ export const ALL_MIGRATIONS = [
   AddSmartHomeAssistantLinkage1785235300000,
   AddCalendarAndPointsProposals1785235400000,
   AddStorageLocationPhoto1785235500000,
+  AddSmartHomeDailyTimeLink1785235600000,
 ];

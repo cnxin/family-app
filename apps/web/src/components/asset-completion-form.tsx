@@ -4,7 +4,6 @@ import type { MaintenancePlan } from '@family/contracts';
 import {
   assetDateLabel,
   shiftDays,
-  todayISO,
   useAddMaintenanceShoppingItems,
   useCompleteMaintenance,
   useMaintenanceConsumablesPreview,
@@ -35,7 +34,7 @@ export function CompletionForm({
 
   const householdToday = useHouseholdToday();
   const [performedOn, setPerformedOn] = useState(householdToday);
-  const [shoppingDate, setShoppingDate] = useState(todayISO());
+  const [shoppingDate, setShoppingDate] = useState(householdToday);
   const [mode, setMode] = useState<'skip' | 'consume'>('skip');
   const [cost, setCost] = useState('');
   const [note, setNote] = useState('');

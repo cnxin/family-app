@@ -99,6 +99,11 @@ export const smartHomeEntityStateSchema = z.object({
   /** light：当前亮度百分比（0-100）与色温（K），不支持或关灯未上报时为 null */
   brightness: z.number().nullable().optional(),
   colorTempKelvin: z.number().nullable().optional(),
+  /** fan / humidifier：风速百分比（0-100）、摇头、预设模式、目标湿度（%） */
+  fanPercentage: z.number().nullable().optional(),
+  oscillating: z.boolean().nullable().optional(),
+  presetMode: z.string().nullable().optional(),
+  targetHumidity: z.number().nullable().optional(),
 });
 export type SmartHomeEntityState = z.infer<typeof smartHomeEntityStateSchema>;
 
@@ -297,6 +302,7 @@ export const SMART_HOME_ACTIONS = {
   switch: ['turn_on', 'turn_off'],
   light: ['turn_on', 'turn_off'],
   fan: ['turn_on', 'turn_off'],
+  humidifier: ['turn_on', 'turn_off'],
   scene: ['activate'],
   // 场景行里的脚本（King 2026-09-29 拍板 4）：script.turn_on，只限白名单里的脚本
   script: ['activate'],
@@ -315,6 +321,7 @@ export const smartHomeAction = z.enum([
   'set_position', 'set_temperature', 'set_hvac_mode', 'set_fan_mode', 'set_swing_mode', 'set_fan_speed',
   'clean_area', 'select_option', 'set_value', 'press',
   'set_brightness', 'set_color_temp',
+  'set_fan_percentage', 'set_oscillating', 'set_humidity', 'set_preset_mode',
 ]);
 export type SmartHomeAction = z.infer<typeof smartHomeAction>;
 
@@ -328,8 +335,8 @@ const SMART_HOME_PARAMETERIZED_ACTIONS: Partial<Record<string, readonly SmartHom
   cover: ['set_position'],
   vacuum: ['clean_area'],
   light: ['turn_on', 'turn_off', 'set_brightness', 'set_color_temp'],
-  fan: ['turn_on', 'turn_off'],
-  humidifier: ['turn_on', 'turn_off'],
+  fan: ['turn_on', 'turn_off', 'set_fan_percentage', 'set_oscillating', 'set_preset_mode'],
+  humidifier: ['turn_on', 'turn_off', 'set_humidity', 'set_preset_mode'],
   water_heater: ['turn_on', 'turn_off'],
   input_boolean: ['turn_on', 'turn_off'],
 };
@@ -368,6 +375,10 @@ export const SMART_HOME_ACTION_LABELS: Record<SmartHomeAction, string> = {
   press: '按一下',
   set_brightness: '调亮度',
   set_color_temp: '调色温',
+  set_fan_percentage: '调风速百分比',
+  set_oscillating: '摇头开关',
+  set_humidity: '设目标湿度',
+  set_preset_mode: '换预设模式',
 };
 
 export function formatSmartHomeActionValue(
@@ -377,8 +388,16 @@ export function formatSmartHomeActionValue(
   if (value === null || value === undefined) return null;
   if (Array.isArray(value)) return value.join('、');
   if (action === 'set_temperature') return `${value}°C`;
-  if (action === 'set_position' || action === 'set_brightness') return `${value}%`;
+  if (
+    action === 'set_position' ||
+    action === 'set_brightness' ||
+    action === 'set_fan_percentage' ||
+    action === 'set_humidity'
+  ) {
+    return `${value}%`;
+  }
   if (action === 'set_color_temp') return `${value}K`;
+  if (action === 'set_oscillating') return value === 'on' ? '开启' : value === 'off' ? '关闭' : String(value);
   return String(value);
 }
 
@@ -486,6 +505,18 @@ export const smartHomeControlSchema = z.discriminatedUnion('kind', [
         maxKelvin: z.number(),
       })
       .nullable(),
+  }),
+  z.object({
+    kind: z.literal('fan'),
+    percentageStep: z.number().nullable(),
+    presetModes: z.array(smartHomeChoiceSchema).nullable(),
+    oscillate: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal('humidifier'),
+    minHumidity: z.number(),
+    maxHumidity: z.number(),
+    modes: z.array(smartHomeChoiceSchema).nullable(),
   }),
   z.object({ kind: z.literal('select'), options: z.array(smartHomeChoiceSchema) }),
   z.object({
@@ -826,7 +857,7 @@ export const smartHomeWebhook = {
  * R1 起按设备 id 引用；targetEntityId 是那台设备当时的主实体，只做显示。
  * 同一次发生（那一天的那件家务 / 那一场日程）只跑一次；失败不影响家务和日程本身，只在家庭动态里记一句。
  */
-export const SMART_HOME_LINK_TRIGGERS = ['task_done', 'calendar_before', 'meal_done'] as const;
+export const SMART_HOME_LINK_TRIGGERS = ['task_done', 'calendar_before', 'meal_done', 'daily_time'] as const;
 export const smartHomeLinkTrigger = z.enum(SMART_HOME_LINK_TRIGGERS);
 export type SmartHomeLinkTrigger = z.infer<typeof smartHomeLinkTrigger>;
 export const SMART_HOME_LINK_MAX_OFFSET_MINUTES = 720;

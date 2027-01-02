@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { InventoryBatch, InventoryCategory, InventoryItem } from '@family/contracts';
 import { INVENTORY_CATEGORIES } from '@family/contracts';
+import { useCreateIntent } from '../lib/create-intent';
 import {
   useAddManualShoppingItem,
   useDeleteInventoryItem,
@@ -69,6 +70,7 @@ export function InventoryView() {
   const [batchEditor, setBatchEditor] = useState<InventoryBatch | 'new' | null>(null);
   const [deleting, setDeleting] = useState<InventoryItem | null>(null);
   const [restocking, setRestocking] = useState(false);
+  useCreateIntent((kind) => (kind === 'batch' ? setBatchEditor('new') : setEditor('new')));
 
   const list = items ?? NO_ITEMS;
   const low = list.filter((item) => Number(item.quantity) <= Number(item.lowStockThreshold));
