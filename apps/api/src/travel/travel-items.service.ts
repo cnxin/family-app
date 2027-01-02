@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { recordActivity } from '../activities/activity-log';
 import { JwtUser } from '../auth/jwt.guard';
 import { TravelChecklistItem, TravelPlan } from '../entities';
 import { rawFingerprint as fingerprint } from '../common/fingerprint';
@@ -81,6 +82,13 @@ export class TravelItemsService {
           key,
           requestFingerprint,
           metadata: { version: item.version },
+        });
+        await recordActivity(manager, user, {
+          module: 'travel',
+          action: 'travel_item_created',
+          summary: `${user.name}在「${plan.title}」新增了清单项「${item.title}」`,
+          targetPath: `/life/travel?planId=${plan.id}`,
+          metadata: { planId: plan.id, itemId: item.id },
         });
         return plan.id;
       });
@@ -275,6 +283,23 @@ export class TravelItemsService {
           key,
           requestFingerprint,
           metadata: { version: item.version, status: item.status },
+        });
+        const verb =
+          operation === 'item_complete'
+            ? '准备好了'
+            : operation === 'item_restore'
+              ? '重新标为待准备'
+              : operation === 'item_skip'
+                ? '跳过了清单项'
+                : operation === 'item_archive'
+                  ? '移除了清单项'
+                  : '修改了清单项';
+        await recordActivity(manager, user, {
+          module: 'travel',
+          action: `travel_${operation}`,
+          summary: `${user.name}在「${plan.title}」${verb}「${item.title}」`,
+          targetPath: `/life/travel?planId=${plan.id}`,
+          metadata: { planId, itemId: item.id, status: item.status },
         });
         return planId;
       });

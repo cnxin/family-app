@@ -9,6 +9,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
 import {
+  extractSmartHomeServiceValue,
   smartHomeActionsFor,
   smartHomeLinkActionsFor,
   type SmartHomeAction,
@@ -181,11 +182,12 @@ export class SmartHomeCommandsService {
   }
 
   private present(row: SmartHomeCommandRecord, memberName: string, replayed: boolean): SmartHomeCommand {
+    const action = row.action as SmartHomeAction;
     return {
       id: row.id,
       deviceId: row.deviceId,
       entityId: row.entityId,
-      action: row.action as SmartHomeAction,
+      action,
       status: row.status,
       message: row.message,
       memberName,
@@ -194,6 +196,7 @@ export class SmartHomeCommandsService {
       replayed,
       source: row.source,
       linkName: row.link?.name ?? null,
+      valueLabel: extractSmartHomeServiceValue(action, row.service),
     };
   }
 }

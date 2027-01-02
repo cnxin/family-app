@@ -141,6 +141,7 @@ export class FinanceBudgetsService {
     if (!existing && dto.expectedVersion !== undefined) {
       throw new ConflictException('预算状态已变化，请刷新后重试');
     }
+    const wasExisting = Boolean(existing);
     const saved = await this.budgets.save(existing
       ? Object.assign(existing, {
           amount: money(dto.amount).toFixed(2),
@@ -155,16 +156,36 @@ export class FinanceBudgetsService {
           version: 1,
           updatedById: user.memberId,
         }));
-    return { ...saved, amount: money(saved.amount), category };
+    const amount = money(saved.amount);
+    await recordActivity(this.dataSource.manager, user, {
+      module: 'finance',
+      action: wasExisting ? 'finance_budget_updated' : 'finance_budget_created',
+      summary: `${user.name}将 ${dto.month}「${category.name}」预算设为 ¥${amount}`,
+      targetPath: '/house/finance?view=budgets',
+      metadata: { budgetId: saved.id, categoryId: category.id, month: dto.month, amount },
+    });
+    return { ...saved, amount, category };
   }
 
   async deleteBudget(id: string, dto: DeleteFinanceBudgetQuery, user: JwtUser) {
-    const budget = await this.budgets.findOneBy({ id, householdId: user.householdId });
+    const budget = await this.budgets.findOne({
+      where: { id, householdId: user.householdId },
+      relations: { category: true },
+    });
     if (!budget) throw new NotFoundException('预算不存在');
     if (budget.version !== dto.expectedVersion) {
       throw new ConflictException('预算已更新，请刷新后重试');
     }
+    const label = budget.category?.name ?? '分类';
+    const month = budget.month;
     await this.budgets.remove(budget);
+    await recordActivity(this.dataSource.manager, user, {
+      module: 'finance',
+      action: 'finance_budget_deleted',
+      summary: `${user.name}移除了 ${month}「${label}」预算`,
+      targetPath: '/house/finance?view=budgets',
+      metadata: { budgetId: id, month },
+    });
     return { deleted: true, id };
   }
 

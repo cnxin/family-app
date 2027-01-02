@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { SMART_HOME_TODAY_LIMIT } from '@family/contracts';
+import { deviceStatusLine } from '@family/shared';
 import { useAuth } from '../lib/auth';
 import { useSmartHomeStates } from '../lib/queries';
 import { useModules } from '../lib/queries/modules';
 import { todayDevices } from '../lib/smart-home-copy';
+import { powerOffTargets, useBatchTurnOff } from './smart-home-batch';
 import { DeviceCard } from './smart-home-card';
 import { DeviceDetail } from './smart-home-panel';
 import { SoftLink } from './soft-link';
@@ -18,12 +20,23 @@ export function TodayDevices() {
   const modules = useModules();
   const enabled = !modules.initialLoading && modules.visible('smart-home');
   const states = useSmartHomeStates(enabled);
+  const { busy, run } = useBatchTurnOff();
   const [opened, setOpened] = useState<{ id: string; name: string } | null>(null);
   const data = enabled ? states.data : undefined;
   if (!data) return null;
   const { shown, total } = todayDevices(data.devices, SMART_HOME_TODAY_LIMIT);
   if (!shown.length) return null;
   const live = data.connection.available;
+  const runningCount = live
+    ? data.devices.filter(
+        (one) =>
+          one.primaryDomain !== 'scene' &&
+          one.primaryDomain !== 'script' &&
+          one.online &&
+          deviceStatusLine(one).tone === 'on',
+      ).length
+    : 0;
+  const lightsOn = live ? powerOffTargets(data.devices, true) : [];
   const clock = new Intl.DateTimeFormat('zh-CN', {
     hour: '2-digit',
     minute: '2-digit',
@@ -34,13 +47,34 @@ export function TodayDevices() {
 
   return (
     <section data-today-devices aria-labelledby="today-devices-title" className="animate-[scrim-in_220ms_ease-out_both]">
-      <div className="mb-2 flex items-baseline justify-between px-1">
-        <h2 id="today-devices-title" className="text-[13px] font-semibold tracking-wide text-ink-soft">
-          家里的设备
-        </h2>
-        <SoftLink to="/house/smart-home" className="text-[13px] font-medium text-ink-soft hover:text-ink">
-          全部 {total} 台 ›
-        </SoftLink>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-1">
+        <div className="flex items-baseline gap-2">
+          <h2 id="today-devices-title" className="text-[13px] font-semibold tracking-wide text-ink-soft">
+            家里的设备
+          </h2>
+          {runningCount > 0 ? (
+            <span data-today-devices-running className="text-[12px] font-medium tabular-nums text-accent">
+              {runningCount} 台在运行
+            </span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-2.5">
+          {lightsOn.length > 0 ? (
+            <button
+              type="button"
+              data-today-lights-off
+              aria-busy={busy || undefined}
+              disabled={busy}
+              onClick={() => void run(lightsOn, '盏灯')}
+              className="min-h-7 rounded-full border border-border bg-surface px-2.5 text-[12px] font-medium tabular-nums text-ink-soft transition-colors duration-150 hover:bg-muted hover:text-ink active:scale-[.97] disabled:opacity-50"
+            >
+              {busy ? '关闭中…' : `关灯 ${lightsOn.length}`}
+            </button>
+          ) : null}
+          <SoftLink to="/house/smart-home" className="text-[13px] font-medium text-ink-soft hover:text-ink">
+            全部 {total} 台 ›
+          </SoftLink>
+        </div>
       </div>
       {!live ? (
         <p role="status" className="mb-2 px-1 text-[12.5px] text-danger">

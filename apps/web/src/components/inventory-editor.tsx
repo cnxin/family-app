@@ -41,6 +41,13 @@ function Field({
   );
 }
 
+export interface InventoryPreset {
+  name: string;
+  locationId?: string;
+  quantity?: string;
+  unit?: string;
+}
+
 /** 新建 / 编辑一个库存项。改余量会记一条 adjustment 流水，所以这里也算一次「动库存」。 */
 export function InventoryEditor({
   item,
@@ -49,16 +56,16 @@ export function InventoryEditor({
   onRequestDelete,
 }: {
   item: InventoryItem | null;
-  /** 新建时预填（⌘K「记一下东西放哪」带过来的名字和位置） */
-  preset?: { name: string; locationId: string } | null;
+  /** 新建时预填（⌘K「记一下东西放哪」或第 0 档「入库 2 袋大米」带过来的名字、数量与位置） */
+  preset?: InventoryPreset | null;
   onClose: () => void;
   onRequestDelete: (item: InventoryItem) => void;
 }) {
   const upsert = useUpsertInventoryItem();
   const [name, setName] = useState(item?.name ?? preset?.name ?? '');
   const [category, setCategory] = useState<InventoryCategory>(item?.category ?? '其他');
-  const [quantity, setQuantity] = useState(String(Number(item?.quantity ?? 0)));
-  const [unit, setUnit] = useState(item?.unit ?? '份');
+  const [quantity, setQuantity] = useState(item ? String(Number(item.quantity)) : (preset?.quantity ?? '0'));
+  const [unit, setUnit] = useState(item?.unit ?? preset?.unit ?? '份');
   const [threshold, setThreshold] = useState(String(Number(item?.lowStockThreshold ?? 1)));
   const [restock, setRestock] = useState(String(Number(item?.restockQuantity ?? 1)));
   const [location, setLocation] = useState<string | null>(item?.defaultLocationId ?? preset?.locationId ?? null);
@@ -188,11 +195,13 @@ export function InventoryEditor({
  */
 export function BatchDialog({
   batch,
+  preset,
   inventory,
   batches,
   onClose,
 }: {
   batch: InventoryBatch | null;
+  preset?: { name?: string; expiresOn?: string } | null;
   inventory: InventoryItem[];
   batches: InventoryBatch[];
   onClose: () => void;
@@ -202,14 +211,17 @@ export function BatchDialog({
   const setBatchLocation = useSetLocation();
   // undefined = 没动过：新批次跟着物品的默认位置走，修改时保持原样
   const [location, setLocation] = useState<string | null | undefined>(undefined);
+  const matchedPresetItem = !batch && preset?.name
+    ? inventory.find((option) => option.name.includes(preset.name!) || preset.name!.includes(option.name))
+    : undefined;
   const [inventoryItemId, setInventoryItemId] = useState(
-    batch?.inventoryItemId ?? inventory[0]?.id ?? '',
+    batch?.inventoryItemId ?? matchedPresetItem?.id ?? inventory[0]?.id ?? '',
   );
   const householdToday = useHouseholdToday();
   const [quantity, setQuantity] = useState(String(Number(batch?.quantity ?? 1)));
   const [receivedOn, setReceivedOn] = useState(batch?.receivedOn ?? householdToday);
   const [productionDate, setProductionDate] = useState(batch?.productionDate ?? '');
-  const [expiresOn, setExpiresOn] = useState(batch?.expiresOn ?? '');
+  const [expiresOn, setExpiresOn] = useState(batch?.expiresOn ?? preset?.expiresOn ?? '');
   const [openedOn, setOpenedOn] = useState(batch?.openedOn ?? '');
 
   const pending = create.isPending || update.isPending || setBatchLocation.isPending;

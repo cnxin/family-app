@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
   SMART_HOME_DOMAINS,
+  extractSmartHomeServiceValue,
   isExcludedSmartHomeEntity,
   type SmartHomeCommand,
   type SmartHomeControl,
@@ -208,20 +209,24 @@ export class SmartHomePanelService {
       order: { createdAt: 'DESC' },
       take: 3,
     });
-    return rows.map((one) => ({
-      id: one.id,
-      deviceId: one.deviceId,
-      entityId: one.entityId,
-      action: one.action as SmartHomeCommand['action'],
-      status: one.status,
-      message: one.status === 'failed' ? one.message : null,
-      memberName: one.member?.name ?? '',
-      createdAt: one.createdAt.toISOString(),
-      finishedAt: one.finishedAt?.toISOString() ?? null,
-      replayed: false,
-      source: one.source,
-      linkName: one.link?.name ?? null,
-    }));
+    return rows.map((one) => {
+      const action = one.action as SmartHomeCommand['action'];
+      return {
+        id: one.id,
+        deviceId: one.deviceId,
+        entityId: one.entityId,
+        action,
+        status: one.status,
+        message: one.status === 'failed' ? one.message : null,
+        memberName: one.member?.name ?? '',
+        createdAt: one.createdAt.toISOString(),
+        finishedAt: one.finishedAt?.toISOString() ?? null,
+        replayed: false,
+        source: one.source,
+        linkName: one.link?.name ?? null,
+        valueLabel: extractSmartHomeServiceValue(action, one.service),
+      };
+    });
   }
 
   /** 某个数值子实体最近 24 小时，降采样到 ≤ 48 点（每半小时取最后一个值），缓存 5 分钟；取不到就空。 */

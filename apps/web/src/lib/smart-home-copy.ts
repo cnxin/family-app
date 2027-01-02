@@ -162,4 +162,9 @@ export function arrangeDirectory<D extends { name: string; entities: DirectoryEn
 }
 
 /** 动作的中文名与参数格式化（审计列表、联动规则、提案卡片统一取自 contracts）。 */
-export { formatSmartHomeActionValue, SMART_HOME_ACTION_LABELS } from '@family/contracts';
+export {
+  extractSmartHomeServiceValue,
+  formatSmartHomeActionValue,
+  formatSmartHomeCommandAction,
+  SMART_HOME_ACTION_LABELS,
+} from '@family/contracts';

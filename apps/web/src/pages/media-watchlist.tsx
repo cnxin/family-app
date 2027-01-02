@@ -6,6 +6,7 @@ import type {
   HouseholdMediaStatus,
   HouseholdPoll,
   MediaRequest,
+  MediaType,
 } from '@family/contracts';
 import {
   MEDIA_STATUS_LABELS,
@@ -52,8 +53,18 @@ export function MediaWatchlistPage() {
   const cancelRequest = useCancelMediaRequest();
 
   const [editing, setEditing] = useState<HouseholdMedia | null>(null);
+  const [preset, setPreset] = useState<{ title: string; type?: MediaType } | null>(null);
   const [composing, setComposing] = useState(false);
-  useCreateIntent(() => setComposing(true));
+  useCreateIntent(
+    (_kind, searchParams) => {
+      const title = searchParams.get('title')?.trim();
+      const rawType = searchParams.get('type');
+      setEditing(null);
+      setPreset(title ? { title, type: rawType === 'series' ? 'series' : 'movie' } : null);
+      setComposing(true);
+    },
+    ['title', 'type'],
+  );
   const [removing, setRemoving] = useState<HouseholdMedia | null>(null);
   const [subscribing, setSubscribing] = useState<HouseholdMedia | null>(null);
   const [linking, setLinking] = useState<HouseholdMedia | null>(null);
@@ -254,9 +265,12 @@ export function MediaWatchlistPage() {
 
       {composing || editing ? (
         <MediaForm
+          key={editing?.id ?? (preset ? `${preset.type ?? 'movie'}:${preset.title}` : 'new')}
           editing={editing}
+          preset={editing ? null : preset}
           onClose={() => {
             setEditing(null);
+            setPreset(null);
             setComposing(false);
           }}
         />

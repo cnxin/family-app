@@ -28,7 +28,7 @@ export function MediaSearchPanel({
   manualLabel?: string;
 }) {
   const [draft, setDraft] = useState(initialQuery);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => initialQuery.trim());
   const [message, setMessage] = useState<string | null>(null);
   const search = useMediaSearch(query, type, true);
 

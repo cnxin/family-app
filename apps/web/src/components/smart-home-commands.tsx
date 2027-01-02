@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSmartHomeCommands, useSmartHomeDevices, useSmartHomeWebhookEvents } from '../lib/queries';
-import { SMART_HOME_ACTION_LABELS } from '../lib/smart-home-copy';
+import { formatSmartHomeCommandAction } from '../lib/smart-home-copy';
 import { OPERATION_SOURCES, operationLog, type Operation, type OperationSource } from '../lib/smart-home-operations';
 import { QueryFrame } from './query-state';
 import { ListSkeleton } from './skeleton';
@@ -53,7 +53,7 @@ export function SmartHomeCommandsPanel() {
           : entry.memberName;
     const target = (entry.deviceId && names.get(entry.deviceId)) || entry.entityId;
     return {
-      who: `${who} · ${target} · ${SMART_HOME_ACTION_LABELS[entry.action]}`,
+      who: `${who} · ${target} · ${formatSmartHomeCommandAction(entry.action, entry.valueLabel)}`,
       detail: entry.status === 'failed' ? entry.message : null,
       status: entry.status,
       failed: entry.status === 'failed',

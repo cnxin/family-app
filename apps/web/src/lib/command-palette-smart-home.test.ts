@@ -88,6 +88,10 @@ const SAMPLE_STATES: SmartHomeStates = {
       primaryEntityId: 'vacuum.s8',
       primaryDomain: 'vacuum',
       primary: makeState('docked', { battery: 100 }),
+      cleanAreas: [
+        { id: 'area_living', name: '客厅' },
+        { id: 'area_dining', name: '餐厅' },
+      ],
     }),
     makeDevice('d_scene', '电影之夜', {
       haDeviceId: null,
@@ -154,5 +158,58 @@ describe('command-palette-smart-home', () => {
 
     const vac = matchSmartHomePaletteEntries('扫地机', SAMPLE_STATES);
     expect(vac.devices.map((item) => item.kind)).toEqual(['open', 'command']);
+  });
+
+  it('支持全屋一键关灯/全关群控与带参数口语直控（调温、调光、调色温、分房间清扫）', () => {
+    const batchLights = matchSmartHomePaletteEntries('全屋关灯', SAMPLE_STATES);
+    expect(batchLights.direct[0]).toMatchObject({
+      kind: 'batch-off',
+      label: '全屋关灯（1 盏）',
+      batchUnitLabel: '盏灯',
+    });
+    expect(batchLights.direct[0]?.batchTargets?.map((d) => d.id)).toEqual(['d_light']);
+
+    const batchAll = matchSmartHomePaletteEntries('全屋全关', SAMPLE_STATES);
+    expect(batchAll.direct[0]).toMatchObject({
+      kind: 'batch-off',
+      label: '全屋全关（2 台）',
+      batchUnitLabel: '台设备',
+    });
+
+    const acTemp = matchSmartHomePaletteEntries('把主卧空调调到 25.5 度', SAMPLE_STATES);
+    expect(acTemp.direct[0]).toMatchObject({
+      kind: 'command',
+      deviceId: 'd_ac',
+      action: 'set_temperature',
+      value: 25.5,
+      valueLabel: '25.5°C',
+    });
+
+    const lightPct = matchSmartHomePaletteEntries('客厅灯调到 40%', SAMPLE_STATES);
+    expect(lightPct.direct[0]).toMatchObject({
+      kind: 'command',
+      deviceId: 'd_light',
+      action: 'set_brightness',
+      value: 40,
+      valueLabel: '40%',
+    });
+
+    const lightKelvin = matchSmartHomePaletteEntries('客厅灯色温 4000K', SAMPLE_STATES);
+    expect(lightKelvin.direct[0]).toMatchObject({
+      kind: 'command',
+      deviceId: 'd_light',
+      action: 'set_color_temp',
+      value: 4000,
+      valueLabel: '4000K',
+    });
+
+    const vacArea = matchSmartHomePaletteEntries('让扫地机清扫餐厅', SAMPLE_STATES);
+    expect(vacArea.direct[0]).toMatchObject({
+      kind: 'command',
+      deviceId: 'd_vac',
+      action: 'clean_area',
+      value: ['area_dining'],
+      valueLabel: '餐厅',
+    });
   });
 });

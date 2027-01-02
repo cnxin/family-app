@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { SMART_HOME_TODAY_LIMIT, type SmartHomePanel, type SmartHomePanelEntity } from '@family/contracts';
 import { useAuth } from '../lib/auth';
 import { useSmartHomePanel, useSmartHomeStates, useUpdateSmartHomeDevice } from '../lib/queries';
-import { SMART_HOME_ACTION_LABELS } from '../lib/smart-home-copy';
+import { formatSmartHomeCommandAction } from '../lib/smart-home-copy';
 import { deviceStatusLine } from '@family/shared';
 import { pushToast } from '../lib/toast';
 import { useMediaQuery } from '../lib/use-media-query';
@@ -116,7 +116,7 @@ function Recent({ panel }: { panel: SmartHomePanel }) {
             <li key={entry.id} className="flex items-baseline gap-2.5 border-t border-border px-3 py-2.5 text-[13.5px] first:border-t-0">
               <span className="min-w-0 flex-1">
                 {entry.source === 'link' ? `联动「${entry.linkName ?? '已删除'}」` : entry.memberName} · {entry.entityId !== panel.primary.entityId ? `${names.get(entry.entityId) ?? entry.entityId} · ` : ''}
-                {SMART_HOME_ACTION_LABELS[entry.action]}
+                {formatSmartHomeCommandAction(entry.action, entry.valueLabel)}
                 {entry.status === 'failed' && entry.message ? (
                   <span className="block text-[12px] text-ink-soft">{entry.message}</span>
                 ) : null}

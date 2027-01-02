@@ -8,7 +8,8 @@ import { useAuth } from '../lib/auth';
 import { prefetchSearchSources } from '../lib/prefetch';
 import { matchTier0Intent, type Tier0IntentMatch } from '../lib/tier0-intent';
 import { matchSmartHomePaletteEntries, type SmartHomePaletteHit } from '../lib/command-palette-smart-home';
-import { SMART_HOME_ACTION_LABELS } from '../lib/smart-home-copy';
+import { formatSmartHomeCommandAction } from '../lib/smart-home-copy';
+import { useBatchTurnOff } from './smart-home-batch';
 import { pushToast } from '../lib/toast';
 import { useHouseholdToday } from '../lib/use-household-today';
 import {
@@ -100,23 +101,31 @@ export function CommandPalette() {
   const smartHomeReady = Boolean(modules.state('smart-home')?.hasData);
   const smartHomeStates = useSmartHomeStates(open && smartHomeReady);
   const smartHomeCommand = useSmartHomeCommand();
+  const batchOff = useBatchTurnOff();
   const listRef = useRef<HTMLDivElement>(null);
 
   const runSmartHomeHit = useCallback(
     (hit: SmartHomePaletteHit) => {
+      if (hit.kind === 'batch-off' && hit.batchTargets?.length) {
+        void batchOff.run(hit.batchTargets, hit.batchUnitLabel ?? '台设备');
+        return;
+      }
       if (hit.kind === 'command' && hit.action) {
         const action = hit.action;
-        smartHomeCommand.mutate({ deviceId: hit.deviceId, action }, {
-          onSuccess: () => {
-            navigator.vibrate?.(10);
-            pushToast(`已执行：${hit.deviceName} · ${SMART_HOME_ACTION_LABELS[action]}`, undefined, 'success');
+        smartHomeCommand.mutate(
+          { deviceId: hit.deviceId, action, ...(hit.value !== undefined ? { value: hit.value } : {}) },
+          {
+            onSuccess: () => {
+              navigator.vibrate?.(10);
+              pushToast(`已执行：${hit.deviceName} · ${formatSmartHomeCommandAction(action, hit.valueLabel)}`, undefined, 'success');
+            },
           },
-        });
+        );
         return;
       }
       navigate(`/house/smart-home?device=${encodeURIComponent(hit.deviceId)}`);
     },
-    [navigate, smartHomeCommand],
+    [batchOff, navigate, smartHomeCommand],
   );
 
   const matchedIntent = useMemo(

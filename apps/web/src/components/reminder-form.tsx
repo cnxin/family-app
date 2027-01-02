@@ -7,6 +7,7 @@ import type {
 } from '@family/contracts';
 import { useUpsertReminder } from '../lib/queries';
 import { pushToast } from '../lib/toast';
+import { SoftLink } from './soft-link';
 import { Button, Dialog, Input } from './ui';
 import { MemberAvatar } from './visuals';
 
@@ -95,9 +96,29 @@ function defaultRemindAt(source: ReminderSource | null) {
   return parts(date);
 }
 
+export interface ReminderPreset {
+  query?: string;
+  date?: string;
+  time?: string;
+}
+
+function matchReminderSource(sources: ReminderSource[], preset: ReminderPreset | null | undefined): ReminderSource | null {
+  const q = preset?.query?.trim().toLowerCase();
+  if (!q) return null;
+  return (
+    sources.find((one) => one.title.toLowerCase().includes(q) && (!preset?.date || one.date === preset.date)) ??
+    sources.find((one) => {
+      const title = one.title.toLowerCase();
+      return title.includes(q) || (title.length >= 2 && q.includes(title));
+    }) ??
+    null
+  );
+}
+
 export function ReminderForm({
   editing,
   initialKey,
+  preset,
   sources,
   members,
   meId,
@@ -105,6 +126,7 @@ export function ReminderForm({
 }: {
   editing: HouseholdReminder | null;
   initialKey: string | null;
+  preset?: ReminderPreset | null;
   sources: ReminderSource[];
   members: MemberProfile[];
   meId: string | undefined;
@@ -113,13 +135,17 @@ export function ReminderForm({
   const save = useUpsertReminder();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [filter, setFilter] = useState<ReminderSourceModule | 'all'>('all');
-  const [day, setDay] = useState('');
-  const [time, setTime] = useState('09:00');
-  const [recipients, setRecipients] = useState<string[]>([]);
+  const [day, setDay] = useState(preset?.date ?? '');
+  const [time, setTime] = useState(preset?.time ?? '09:00');
+  const [recipients, setRecipients] = useState<string[]>(meId ? [meId] : []);
   const [error, setError] = useState<string | null>(null);
   // 表单初值依赖异步到手的 sources：等到有东西了播种一次就够了，
   // 以前放在 effect 里跟着 sources 变，列表一刷新用户填了一半的东西就被冲掉
   const [seeded, setSeeded] = useState(false);
+  const matchedPresetSource = useMemo(
+    () => (editing || initialKey ? null : matchReminderSource(sources, preset)),
+    [editing, initialKey, preset, sources],
+  );
 
   if (!seeded && (editing || sources.length)) {
     setSeeded(true);
@@ -127,14 +153,14 @@ export function ReminderForm({
       ? sourceKey(editing.source)
       : editing
         ? `${editing.sourceModule}:${editing.sourceId}:${editing.occurrenceDate ?? ''}`
-        : (initialKey ?? (sources[0] ? sourceKey(sources[0]) : null));
+        : (initialKey ?? (matchedPresetSource ? sourceKey(matchedPresetSource) : sources[0] ? sourceKey(sources[0]) : null));
     const selected =
       sources.find((one) => sourceKey(one) === key) ?? editing?.source ?? null;
     const initial = editing ? parts(editing.remindAt) : defaultRemindAt(selected);
     setSelectedKey(key);
     setFilter(selected?.module ?? 'all');
-    setDay(initial.date);
-    setTime(initial.time);
+    setDay(!editing && preset?.date ? preset.date : initial.date);
+    setTime(!editing && preset?.time ? preset.time : initial.time);
     setRecipients(
       editing?.recipients.map((one) => one.member.id) ?? (meId ? [meId] : []),
     );
@@ -207,6 +233,23 @@ export function ReminderForm({
           </div>
         ) : (
           <div>
+            {preset?.query && !matchedPresetSource ? (
+              <div data-reminder-preset-callout className="mb-2.5 rounded-lg border border-accent/25 bg-accent-soft/45 px-3 py-2 text-[12.5px] leading-relaxed text-ink">
+                还没建「{preset.query}」这项安排？提醒需挂在日程或任务上，可
+                <SoftLink
+                  to={`/schedule/calendar?${new URLSearchParams({
+                    create: '1',
+                    title: preset.query,
+                    ...(day ? { date: day } : {}),
+                    ...(time ? { time } : {}),
+                  }).toString()}`}
+                  onNavigate={onClose}
+                  className="ml-1 font-medium text-accent hover:underline"
+                >
+                  先去日历新建「{preset.query}」›
+                </SoftLink>
+              </div>
+            ) : null}
             <p className="mb-1.5 text-[12px] text-ink-soft">提醒哪件事</p>
             <div className="mb-2 flex flex-wrap gap-1.5">
               {(['all', ...(Object.keys(SOURCE_LABEL) as ReminderSourceModule[])] as const).map(

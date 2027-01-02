@@ -1,14 +1,19 @@
 import type { MealType } from '@family/contracts';
 import { addDays } from '@family/shared';
 import {
-  SHOPPING_UNITS,
+  matchInventory,
+  matchMediaWatchlist,
+  matchMemoryRecord,
+  matchReminder,
+  parseQuantityItem,
+} from './tier0-intent-extra';
+import {
   WEEKDAY_ISO,
   cleanPhrase,
   extractDateSlot,
   extractMoneySlot,
   extractTimeSlot,
   isoWeekday,
-  parseSmallNumber,
 } from './tier0-slots';
 
 // J3 第 0 档本机规则引擎（docs/architecture.md §2、§4 J3）：
@@ -49,7 +54,9 @@ function matchFindItem(query: string): Tier0IntentMatch | null {
 
 function matchFinance(query: string, today: string): Tier0IntentMatch | null {
   const incomeTrigger =
-    /记一笔收入|记收入|发工资|工资到账|报销到账|奖金到账|红包收入|兼职收入|进账|(?:^|\s)收入(?=\s*[\d¥￥]|\s+\S)/.exec(query);
+    /记一笔收入|记收入|发工资|工资到账|报销到账|奖金到账|收红包|收到红包|红包到账|红包收入|收到退款|退款到账|退费到账|理财收益|利息到账|分红到账|兼职收入|进账|(?:^|\s)收入(?=\s*[\d¥￥]|\s+\S)/.exec(
+      query,
+    );
   const expenseVerb =
     /记一笔(?:支出|账)?|记笔账|记账|花了|花费|消费了?|开销|付款|付了|(?:^|\s)支出(?=\s*[\d¥￥]|\s+\S)/.test(query);
   const hasCurrencyUnit = /[¥￥]\s*\d|\d+(?:\.\d{1,2})?\s*(?:块钱|块|元)/.test(query);
@@ -67,11 +74,17 @@ function matchFinance(query: string, today: string): Tier0IntentMatch | null {
     else if (incomeTrigger[0].includes('报销')) fallbackTitle = '报销';
     else if (incomeTrigger[0].includes('奖金')) fallbackTitle = '奖金';
     else if (incomeTrigger[0].includes('红包')) fallbackTitle = '红包';
+    else if (incomeTrigger[0].includes('退')) fallbackTitle = '退款';
+    else if (incomeTrigger[0].includes('理财') || incomeTrigger[0].includes('利息')) fallbackTitle = '理财收益';
+    else if (incomeTrigger[0].includes('分红')) fallbackTitle = '分红';
   }
   const stripped = cleanPhrase(
     money.rest
       .replace(/^(?:请|帮我|家里)?\s*(?:记一笔(?:支出|收入|账)?|记笔账|记收入|记账|收入|支出|进账)/, '')
-      .replace(/(?:发工资|工资到账|报销到账|奖金到账|红包收入|兼职收入)/, '')
+      .replace(
+        /(?:发工资|工资到账|报销到账|奖金到账|收红包|收到红包|红包到账|红包收入|收到退款|退款到账|退费到账|理财收益|利息到账|分红到账|兼职收入)/,
+        '',
+      )
       .replace(/(?:花了|花费|消费了?|开销|付款|付了)\s*$/, '')
       .replace(/^(?:花了|花费|消费了?|付款|付了)\s*/, '')
       .replace(/^[的了：:\s]+|[的了]\s*$/g, ''),
@@ -140,24 +153,6 @@ function matchMenuOrder(query: string, today: string): Tier0IntentMatch | null {
   };
 }
 
-function parseShoppingItem(raw: string): { name: string; qty: string; unit: string } | null {
-  const text = cleanPhrase(raw);
-  if (!text) return null;
-  const leading = new RegExp(`^(\\d+(?:\\.\\d+)?|[一二两三四五六七八九十]{1,3})\\s*(${SHOPPING_UNITS})(?:的)?\\s*(.+)$`).exec(text);
-  if (leading) {
-    const n = parseSmallNumber(leading[1]!);
-    const name = cleanPhrase(leading[3]!);
-    if (n && n > 0 && name) return { name, qty: String(n), unit: leading[2]! };
-  }
-  const trailing = new RegExp(`^(.+?)\\s*(\\d+(?:\\.\\d+)?|[一二两三四五六七八九十]{1,3})\\s*(${SHOPPING_UNITS})$`).exec(text);
-  if (trailing) {
-    const n = parseSmallNumber(trailing[2]!);
-    const name = cleanPhrase(trailing[1]!);
-    if (n && n > 0 && name) return { name, qty: String(n), unit: trailing[3]! };
-  }
-  return { name: text, qty: '1', unit: '份' };
-}
-
 function matchShopping(query: string, today: string): Tier0IntentMatch | null {
   if (/[¥￥]|块钱|元|花了|花费|记一笔|记账|兑换|积分/.test(query)) return null;
   const dateSlot = extractDateSlot(query, today);
@@ -169,7 +164,7 @@ function matchShopping(query: string, today: string): Tier0IntentMatch | null {
   if (!verbMatch) return null;
   const candidate = cleanPhrase(verbMatch[1]!);
   if (!candidate || /^(?:菜|东西|点东西|些东西|吃的|什么|啥|单)$/.test(candidate)) return null;
-  const parsed = parseShoppingItem(candidate);
+  const parsed = parseQuantityItem(candidate);
   if (!parsed || parsed.name.length > 30) return null;
 
   const params = new URLSearchParams({ create: '1', name: parsed.name, qty: parsed.qty, unit: parsed.unit });
@@ -272,9 +267,13 @@ export function matchTier0Intent(rawQuery: string, options: { today: string }): 
   if (query.length < 2 || query.length > 120) return null;
   return (
     matchFindItem(query) ??
+    matchMemoryRecord(query, options.today) ??
+    matchMediaWatchlist(query) ??
+    matchInventory(query, options.today) ??
     matchFinance(query, options.today) ??
     matchMenuOrder(query, options.today) ??
     matchShopping(query, options.today) ??
+    matchReminder(query, options.today) ??
     matchCalendar(query, options.today) ??
     matchTask(query, options.today)
   );

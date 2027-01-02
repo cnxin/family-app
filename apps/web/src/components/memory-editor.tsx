@@ -22,17 +22,19 @@ function parseTags(raw: string) {
 
 export function MemoryEditor({
   editing,
+  preset,
   onSaved,
   onClose,
 }: {
   editing: FamilyMemory | null;
+  preset?: { title?: string; date?: string } | null;
   onSaved: (memory: FamilyMemory) => void;
   onClose: () => void;
 }) {
   const save = useSaveMemory();
   const defaultToday = useHouseholdToday();
-  const initialDate = editing?.happenedOn ?? defaultToday;
-  const [title, setTitle] = useState(editing?.title ?? '');
+  const initialDate = editing?.happenedOn ?? (preset?.date || defaultToday);
+  const [title, setTitle] = useState(editing?.title ?? preset?.title ?? '');
   const [happenedOn, setHappenedOn] = useState(initialDate);
   const [category, setCategory] = useState<FamilyMemoryCategory>(editing?.category ?? 'daily');
   const [story, setStory] = useState(editing?.story ?? '');

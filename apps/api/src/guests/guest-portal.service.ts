@@ -1,4 +1,5 @@
 import { EventBus } from '../events/event-bus';
+import { recordAnonymousActivity } from '../activities/activity-log';
 import {
   BadRequestException,
   ConflictException,
@@ -92,6 +93,17 @@ export class GuestPortalService {
           targetPath: `/guests?visitId=${invitation.visitId}`,
           readAt: null,
         }),
+      );
+      await recordAnonymousActivity(
+        manager,
+        { householdId: invitation.visit.householdId, actorName: invitation.guest.name },
+        {
+          module: 'guest',
+          action: 'guest_invitation_responded',
+          summary: `访客「${invitation.guest.name}」${dto.attending ? '确认参加' : '婉拒了'}「${invitation.visit.title}」`,
+          targetPath: `/life/guests?visitId=${invitation.visitId}`,
+          metadata: { visitId: invitation.visitId, attending: dto.attending },
+        },
       );
       return publicProfile(invitation, participant);
     });
@@ -216,6 +228,17 @@ export class GuestPortalService {
         targetPath: `/guests?visitId=${invitation.visitId}`,
         readAt: null,
       }));
+      await recordAnonymousActivity(
+        manager,
+        { householdId: invitation.visit.householdId, actorName: invitation.guest.name },
+        {
+          module: 'guest',
+          action: 'guest_menu_option_claimed',
+          summary: `访客「${invitation.guest.name}」挑选了菜单里的「${item.dish.name}」`,
+          targetPath: `/life/guests?visitId=${invitation.visitId}`,
+          metadata: { visitId: invitation.visitId, requestId: saved.id, menuItemId: item.id },
+        },
+      );
       return profileGuestMealRequest(saved);
     });
     // 访客公开页没有登录用户，拦截器不知道是哪家；事务提交后在这里发（见 contracts EVENT_ROUTES）
@@ -266,6 +289,17 @@ export class GuestPortalService {
         request.note = dto.note?.trim() || null;
       }
       const saved = await requests.save(request);
+      await recordAnonymousActivity(
+        manager,
+        { householdId: invitation.visit.householdId, actorName: invitation.guest.name },
+        {
+          module: 'guest',
+          action: isNew ? 'guest_meal_request_submitted' : 'guest_meal_request_updated',
+          summary: `访客「${invitation.guest.name}」想在 ${mealDate} ${mealLabel(dto.mealType)}吃「${dishName}」`,
+          targetPath: `/life/guests?visitId=${invitation.visitId}`,
+          metadata: { visitId: invitation.visitId, requestId: saved.id, mealDate, mealType: dto.mealType },
+        },
+      );
       if (isNew) {
         await manager.getRepository(Notification).save(
           manager.getRepository(Notification).create({

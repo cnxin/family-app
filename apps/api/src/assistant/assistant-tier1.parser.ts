@@ -43,9 +43,14 @@ export function buildTier1Messages(text: string, today: string) {
         '- finance.record-income：记一笔收入/工资/报销。slots: { "amount": "正数", "title": "账目名(可选)", "date": "YYYY-MM-DD(可选)" }',
         '- menus.order：安排某天某餐点菜或想吃某道菜。slots: { "date": "YYYY-MM-DD(可选)", "meal": "breakfast|lunch|dinner(可选)", "dish": "菜名(可选)" }',
         '- shopping.add：往购物清单加要买的东西（不含花钱记账）。slots: { "name": "物品名", "qty": "正数(可选)", "unit": "单位(可选)", "date": "YYYY-MM-DD(可选)" }',
+        '- reminders.create：设置一条家庭提醒。slots: { "title": "事项名", "date": "YYYY-MM-DD(可选)", "time": "HH:mm(可选)" }',
         '- calendar.create：添加日历日程或家庭事件。slots: { "title": "事件名", "date": "YYYY-MM-DD(可选)", "time": "HH:mm(24小时制,可选)" }',
         '- tasks.create：创建家庭家务或待办任务。slots: { "title": "任务名", "date": "YYYY-MM-DD(可选)", "recurrence": "once|daily|weekly|monthly(可选)" }',
-        '- none：闲聊、语义不清或不属于以上 7 类。',
+        '- media.add-watchlist：把想看的电影或剧集加进家庭片单。slots: { "title": "片名", "type": "movie|series(可选)" }',
+        '- memories.record：记录一条家庭回忆。slots: { "title": "回忆标题", "date": "YYYY-MM-DD(可选)" }',
+        '- inventory.create：新增或入库家庭库存。slots: { "name": "物品名", "qty": "正数(可选)", "unit": "单位(可选)" }',
+        '- inventory.batch：登记库存保质期批次。slots: { "name": "物品名", "expiresOn": "YYYY-MM-DD(可选)" }',
+        '- none：闲聊、语义不清或不属于以上类别。',
         '输出格式：{"intent":"...","confidence":0.0~1.0,"slots":{...}}',
       ].join('\n'),
     },
@@ -221,6 +226,85 @@ export function parseTier1ModelReply(rawContent: string, today: string): Assista
         label: `加一件任务：${RECURRENCE_LABEL[recurrence]}${title}`,
         hint: `本地模型${startsOn !== today && recurrence === 'once' ? ` · ${startsOn}` : ''}`,
         to: `/schedule/tasks?${params.toString()}`,
+      };
+    }
+    case 'reminders.create': {
+      const title = strSlot(slots, 'title', 60);
+      if (!title) return null;
+      const rawDate = strSlot(slots, 'date', 10);
+      const targetDate = isDateOnly(rawDate) && rawDate >= today ? rawDate : today;
+      const rawTime = strSlot(slots, 'time', 5);
+      const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(rawTime) ? rawTime : '';
+      const params = new URLSearchParams({ create: '1', q: title, date: targetDate });
+      if (validTime) params.set('time', validTime);
+      return {
+        intentId: 'reminders.create',
+        confidence: roundedConfidence,
+        kind: 'action',
+        label: `设一条提醒：${title}`,
+        hint: `本地模型 · ${targetDate === today ? '今天' : targetDate}${validTime ? ` ${validTime}` : ''}`,
+        to: `/schedule/reminders?${params.toString()}`,
+      };
+    }
+    case 'media.add-watchlist': {
+      const title = strSlot(slots, 'title', 80);
+      if (!title) return null;
+      const type = strSlot(slots, 'type', 10) === 'series' ? 'series' : 'movie';
+      const params = new URLSearchParams({ create: '1', title, type });
+      return {
+        intentId: 'media.add-watchlist',
+        confidence: roundedConfidence,
+        kind: 'action',
+        label: `加进片单：《${title}》`,
+        hint: `本地模型 · ${type === 'series' ? '剧集' : '电影'}`,
+        to: `/life/media/watchlist?${params.toString()}`,
+      };
+    }
+    case 'memories.record': {
+      const title = strSlot(slots, 'title', 80);
+      if (!title) return null;
+      const rawDate = strSlot(slots, 'date', 10);
+      const targetDate = isDateOnly(rawDate) && rawDate <= today ? rawDate : today;
+      const params = new URLSearchParams({ create: '1', title, date: targetDate });
+      return {
+        intentId: 'memories.record',
+        confidence: roundedConfidence,
+        kind: 'action',
+        label: `记一条回忆：${title}`,
+        hint: '本地模型',
+        to: `/life/memories?${params.toString()}`,
+      };
+    }
+    case 'inventory.create': {
+      const name = strSlot(slots, 'name', 30) || strSlot(slots, 'itemKeyword', 30);
+      if (!name) return null;
+      const rawQty = Number(strSlot(slots, 'qty', 10));
+      const qty = Number.isFinite(rawQty) && rawQty > 0 && rawQty <= 9999 ? String(Math.round(rawQty * 100) / 100) : '1';
+      const unit = strSlot(slots, 'unit', 8) || '份';
+      const params = new URLSearchParams({ create: '1', name, qty, unit });
+      const spec = qty === '1' && unit === '份' ? '' : `（${qty} ${unit}）`;
+      return {
+        intentId: 'inventory.create',
+        confidence: roundedConfidence,
+        kind: 'action',
+        label: `新增家庭库存：${name}${spec}`,
+        hint: '本地模型',
+        to: `/house/inventory?${params.toString()}`,
+      };
+    }
+    case 'inventory.batch': {
+      const name = strSlot(slots, 'name', 30) || strSlot(slots, 'itemKeyword', 30);
+      if (!name) return null;
+      const rawExpires = strSlot(slots, 'expiresOn', 10);
+      const params = new URLSearchParams({ create: '1', kind: 'batch', name });
+      if (isDateOnly(rawExpires)) params.set('expiresOn', rawExpires);
+      return {
+        intentId: 'inventory.batch',
+        confidence: roundedConfidence,
+        kind: 'action',
+        label: `登记保质期批次：${name}`,
+        hint: '本地模型',
+        to: `/house/inventory?${params.toString()}`,
       };
     }
   }

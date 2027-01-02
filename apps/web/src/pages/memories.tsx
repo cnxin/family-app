@@ -28,8 +28,18 @@ export function MemoriesPage() {
   const [q, setQ] = useState('');
   const [selected, setSelected] = useState<FamilyMemory | null>(null);
   const [editing, setEditing] = useState<FamilyMemory | null>(null);
+  const [preset, setPreset] = useState<{ title?: string; date?: string } | null>(null);
   const [composing, setComposing] = useState(false);
-  useCreateIntent(() => setComposing(true));
+  useCreateIntent(
+    (_kind, searchParams) => {
+      const title = searchParams.get('title')?.trim() || undefined;
+      const date = searchParams.get('date')?.trim() || undefined;
+      setEditing(null);
+      setPreset(title || date ? { title, date } : null);
+      setComposing(true);
+    },
+    ['title', 'date'],
+  );
 
   const list = useMemories({ status, category, q });
   const rows = list.data ?? NO_MEMORIES;
@@ -206,14 +216,18 @@ export function MemoriesPage() {
 
       {composing || editing ? (
         <MemoryEditor
+          key={editing?.id ?? (preset ? `${preset.date ?? ''}:${preset.title ?? ''}` : 'new')}
           editing={editing}
+          preset={editing ? null : preset}
           onSaved={(memory) => {
             setEditing(null);
+            setPreset(null);
             setComposing(false);
             setSelected(memory);
           }}
           onClose={() => {
             setEditing(null);
+            setPreset(null);
             setComposing(false);
           }}
         />

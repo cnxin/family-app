@@ -20,7 +20,7 @@ export function powerOffTargets(devices: SmartHomeDeviceWithState[], onlyLights 
   });
 }
 
-function useBatchTurnOff() {
+export function useBatchTurnOff() {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
 
