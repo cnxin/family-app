@@ -9,6 +9,7 @@ import {
   type SystemModuleState,
 } from '@family/contracts';
 import { JwtUser } from '../auth/jwt.guard';
+import { recordActivity } from '../activities/activity-log';
 import { agentDataKey } from '../common/config';
 import { ModuleHasDataRegistry } from './module-has-data.registry';
 
@@ -92,6 +93,16 @@ export class SystemModulesService {
         [user.householdId, key, override, user.memberId],
       );
     }
+    const label =
+      key === 'activity' ? '家庭动态' : key === 'assistant' ? '小管家' : (findPlugin(key)?.name ?? key);
+    const stateLabel = override === 'on' ? '始终显示' : override === 'off' ? '隐藏' : '按数据自动显示';
+    await recordActivity(this.db.manager, user, {
+      module: 'system',
+      action: 'module_override_updated',
+      summary: `${user.name}将「${label}」模块显示设为${stateLabel}`,
+      targetPath: '/settings/modules',
+      metadata: { key, override },
+    });
     return {
       key,
       override,

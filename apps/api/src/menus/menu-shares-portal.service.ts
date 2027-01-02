@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import type { PublicMenuShareView, SubmitMenuShareRequestsBody } from '@family/contracts';
+import { recordAnonymousActivity } from '../activities/activity-log';
 import {
   Dish,
   MealType,
@@ -191,6 +192,17 @@ export class MenuSharesPortalService {
           targetPath: `/eat/order?date=${dateStr}&meal=${body.mealType}`,
           readAt: null,
         }),
+      );
+      await recordAnonymousActivity(
+        manager,
+        { householdId: link.householdId, actorName: body.guestName },
+        {
+          module: 'menu',
+          action: 'menu_share_submitted',
+          summary: `${body.guestName}为 ${dateStr} ${MEAL_LABELS[body.mealType]}发来点菜：${dishNames}`,
+          targetPath: `/eat/order?date=${dateStr}&meal=${body.mealType}`,
+          metadata: { shareLinkId: link.id, menuDate: dateStr, mealType: body.mealType, count: results.length },
+        },
       );
 
       return results.map(presentPublicShareRequest);

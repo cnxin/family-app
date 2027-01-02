@@ -1,5 +1,6 @@
 import {
   SMART_HOME_ACTION_LABELS,
+  formatSmartHomeCommandAction,
   smartHomeActionsFor,
   type SmartHomeAction,
   type SmartHomeDeviceWithState,
@@ -7,16 +8,21 @@ import {
   type SmartHomeStates,
 } from '@family/contracts';
 import { deviceStatusLine } from '@family/shared';
+import { powerOffTargets } from '../components/smart-home-batch';
 import { primaryButton } from './smart-home-copy';
 
 export interface SmartHomePaletteHit {
   id: string;
   label: string;
   hint: string;
-  kind: 'open' | 'command';
+  kind: 'open' | 'command' | 'batch-off';
   deviceId: string;
   deviceName: string;
   action?: SmartHomeAction;
+  value?: string | number | string[];
+  valueLabel?: string;
+  batchTargets?: SmartHomeDeviceWithState[];
+  batchUnitLabel?: string;
 }
 
 const ICON_KEYWORDS: Record<SmartHomeIcon, readonly string[]> = {
@@ -116,6 +122,133 @@ function matchesSearchKeyword(device: SmartHomeDeviceWithState, rawKeyword: stri
   return (ICON_KEYWORDS[device.icon] ?? []).some((kw) => norm(kw).includes(q) || q.includes(norm(kw)));
 }
 
+const ALL_LIGHTS_OFF_RE =
+  /^(?:请|帮我)?(?:全屋关灯|关全屋的?灯|(?:把)?(?:家里|全屋|所有|全部)的?灯(?:都|全|全部)?关(?:掉|闭|上|了)|关(?:掉|闭)(?:家里|全屋)?(?:所有|全部)的?灯)(?:吧|一下)?$/;
+const ALL_DEVICES_OFF_RE =
+  /^(?:请|帮我)?(?:全屋全关|(?:把)?(?:家里|全屋)(?:所有|全部)?(?:设备|电器)(?:都|全|全部)?关(?:掉|闭|上|了)|关(?:掉|闭)(?:家里|全屋)?(?:所有|全部)(?:设备|电器))(?:吧|一下)?$/;
+
+function matchParameterizedSmartHomeHits(
+  cleaned: string,
+  devices: SmartHomeDeviceWithState[],
+): SmartHomePaletteHit[] {
+  const onlineControllable = devices.filter((one) => !isScene(one) && one.online && one.canControl);
+  if (!onlineControllable.length) return [];
+
+  const mkHit = (
+    device: SmartHomeDeviceWithState,
+    action: SmartHomeAction,
+    value: string | number | string[],
+    valueLabel: string,
+  ): SmartHomePaletteHit => ({
+    id: `smart-home.exec:${device.id}:${action}:${Array.isArray(value) ? value.join(',') : value}`,
+    label: `${device.area && !device.displayName.includes(device.area) ? device.area : ''}${device.displayName}：${formatSmartHomeCommandAction(action, valueLabel)}`,
+    hint: `一键控制 · 当前${deviceStatusLine(device).text}`,
+    kind: 'command',
+    deviceId: device.id,
+    deviceName: device.displayName,
+    action,
+    value,
+    valueLabel,
+  });
+
+  // 1) 空调调温：「把客厅空调调到 26 度」「主卧空调 25.5°C」
+  const tempMatch =
+    /^(?:请|帮我)?(?:把)?(.+?)(?:的?温度)?(?:调到|设为|设成|调成|设到|开到|调至|设)?\s*(\d{2}(?:\.5)?)\s*(?:°C|℃|度)(?:吧|一下)?$/i.exec(
+      cleaned,
+    );
+  if (tempMatch) {
+    const target = tempMatch[1]!.trim();
+    const temp = Number(tempMatch[2]);
+    return onlineControllable
+      .filter((one) => one.primaryDomain === 'climate')
+      .map((device) => ({ device, score: scoreDeviceTarget(device, target) }))
+      .filter(({ device, score }) => {
+        if (score < 60) return false;
+        const min = device.primary?.minTemperature ?? 16;
+        const max = device.primary?.maxTemperature ?? 32;
+        return temp >= min && temp <= max;
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 2)
+      .map(({ device }) => mkHit(device, 'set_temperature', temp, `${temp}°C`));
+  }
+
+  // 2) 灯光调色温：「客厅灯色温 4000K」「把台灯调到 3000K」
+  const kelvinMatch =
+    /^(?:请|帮我)?(?:把)?(.+?)(?:的?色温(?:调到|设为|设成|调成|调至)?\s*(\d{4})\s*[kK]?|(?:调到|设为|设成|调成|调至)?\s*(\d{4})\s*[kK])(?:吧|一下)?$/.exec(
+      cleaned,
+    );
+  if (kelvinMatch) {
+    const target = kelvinMatch[1]!.trim();
+    const kelvin = Number(kelvinMatch[2] ?? kelvinMatch[3]);
+    if (Number.isInteger(kelvin) && kelvin >= 1500 && kelvin <= 10000) {
+      return onlineControllable
+        .filter((one) => one.primaryDomain === 'light')
+        .map((device) => ({ device, score: scoreDeviceTarget(device, target) }))
+        .filter((item) => item.score >= 60)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 2)
+        .map(({ device }) => mkHit(device, 'set_color_temp', kelvin, `${kelvin}K`));
+    }
+  }
+
+  // 3) 百分比类（亮度 / 窗帘开合 / 风扇风速 / 加湿器目标湿度）
+  const pctMatch =
+    /^(?:请|帮我)?(?:把)?(.+?)(?:的?(亮度|风速|湿度|位置|开合))?(?:调到|设为|设成|调成|设到|开到|拉到|关到|调至)?\s*(?:(\d{1,3})\s*%|百分之\s*(\d{1,3}))(?:吧|一下)?$/.exec(
+      cleaned,
+    );
+  if (pctMatch) {
+    const target = pctMatch[1]!.trim();
+    const prop = pctMatch[2] ?? '';
+    const pct = Number(pctMatch[3] ?? pctMatch[4]);
+    if (Number.isInteger(pct) && pct >= 0 && pct <= 100) {
+      const actionForDomain = (domain: string): SmartHomeAction | null => {
+        if (domain === 'light' && (!prop || prop === '亮度')) return 'set_brightness';
+        if (domain === 'cover' && (!prop || prop === '位置' || prop === '开合')) return 'set_position';
+        if (domain === 'fan' && (!prop || prop === '风速')) return 'set_fan_percentage';
+        if (domain === 'humidifier' && (!prop || prop === '湿度') && pct >= 20 && pct <= 95) return 'set_humidity';
+        return null;
+      };
+      return onlineControllable
+        .map((device) => ({
+          device,
+          action: actionForDomain(device.primaryDomain),
+          score: scoreDeviceTarget(device, target),
+        }))
+        .filter((item): item is { device: SmartHomeDeviceWithState; action: SmartHomeAction; score: number } =>
+          Boolean(item.action && item.score >= 60),
+        )
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 2)
+        .map(({ device, action }) => mkHit(device, action, pct, `${pct}%`));
+    }
+  }
+
+  // 4) 扫地机分房间清扫：「扫地机清扫客厅」「去扫一下餐厅」
+  const areaMatch = /^(?:请|帮我)?(?:让)?(.*?)(?:去)?(?:清扫|打扫|扫一下|扫一扫)\s*(.{1,16}?)(?:吧|一下)?$/.exec(cleaned);
+  if (areaMatch) {
+    const rawTarget = areaMatch[1]!.trim();
+    const roomQuery = norm(areaMatch[2]!);
+    if (roomQuery) {
+      const hits: SmartHomePaletteHit[] = [];
+      for (const device of onlineControllable) {
+        if (device.primaryDomain !== 'vacuum' || !device.cleanAreas?.length) continue;
+        if (rawTarget && scoreDeviceTarget(device, rawTarget) < 60) continue;
+        const matchedArea = device.cleanAreas.find((area) => {
+          const areaNorm = norm(area.name);
+          return areaNorm === roomQuery || (areaNorm.length >= 2 && (roomQuery.includes(areaNorm) || areaNorm.includes(roomQuery)));
+        });
+        if (matchedArea) {
+          hits.push(mkHit(device, 'clean_area', [matchedArea.id], matchedArea.name));
+        }
+      }
+      if (hits.length) return hits.slice(0, 2);
+    }
+  }
+
+  return [];
+}
+
 export function matchSmartHomePaletteEntries(
   query: string,
   states: SmartHomeStates | undefined,
@@ -127,6 +260,43 @@ export function matchSmartHomePaletteEntries(
   const live = states.connection.available;
   const direct: SmartHomePaletteHit[] = [];
   const promotedCommandKeys = new Set<string>();
+
+  // 0. 全屋群控（「全屋关灯」「把灯全关了」「全屋全关」）与带参数直控（「客厅灯调到 50%」「主卧空调 26 度」「清扫客厅」）
+  if (live && ALL_LIGHTS_OFF_RE.test(trimmed)) {
+    const lights = powerOffTargets(states.devices, true);
+    if (lights.length) {
+      direct.push({
+        id: 'smart-home.batch:all-lights-off',
+        label: `全屋关灯（${lights.length} 盏）`,
+        hint: '一键群控',
+        kind: 'batch-off',
+        deviceId: lights[0]!.id,
+        deviceName: '全屋灯光',
+        batchTargets: lights,
+        batchUnitLabel: '盏灯',
+      });
+    }
+  } else if (live && ALL_DEVICES_OFF_RE.test(trimmed)) {
+    const allTargets = powerOffTargets(states.devices, false);
+    if (allTargets.length) {
+      direct.push({
+        id: 'smart-home.batch:all-off',
+        label: `全屋全关（${allTargets.length} 台）`,
+        hint: '一键群控',
+        kind: 'batch-off',
+        deviceId: allTargets[0]!.id,
+        deviceName: '全屋设备',
+        batchTargets: allTargets,
+        batchUnitLabel: '台设备',
+      });
+    }
+  }
+  if (live) {
+    for (const hit of matchParameterizedSmartHomeHits(trimmed, states.devices)) {
+      promotedCommandKeys.add(`${hit.deviceId}:${hit.action}`);
+      direct.push(hit);
+    }
+  }
 
   // 1. 自然语言直控（「打开客厅灯」「关掉主卧空调」「开始扫地」「执行电影之夜」）
   const intent = live ? parseSmartHomeVoiceIntent(trimmed) : null;

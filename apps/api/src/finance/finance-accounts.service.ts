@@ -181,6 +181,16 @@ export class FinanceAccountsService {
       if (isUniqueViolation(error)) throw new ConflictException('同名财务账户已经存在');
       throw error;
     }
+    await recordActivity(this.dataSource.manager, user, {
+      module: 'finance',
+      action: dto.isActive === false ? 'finance_account_deactivated' : 'finance_account_updated',
+      summary:
+        dto.isActive === false
+          ? `${user.name}停用了财务账户「${account.name}」`
+          : `${user.name}更新了财务账户「${account.name}」`,
+      targetPath: '/house/finance',
+      metadata: { accountId: account.id, isActive: account.isActive },
+    });
     const balances = await this.accountBalances(user.householdId);
     return presentAccount(account, balances.get(account.id) ?? money(account.openingBalance));
   }
@@ -287,7 +297,7 @@ export class FinanceAccountsService {
 
   async createCategory(dto: CreateFinanceCategoryBody, user: JwtUser) {
     try {
-      return await this.categories.save(
+      const saved = await this.categories.save(
         this.categories.create({
           householdId: user.householdId,
           name: dto.name.trim(),
@@ -301,6 +311,14 @@ export class FinanceAccountsService {
           createdById: user.memberId,
         }),
       );
+      await recordActivity(this.dataSource.manager, user, {
+        module: 'finance',
+        action: 'finance_category_created',
+        summary: `${user.name}新增了${saved.kind === 'income' ? '收入' : '支出'}分类「${saved.name}」`,
+        targetPath: '/house/finance',
+        metadata: { categoryId: saved.id, kind: saved.kind },
+      });
+      return saved;
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException('同类同名分类已经存在');
       throw error;
@@ -319,7 +337,18 @@ export class FinanceAccountsService {
     if (dto.isActive !== undefined) category.isActive = dto.isActive;
     category.version += 1;
     try {
-      return await this.categories.save(category);
+      const saved = await this.categories.save(category);
+      await recordActivity(this.dataSource.manager, user, {
+        module: 'finance',
+        action: dto.isActive === false ? 'finance_category_deactivated' : 'finance_category_updated',
+        summary:
+          dto.isActive === false
+            ? `${user.name}停用了财务分类「${saved.name}」`
+            : `${user.name}更新了财务分类「${saved.name}」`,
+        targetPath: '/house/finance',
+        metadata: { categoryId: saved.id, isActive: saved.isActive },
+      });
+      return saved;
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException('同类同名分类已经存在');
       throw error;

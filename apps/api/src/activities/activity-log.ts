@@ -17,12 +17,24 @@ export function recordActivity(
   user: JwtUser,
   input: ActivityLogInput,
 ) {
+  return recordAnonymousActivity(
+    manager,
+    { householdId: user.householdId, actorId: user.memberId, actorName: user.name },
+    input,
+  );
+}
+
+export function recordAnonymousActivity(
+  manager: EntityManager,
+  actor: { householdId: string; actorName: string; actorId?: string | null },
+  input: ActivityLogInput,
+) {
   const repository = manager.getRepository(HouseholdActivityLog);
   return repository.save(
     repository.create({
-      householdId: user.householdId,
-      actorId: user.memberId,
-      actorName: user.name,
+      householdId: actor.householdId,
+      actorId: actor.actorId ?? null,
+      actorName: actor.actorName.slice(0, 64),
       subjectMemberId: input.subjectMemberId ?? null,
       module: input.module,
       action: input.action,

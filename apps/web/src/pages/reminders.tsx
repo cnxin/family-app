@@ -4,6 +4,7 @@ import { useCreateIntent } from '../lib/create-intent';
 import type { HouseholdReminder, ReminderSourceModule, ReminderStatus } from '@family/contracts';
 import {
   ReminderForm,
+  type ReminderPreset,
   SOURCE_LABEL,
   formatSourceSchedule,
 } from '../components/reminder-form';
@@ -172,8 +173,19 @@ export function RemindersPage() {
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<ReminderStatus | 'all'>('scheduled');
   const [editing, setEditing] = useState<HouseholdReminder | null>(null);
+  const [preset, setPreset] = useState<ReminderPreset | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  useCreateIntent(() => setFormOpen(true));
+  useCreateIntent(
+    (_kind, searchParams) => {
+      const q = searchParams.get('q')?.trim() || undefined;
+      const date = searchParams.get('date')?.trim() || undefined;
+      const time = searchParams.get('time')?.trim() || undefined;
+      setEditing(null);
+      setPreset(q || date || time ? { query: q, date, time } : null);
+      setFormOpen(true);
+    },
+    ['q', 'date', 'time'],
+  );
   const [cancelling, setCancelling] = useState<HouseholdReminder | null>(null);
 
   const list = useReminders('all');
@@ -199,6 +211,7 @@ export function RemindersPage() {
   const closeForm = () => {
     setFormOpen(false);
     setEditing(null);
+    setPreset(null);
     if (deepKey) setParams({}, { replace: true });
   };
 
@@ -269,9 +282,10 @@ export function RemindersPage() {
 
       {formOpen ? (
         <ReminderForm
-          key={editing?.id ?? deepKey ?? 'new'}
+          key={editing?.id ?? deepKey ?? (preset ? `${preset.query ?? ''}:${preset.date ?? ''}:${preset.time ?? ''}` : 'new')}
           editing={editing}
           initialKey={editing ? null : deepKey}
+          preset={editing ? null : preset}
           sources={sources.data ?? []}
           members={members.data ?? []}
           meId={session?.member.id}

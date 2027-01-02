@@ -401,6 +401,87 @@ export function formatSmartHomeActionValue(
   return String(value);
 }
 
+const SERVICE_CHOICE_LABELS: Record<string, string> = {
+  off: '关闭',
+  cool: '制冷',
+  heat: '制热',
+  fan_only: '送风',
+  auto: '自动',
+  dry: '除湿',
+  quiet: '安静',
+  silent: '静音',
+  balanced: '标准',
+  turbo: '强力',
+  max: '最大',
+  normal: '正常',
+  natural: '自然风',
+  sleep: '睡眠',
+  boost: '强劲',
+  low: '低',
+  medium: '中',
+  high: '高',
+  vertical: '上下摆',
+  horizontal: '左右摆',
+  both: '立体摆',
+};
+
+/** 从审计记录的 service 字段（如 light.turn_on(75%)、climate.set_temperature(26)）提取对人友好的参数展示。 */
+export function extractSmartHomeServiceValue(
+  action: SmartHomeAction,
+  service: string | null | undefined,
+  areaNames?: ReadonlyMap<string, string>,
+): string | null {
+  if (
+    !service ||
+    action === 'mode_cool' ||
+    action === 'mode_heat' ||
+    action === 'mode_fan_only' ||
+    action === 'mode_auto'
+  ) {
+    return null;
+  }
+  const match = /^[a-z_]+\.[a-z0-9_]+\((.+)\)$/.exec(service.trim());
+  if (!match) return null;
+  const raw = match[1]!.trim();
+  if (!raw) return null;
+  if (
+    (action === 'set_temperature' || action === 'temperature_up' || action === 'temperature_down') &&
+    /^-?\d+(?:\.\d+)?$/.test(raw)
+  ) {
+    return `${raw}°C`;
+  }
+  if (
+    (action === 'set_position' ||
+      action === 'set_brightness' ||
+      action === 'set_fan_percentage' ||
+      action === 'set_humidity') &&
+    /^\d+(?:\.\d+)?$/.test(raw)
+  ) {
+    return `${raw}%`;
+  }
+  if (action === 'set_color_temp' && /^\d+$/.test(raw)) return `${raw}K`;
+  if (action === 'set_oscillating') return raw === 'on' ? '开启' : raw === 'off' ? '关闭' : raw;
+  if (action === 'clean_area') {
+    return raw
+      .split(',')
+      .map((part) => {
+        const key = part.trim();
+        return (areaNames && areaNames.get(key)) ?? key;
+      })
+      .filter(Boolean)
+      .join('、');
+  }
+  return SERVICE_CHOICE_LABELS[raw] ?? raw;
+}
+
+export function formatSmartHomeCommandAction(
+  action: SmartHomeAction,
+  valueLabel?: string | null,
+): string {
+  const base = SMART_HOME_ACTION_LABELS[action];
+  return valueLabel ? `${base}（${valueLabel}）` : base;
+}
+
 /** 一次控制。requestId 是幂等键：同一次点击重发（网络抖动、连点）只执行一次，返回第一次的结果。 */
 export const smartHomeCommandValue = z.union([
   z.string().trim().min(1).max(100),
@@ -443,6 +524,8 @@ export const smartHomeCommandSchema = z.object({
   source: smartHomeCommandSource,
   /** source = link 时是哪条联动（联动删了为 null） */
   linkName: z.string().nullable(),
+  /** 带参数动作在审计和最近操作里透出的可读参数（如 75%、26°C、客厅），不暴露底层 HA service */
+  valueLabel: z.string().nullable().optional(),
 });
 export type SmartHomeCommand = z.infer<typeof smartHomeCommandSchema>;
 export const smartHomeCommandsQuery = z.object({ source: smartHomeCommandSource.optional() }).strict();

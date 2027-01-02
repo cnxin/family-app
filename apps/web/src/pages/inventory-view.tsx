@@ -20,7 +20,7 @@ import { Button, Card, Dialog, EmptyState, Page, Panel, SectionTitle, Segmented 
 import { InventoryRow } from '../components/inventory-row';
 import { LocationLine } from '../components/location-field';
 import { LocateItemFlow } from '../components/locate-item';
-import { BatchDialog, CATEGORY_EMOJI, InventoryEditor } from '../components/inventory-editor';
+import { BatchDialog, CATEGORY_EMOJI, InventoryEditor, type InventoryPreset } from '../components/inventory-editor';
 import { InventoryLog } from '../components/inventory-log';
 import { RestockPanel } from '../components/inventory-restock';
 import { ListSkeleton } from '../components/skeleton';
@@ -66,11 +66,27 @@ export function InventoryView() {
   const locations = useLocations(true);
   const setLocation = useSetLocation();
   const [editor, setEditor] = useState<InventoryItem | 'new' | null>(null);
-  const [preset, setPreset] = useState<{ name: string; locationId: string } | null>(null);
+  const [preset, setPreset] = useState<InventoryPreset | null>(null);
   const [batchEditor, setBatchEditor] = useState<InventoryBatch | 'new' | null>(null);
+  const [batchPreset, setBatchPreset] = useState<{ name?: string; expiresOn?: string } | null>(null);
   const [deleting, setDeleting] = useState<InventoryItem | null>(null);
   const [restocking, setRestocking] = useState(false);
-  useCreateIntent((kind) => (kind === 'batch' ? setBatchEditor('new') : setEditor('new')));
+  useCreateIntent(
+    (kind, searchParams) => {
+      const name = searchParams.get('name')?.trim() || '';
+      if (kind === 'batch') {
+        const expiresOn = searchParams.get('expiresOn')?.trim() || undefined;
+        setBatchPreset(name || expiresOn ? { name: name || undefined, expiresOn } : null);
+        setBatchEditor('new');
+        return;
+      }
+      const quantity = searchParams.get('qty')?.trim() || undefined;
+      const unit = searchParams.get('unit')?.trim() || undefined;
+      setPreset(name ? { name, quantity, unit } : null);
+      setEditor('new');
+    },
+    ['name', 'qty', 'unit', 'expiresOn'],
+  );
 
   const list = items ?? NO_ITEMS;
   const low = list.filter((item) => Number(item.quantity) <= Number(item.lowStockThreshold));
@@ -307,11 +323,15 @@ export function InventoryView() {
 
       {batchEditor ? (
         <BatchDialog
-          key={batchEditor === 'new' ? 'new' : batchEditor.id}
+          key={batchEditor === 'new' ? `new:${batchPreset?.name ?? ''}:${list.length}` : batchEditor.id}
           batch={batchEditor === 'new' ? null : batchEditor}
+          preset={batchEditor === 'new' ? batchPreset : null}
           inventory={list}
           batches={activeBatches}
-          onClose={() => setBatchEditor(null)}
+          onClose={() => {
+            setBatchEditor(null);
+            setBatchPreset(null);
+          }}
         />
       ) : null}
 

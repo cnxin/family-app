@@ -129,8 +129,13 @@ export const ASSISTANT_TIER1_INTENT_IDS = [
   'finance.record-income',
   'menus.order',
   'shopping.add',
+  'reminders.create',
   'calendar.create',
   'tasks.create',
+  'media.add-watchlist',
+  'memories.record',
+  'inventory.create',
+  'inventory.batch',
 ] as const;
 export const assistantTier1IntentId = z.enum(ASSISTANT_TIER1_INTENT_IDS);
 export type AssistantTier1IntentId = z.infer<typeof assistantTier1IntentId>;

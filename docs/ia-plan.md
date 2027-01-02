@@ -522,7 +522,7 @@ Phase F 收口时从各处备注收拢。下面只记还没做的；盘点之后
 - **`uitest` 分支待 C3 处置**：`origin/uitest` 从旧 main `2127c70` 分出，另有 3 个提交（`e487529`、`dab9af9`、`3690b8f`），改的是旧 Expo 客户端与「桌面工作台」，不在 Phase 0–F 里，2026-09-27 合并 main 时没有并入。C3 删旧客户端时由用户决定去留。另一份本机检出 `~/projects/family-app` 停在该分支，有未提交截图，不要动。**2026-09-28 H1 核对**：3 个提交只改 `apps/mobile`，结论全部丢弃，分支等 King 点头再删。另有第三份检出 `~/Documents/家庭组建/family-app` 也在 uitest 上，含未提交的微信小程序工作（`apps/miniapp`、微信登录、两个新迁移），其迁移时间戳 `1785232400000` / `1785232500000` 与 main 已有的两个迁移相同，合并前必须改号。
 - **家庭动态（activities）覆盖缺口**：2026-09-27 为用量统计盘点。流水来自 `household_activity_logs` 与 `menu_events` 两张表，覆盖不全；C2 用量脚本 `usage-report.mjs` 对缺口域改数主表新增行，本轮不补日志。
   - ~~完全不写流水：日历、任务、提醒、购物、库存、菜谱、普通投票（观影投票记在 `media` 下）。CHECK 约束早已允许 `calendar / task / poll / reminder / shopping / inventory / recipe`，补的时候在各域 service 的新建 / 修改 / 删除处调用现成的 `recordActivity()` 即可，不需要迁移。~~ **已关闭**：7 个日常核心域的新建、修改、完成/勾选、归档/删除已全部接入 `recordActivity()`，manifest 的 `usage` 同步切为按 `activityModules` 流水统计。
-  - 部分缺：财务的账户修改、分类、预算；出行的清单项与模板修改；成员的偏好与改密码；模块开关 PATCH；家庭时区 PATCH；消息接收偏好。
-  - 小管家确认提案时以确认人身份调用各域 service，所以跟随各域：财务、点菜有记录，任务、提醒、普通投票、购物没有。
-  - `menu_events` 不记：只改做法版本、厨房确认扣库、访客点菜请求。
+  - ~~部分缺：财务的账户修改、分类、预算；出行的清单项与模板修改；模块开关 PATCH；家庭时区 PATCH。~~ **已关闭**：财务账户与分类增改停用、月度预算增删改、出行清单项与打包模板增改归档恢复、模块开关 PATCH 与家庭时区 PATCH 均已接入 `recordActivity()`（仅留成员个人改密码与消息接收偏好不广播到全家动态，保护个人隐私与降噪）。
+  - 小管家确认提案时以确认人身份调用各域 service，所以跟随各域统一记录。
+  - ~~`menu_events` 不记：只改做法版本、厨房确认扣库、访客点菜请求。~~ **已关闭**：厨房确认用料扣库（`inventory_menu_consumed`）、厨房切换菜品做法版本（`menu_item_variant_changed`）、亲友公开点菜链接与访客邀请公开页的点菜请求（`menu_share_submitted` / `guest_meal_request_*`）均已写入 `household_activity_logs` 并在家庭动态汇总页展示。
   - 表结构本身数不了的：`shopping_items` 没有创建时间和创建人列，要按成员计数需先加列（迁移）或写流水；任务完成 / 认领在 `household_task_instances.resolvedById`，不是新增行，用量表里没算。

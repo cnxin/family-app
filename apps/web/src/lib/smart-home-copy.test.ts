@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { SmartHomeEntityState } from '@family/contracts';
 import {
   arrangeDirectory,
+  extractSmartHomeServiceValue,
+  formatSmartHomeCommandAction,
   groupByArea,
   percentLabel,
   primaryButton,
@@ -161,5 +163,31 @@ describe('今天页设备区块与家里页状态行（H3 E5）', () => {
     expect(smartHomeTileLine({ connection: { configured: true, available: false }, devices: [row('灯')] })).toBe('连不上 Home Assistant');
     expect(smartHomeTileLine({ connection: { configured: false, available: false }, devices: [] })).toBeUndefined();
     expect(smartHomeTileLine({ connection: connected, devices: [row('场景', { primaryDomain: 'scene' })] })).toBeUndefined();
+  });
+});
+
+describe('审计与最近操作的可读参数提取', () => {
+  it('提取带括号参数并按动作补齐单位与中文状态，无参数动作返回 null', () => {
+    expect(extractSmartHomeServiceValue('set_brightness', 'light.turn_on(75%)')).toBe('75%');
+    expect(extractSmartHomeServiceValue('set_color_temp', 'light.turn_on(4000K)')).toBe('4000K');
+    expect(extractSmartHomeServiceValue('set_temperature', 'climate.set_temperature(26)')).toBe('26°C');
+    expect(extractSmartHomeServiceValue('set_position', 'cover.set_cover_position(40)')).toBe('40%');
+    expect(extractSmartHomeServiceValue('set_oscillating', 'fan.oscillate(on)')).toBe('开启');
+    expect(extractSmartHomeServiceValue('set_fan_speed', 'vacuum.set_fan_speed(turbo)')).toBe('强力');
+    expect(extractSmartHomeServiceValue('mode_heat', 'climate.set_hvac_mode(heat)')).toBeNull();
+    expect(
+      extractSmartHomeServiceValue(
+        'clean_area',
+        'vacuum.clean_area(living_room,kitchen)',
+        new Map([
+          ['living_room', '客厅'],
+          ['kitchen', '厨房'],
+        ]),
+      ),
+    ).toBe('客厅、厨房');
+    expect(extractSmartHomeServiceValue('turn_on', 'light.turn_on')).toBeNull();
+
+    expect(formatSmartHomeCommandAction('set_brightness', '75%')).toBe('调亮度（75%）');
+    expect(formatSmartHomeCommandAction('turn_off', null)).toBe('关掉');
   });
 });

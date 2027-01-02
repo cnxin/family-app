@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { recordActivity } from '../activities/activity-log';
 import { assertCapability } from '../auth/capabilities';
 import { JwtUser } from '../auth/jwt.guard';
 import {
@@ -125,6 +126,8 @@ export class MenuKitchenService {
           nextAssigneeName = null;
         }
 
+        const previousVariantId = item.recipeVariantId;
+        let switchedVariantName: string | null = null;
         const recipeProvided = dto.recipeVariantId !== undefined;
         let nextRecipeId = recipeProvided ? (dto.recipeVariantId ?? undefined) : undefined;
         if (
@@ -149,6 +152,9 @@ export class MenuKitchenService {
             },
           });
           if (!recipe) throw new NotFoundException('所选做法不存在');
+          if (recipeProvided && recipe.id !== previousVariantId) {
+            switchedVariantName = recipe.name;
+          }
           item.recipeVariantId = recipe.id;
           item.recipeSnapshot = buildRecipeSnapshot(recipe);
         }
@@ -218,6 +224,15 @@ export class MenuKitchenService {
 
         await items.save(item);
         if (pendingEvents.length) await events.save(pendingEvents);
+        if (switchedVariantName) {
+          await recordActivity(manager, user, {
+            module: 'menu',
+            action: 'menu_item_variant_changed',
+            summary: `${user.name} 将「${item.dish.name}」的做法切换为「${switchedVariantName}」`,
+            targetPath: `/eat/kitchen?date=${item.menu.date}&mealType=${item.menu.mealType}`,
+            metadata: { menuId: item.menuId, menuItemId: item.id, variantName: switchedVariantName },
+          });
+        }
         if (rejectionEvent?.recipientId) {
           await notifications.save(
             notifications.create({

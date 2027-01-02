@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
   SMART_HOME_DOMAINS,
+  extractSmartHomeServiceValue,
   isExcludedSmartHomeEntity,
   type SmartHomeCommand,
   type SmartHomeControl,
@@ -196,32 +197,36 @@ export class SmartHomePanelService {
       excluded: excluded.sort(byName),
       pending: manager ? pending.sort(byName) : [],
       catalog,
-      recent: await this.recent(row),
+      recent: await this.recent(row, context.areaNames),
     };
   }
 
   /** 这台设备最近 3 条操作（全家可见，拍板 3）：只露成员名、动作、时间、成败。 */
-  private async recent(row: SmartHomeDevice): Promise<SmartHomeCommand[]> {
+  private async recent(row: SmartHomeDevice, areaNames?: ReadonlyMap<string, string>): Promise<SmartHomeCommand[]> {
     const rows = await this.commands.find({
       where: { householdId: row.householdId, deviceId: row.id },
       relations: { member: true, link: true },
       order: { createdAt: 'DESC' },
       take: 3,
     });
-    return rows.map((one) => ({
-      id: one.id,
-      deviceId: one.deviceId,
-      entityId: one.entityId,
-      action: one.action as SmartHomeCommand['action'],
-      status: one.status,
-      message: one.status === 'failed' ? one.message : null,
-      memberName: one.member?.name ?? '',
-      createdAt: one.createdAt.toISOString(),
-      finishedAt: one.finishedAt?.toISOString() ?? null,
-      replayed: false,
-      source: one.source,
-      linkName: one.link?.name ?? null,
-    }));
+    return rows.map((one) => {
+      const action = one.action as SmartHomeCommand['action'];
+      return {
+        id: one.id,
+        deviceId: one.deviceId,
+        entityId: one.entityId,
+        action,
+        status: one.status,
+        message: one.status === 'failed' ? one.message : null,
+        memberName: one.member?.name ?? '',
+        createdAt: one.createdAt.toISOString(),
+        finishedAt: one.finishedAt?.toISOString() ?? null,
+        replayed: false,
+        source: one.source,
+        linkName: one.link?.name ?? null,
+        valueLabel: extractSmartHomeServiceValue(action, one.service, areaNames),
+      };
+    });
   }
 
   /** 某个数值子实体最近 24 小时，降采样到 ≤ 48 点（每半小时取最后一个值），缓存 5 分钟；取不到就空。 */

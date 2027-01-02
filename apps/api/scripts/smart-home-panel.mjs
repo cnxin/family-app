@@ -478,11 +478,19 @@ try {
   );
   const setHum = await command(member, humId, 'set_humidity', { value: 60 });
   const badHum = await command(member, humId, 'set_humidity', { value: 85 });
+  const fanRecent = (await panel(fanId, member)).body.data.recent;
+  const adminCommands = (await request('/smart-home/commands', owner)).body.data;
   assert(
     setHum.status === 201 &&
+      setHum.body.data.valueLabel === '60%' &&
+      setFanPct.body.data.valueLabel === '75%' &&
+      setFanOsc.body.data.valueLabel === '开启' &&
+      Boolean(setFanPreset.body.data.valueLabel) &&
+      fanRecent.some((entry) => entry.action === 'set_fan_percentage' && entry.valueLabel === '75%' && entry.message === null) &&
+      adminCommands.some((entry) => entry.action === 'set_humidity' && entry.valueLabel === '60%') &&
       badHum.status === 400 &&
       ha.serviceCalls.some((c) => c.domain === 'humidifier' && c.service === 'set_humidity' && c.data.humidity === 60),
-    '加湿器设定湿度成功映射到 humidifier.set_humidity，越界湿度返回 400',
+    '加湿器设定湿度成功映射到 humidifier.set_humidity，审计与最近操作均透出可读 valueLabel 且不向普通成员泄露底层 HA 报文',
   );
 
   const badDaily = await request('/smart-home/links', owner, 'POST', {

@@ -380,6 +380,19 @@ export class TravelTemplatesService {
           requestFingerprint,
           metadata: { version: template.version },
         });
+        const verb =
+          operation === 'template_archive'
+            ? '归档了出行模板'
+            : operation === 'template_restore'
+              ? '恢复了出行模板'
+              : '修改了出行模板';
+        await recordActivity(manager, user, {
+          module: 'travel',
+          action: `travel_${operation}`,
+          summary: `${user.name}${verb}「${template.title}」`,
+          targetPath: '/life/travel?view=templates',
+          metadata: { templateId: template.id, version: template.version },
+        });
         return template.id;
       });
       return this.travelService.templateDetail(templateId, user);

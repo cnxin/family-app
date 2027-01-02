@@ -32,17 +32,19 @@ const REF_FIELDS: { provider: MediaExternalProvider; name: string; placeholder: 
 
 export function MediaForm({
   editing,
+  preset,
   onClose,
 }: {
   editing: HouseholdMedia | null;
+  preset?: { title: string; type?: MediaType } | null;
   onClose: () => void;
 }) {
   const create = useCreateMedia();
   const update = useUpdateMedia();
 
   const [step, setStep] = useState<'search' | 'details'>(editing ? 'details' : 'search');
-  const [type, setType] = useState<MediaType>(editing?.mediaTitle.type ?? 'movie');
-  const [title, setTitle] = useState(editing?.mediaTitle.title ?? '');
+  const [type, setType] = useState<MediaType>(editing?.mediaTitle.type ?? preset?.type ?? 'movie');
+  const [title, setTitle] = useState(editing?.mediaTitle.title ?? preset?.title ?? '');
   const [originalTitle, setOriginalTitle] = useState(editing?.mediaTitle.originalTitle ?? '');
   const [year, setYear] = useState(editing?.mediaTitle.year ? String(editing.mediaTitle.year) : '');
   const [overview, setOverview] = useState(editing?.mediaTitle.overview ?? '');
@@ -150,6 +152,7 @@ export function MediaForm({
         <MediaSearchPanel
           type={type}
           onTypeChange={setType}
+          initialQuery={preset?.title ?? ''}
           onPick={(result) => {
             setType(result.type);
             setTitle(result.title);
