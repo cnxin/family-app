@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { smartHomeLinkActionsFor, type SmartHomeLink } from '@family/contracts';
 import {
   useDeleteSmartHomeLink,
@@ -11,7 +12,7 @@ import { formatSmartHomeActionValue, SMART_HOME_ACTION_LABELS } from '../lib/sma
 import { pushToast } from '../lib/toast';
 import { QueryFrame } from './query-state';
 import { ListSkeleton } from './skeleton';
-import { LinkForm, type ControllableDevice } from './smart-home-link-form';
+import { LinkForm, type ControllableDevice, type LinkSeed } from './smart-home-link-form';
 import { Button, Checkbox, EmptyState, Panel } from './ui';
 
 // E4：小管家 → HA。家务打勾、整餐做完、日程开始前 N 分钟，让一台开放了控制的设备做一个动作。
@@ -48,12 +49,14 @@ function LinkRow({
   devices,
   editing,
   onToggleEdit,
+  onDuplicate,
 }: {
   link: SmartHomeLink;
   deviceName: string;
   devices: ControllableDevice[];
   editing: boolean;
   onToggleEdit: () => void;
+  onDuplicate: () => void;
 }) {
   const update = useUpdateSmartHomeLink();
   const remove = useDeleteSmartHomeLink();
@@ -81,7 +84,7 @@ function LinkRow({
             <span className="block text-[12px] text-ink-soft">还没跑过</span>
           )}
         </span>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
           <Button
             variant="ghost"
             className="min-h-11 shrink-0 px-2.5"
@@ -91,6 +94,15 @@ function LinkRow({
             onClick={onToggleEdit}
           >
             {editing ? '收起' : '编辑'}
+          </Button>
+          <Button
+            variant="ghost"
+            className="min-h-11 shrink-0 px-2"
+            aria-label={`复制联动${link.name}`}
+            disabled={busy || !devices.length}
+            onClick={onDuplicate}
+          >
+            复制
           </Button>
           <Button
             variant="outline"
@@ -148,7 +160,25 @@ function LinkRow({
 export function SmartHomeLinksPanel() {
   const links = useSmartHomeLinks();
   const states = useSmartHomeStates();
+  const [params, setParams] = useSearchParams();
+  const targetParam = params.get('targetDevice')?.trim() || null;
+  const [consumedTarget, setConsumedTarget] = useState<string | null>(targetParam);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [seed, setSeed] = useState<{ seq: number; value: LinkSeed } | null>(() =>
+    targetParam ? { seq: 1, value: { targetDeviceId: targetParam } } : null,
+  );
+  if (targetParam && consumedTarget !== targetParam) {
+    setConsumedTarget(targetParam);
+    setSeed((prev) => ({ seq: (prev?.seq ?? 0) + 1, value: { targetDeviceId: targetParam } }));
+  }
+  useEffect(() => {
+    if (!params.has('targetDevice')) return;
+    const next = new URLSearchParams(params);
+    next.delete('targetDevice');
+    setParams(next, { replace: true });
+    document.querySelector('[data-smart-home-link-form]')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [params, setParams]);
+
   const all = states.data?.devices ?? [];
   const names = new Map(all.map((device) => [device.id, device.displayName]));
   const controllable = all
@@ -171,6 +201,28 @@ export function SmartHomeLinksPanel() {
                 devices={controllable}
                 editing={editingId === link.id}
                 onToggleEdit={() => setEditingId((current) => (current === link.id ? null : link.id))}
+                onDuplicate={() => {
+                  const copyName = `${link.name}（副本）`.slice(0, 40);
+                  setEditingId(null);
+                  setSeed((prev) => ({
+                    seq: (prev?.seq ?? 0) + 1,
+                    value: {
+                      name: copyName,
+                      trigger: link.trigger,
+                      keyword: link.keyword,
+                      offsetMinutes: link.offsetMinutes,
+                      targetDeviceId: link.targetDeviceId,
+                      action: link.action,
+                      value: link.value,
+                    },
+                  }));
+                  pushToast('已复制到下方新建表单，修改后即可保存', undefined, 'info');
+                  setTimeout(() => {
+                    document
+                      .querySelector('[data-smart-home-link-form]')
+                      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                  }, 30);
+                }}
               />
             ))}
           </ul>
@@ -178,7 +230,12 @@ export function SmartHomeLinksPanel() {
           <EmptyState emoji="🔗" title="还没有联动" hint="比如「打扫」打勾后让扫地机开扫，晚餐做完后扫餐厅，电影夜开始前关窗帘" />
         )}
       </QueryFrame>
-      <LinkForm key={controllable.map((device) => device.id).join(',')} devices={controllable} />
+      <LinkForm
+        key={`${controllable.map((device) => device.id).join(',')}:seed-${seed?.seq ?? 0}`}
+        devices={controllable}
+        seed={seed?.value ?? null}
+        onClearSeed={seed ? () => setSeed(null) : undefined}
+      />
     </Panel>
   );
 }

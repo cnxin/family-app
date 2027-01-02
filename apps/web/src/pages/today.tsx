@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { TaskOccurrence } from '@family/contracts';
+import { householdToday } from '@family/shared';
 import { useAuth } from '../lib/auth';
 import { useHouseholdToday } from '../lib/use-household-today';
 import {
@@ -43,11 +44,12 @@ function dateLine(iso: string) {
   return `${day} ${week}`;
 }
 
-function hhmm(value: string) {
+function hhmm(value: string, timeZone: string) {
   return new Intl.DateTimeFormat('zh-CN', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
+    timeZone,
   }).format(new Date(value));
 }
 
@@ -78,9 +80,9 @@ export function TodayPage() {
   const open = todays.filter((item) => item.status === 'pending');
   const unclaimed = open.filter((item) => !item.assigneeId);
 
-  // 只看今天之内还没到点的提醒——「今天」这一页不该把下周的事也摆出来
+  // 只看家庭时区今天之内还没到点的提醒——「今天」这一页不该把下周或明早 7 点的事摆出来
   const todayReminders = (reminders.data ?? [])
-    .filter((one) => one.remindAt.slice(0, 10) === today)
+    .filter((one) => householdToday(timezone, new Date(one.remindAt)) === today)
     .sort((a, b) => a.remindAt.localeCompare(b.remindAt));
 
   const toBuy = (shopping.data ?? []).filter((item) => !item.checked);
@@ -294,7 +296,7 @@ export function TodayPage() {
               const body = (
                 <>
                   <span className="w-12 shrink-0 rounded-md bg-muted/80 px-1.5 py-0.5 text-center text-[11.5px] font-medium tabular-nums text-ink-soft">
-                    {entry.startsAt ? hhmm(entry.startsAt) : '全天'}
+                    {entry.startsAt ? hhmm(entry.startsAt, timezone) : '全天'}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium">{entry.title}</span>
                   {entry.summary ? (
@@ -324,6 +326,7 @@ export function TodayPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <TodayReminders
             items={todayReminders}
+            timeZone={timezone}
             phase={queryPhase(reminders)}
             onRetry={() => void reminders.refetch()}
           />

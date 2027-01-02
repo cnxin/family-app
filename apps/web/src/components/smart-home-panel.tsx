@@ -1,7 +1,12 @@
 import { useMemo, type ReactNode } from 'react';
-import { SMART_HOME_TODAY_LIMIT, type SmartHomePanel, type SmartHomePanelEntity } from '@family/contracts';
+import {
+  SMART_HOME_TODAY_LIMIT,
+  smartHomeLinkActionsFor,
+  type SmartHomePanel,
+  type SmartHomePanelEntity,
+} from '@family/contracts';
 import { useAuth } from '../lib/auth';
-import { useSmartHomePanel, useSmartHomeStates, useUpdateSmartHomeDevice } from '../lib/queries';
+import { useSmartHomeLinks, useSmartHomePanel, useSmartHomeStates, useUpdateSmartHomeDevice } from '../lib/queries';
 import { formatSmartHomeCommandAction } from '../lib/smart-home-copy';
 import { deviceStatusLine } from '@family/shared';
 import { pushToast } from '../lib/toast';
@@ -135,11 +140,14 @@ function Recent({ panel }: { panel: SmartHomePanel }) {
   );
 }
 
-function Manage({ panel }: { panel: SmartHomePanel }) {
+function Manage({ panel, onClose }: { panel: SmartHomePanel; onClose: () => void }) {
   const update = useUpdateSmartHomeDevice();
   const states = useSmartHomeStates();
+  const links = useSmartHomeLinks();
   const { device } = panel;
   const pinned = (states.data?.devices ?? []).filter((one) => one.pinnedToToday && one.id !== device.id).length;
+  const deviceLinks = (links.data ?? []).filter((one) => one.targetDeviceId === device.id);
+  const linkable = device.controllable && smartHomeLinkActionsFor(device.primaryDomain).length > 0;
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-[13px] font-semibold text-ink-soft">管理</h3>
@@ -187,16 +195,48 @@ function Manage({ panel }: { panel: SmartHomePanel }) {
               {device.area ? ` · ${device.area}` : ''} · 主面板项 {device.featuredEntityIds.length} 个
             </span>
           </span>
-          <SoftLink to={`/house/smart-home/settings?device=${device.id}`} className="shrink-0 text-sm text-accent">
+          <SoftLink to={`/house/smart-home/settings?device=${device.id}`} onNavigate={onClose} className="shrink-0 text-sm text-accent">
             去设置 ›
           </SoftLink>
         </div>
+        {linkable || deviceLinks.length > 0 ? (
+          <div className="flex min-h-[52px] items-center gap-3 border-t border-border px-3.5 py-2">
+            <span className="min-w-0 flex-1 text-sm">
+              自动化联动
+              <span className="block truncate text-[12px] text-ink-soft">
+                {deviceLinks.length
+                  ? `已关联 ${deviceLinks.length} 条：${deviceLinks.map((one) => one.name).join('、')}`
+                  : '家务打勾、整餐做完或定时触发这台设备'}
+              </span>
+            </span>
+            <SoftLink
+              to={`/house/smart-home/settings?section=linkages${linkable ? `&targetDevice=${encodeURIComponent(device.id)}` : ''}`}
+              onNavigate={onClose}
+              data-smart-home-device-linkages
+              className="shrink-0 text-sm text-accent"
+            >
+              {deviceLinks.length ? '去管理 ›' : '去配联动 ›'}
+            </SoftLink>
+          </div>
+        ) : null}
       </div>
     </section>
   );
 }
 
-function Body({ panel, commands, timeZone, manager }: { panel: SmartHomePanel; commands: PendingCommands; timeZone: string; manager: boolean }) {
+function Body({
+  panel,
+  commands,
+  timeZone,
+  manager,
+  onClose,
+}: {
+  panel: SmartHomePanel;
+  commands: PendingCommands;
+  timeZone: string;
+  manager: boolean;
+  onClose: () => void;
+}) {
   // 断开时头部已经说了；传感器为主的设备本来就只能看
   const sensorOnly = panel.device.primaryDomain === 'sensor' || panel.device.primaryDomain === 'binary_sensor';
   const readOnlyNote =
@@ -237,7 +277,7 @@ function Body({ panel, commands, timeZone, manager }: { panel: SmartHomePanel; c
         </Folded>
       ) : null}
       <Recent panel={panel} />
-      {manager ? <Manage panel={panel} /> : null}
+      {manager ? <Manage panel={panel} onClose={onClose} /> : null}
     </div>
   );
 }
@@ -256,7 +296,7 @@ export function DeviceDetail({ deviceId, name, onClose }: { deviceId: string; na
   const desktop = useMediaQuery('(min-width: 640px)');
 
   const body = panel.data ? (
-    <Body panel={panel.data} commands={commands} timeZone={timeZone} manager={manager} />
+    <Body panel={panel.data} commands={commands} timeZone={timeZone} manager={manager} onClose={onClose} />
   ) : panel.isError ? (
     <QueryFailure onRetry={() => void panel.refetch()} />
   ) : (
