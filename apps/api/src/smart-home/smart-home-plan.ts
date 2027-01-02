@@ -36,12 +36,11 @@ function aligned(value: number, min: number, step: number) {
   return Math.abs(steps - Math.round(steps)) < 1e-6;
 }
 
-function choiceOf(value: unknown, list: SmartHomeChoice[] | null, what: string): SmartHomeChoice {
-  const found = typeof value === 'string' ? list?.find((choice) => choice.value === value) : undefined;
-  if (!found) {
+function inChoices(value: unknown, list: SmartHomeChoice[] | null, what: string) {
+  if (typeof value !== 'string' || !list?.some((choice) => choice.value === value)) {
     throw new SmartHomeControlError(400, `这台没有这个${what}`);
   }
-  return found;
+  return value;
 }
 
 function plan(domain: string, service: string, data: Record<string, unknown> = {}, shown?: string | number): ServicePlan {
@@ -99,11 +98,10 @@ export function planCommand(
         if (value !== 'on' && value !== 'off') {
           throw new SmartHomeControlError(400, '摇头状态只能是 on 或 off');
         }
-        return plan(domain, 'oscillate', { oscillating: value === 'on' }, value === 'on' ? '开启' : '关闭');
+        return plan(domain, 'oscillate', { oscillating: value === 'on' }, value);
       }
       if (action === 'set_preset_mode') {
-        const picked = choiceOf(value, control.presetModes, '预设模式');
-        return plan(domain, 'set_preset_mode', { preset_mode: picked.value }, picked.label);
+        return plan(domain, 'set_preset_mode', { preset_mode: inChoices(value, control.presetModes, '预设模式') }, String(value));
       }
       throw wrong();
     }
@@ -117,8 +115,7 @@ export function planCommand(
         return plan(domain, 'set_humidity', { humidity: value }, `${value}%`);
       }
       if (action === 'set_preset_mode') {
-        const picked = choiceOf(value, control.modes, '模式');
-        return plan(domain, 'set_mode', { mode: picked.value }, picked.label);
+        return plan(domain, 'set_mode', { mode: inChoices(value, control.modes, '模式') }, String(value));
       }
       throw wrong();
     }
@@ -128,17 +125,15 @@ export function planCommand(
     case 'scene':
       if (action === 'activate') return plan(domain, 'turn_on');
       throw wrong();
-    case 'select': {
+    case 'select':
       if (action !== 'select_option') throw wrong();
-      const picked = choiceOf(value, control.options, '选项');
-      return plan(domain, 'select_option', { option: picked.value }, picked.label);
-    }
+      return plan(domain, 'select_option', { option: inChoices(value, control.options, '选项') }, String(value));
     case 'number': {
       if (action !== 'set_value') throw wrong();
       if (typeof value !== 'number' || value < control.min || value > control.max || !aligned(value, control.min, control.step)) {
         throw new SmartHomeControlError(400, `要在 ${control.min} ~ ${control.max} 之间，每次 ${control.step}`);
       }
-      return plan(domain, 'set_value', { value }, control.unit ? `${value}${control.unit}` : value);
+      return plan(domain, 'set_value', { value }, value);
     }
     case 'cover': {
       const services = { open: 'open_cover', stop: 'stop_cover', close: 'close_cover' } as const;
@@ -150,7 +145,7 @@ export function planCommand(
       if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 100) {
         throw new SmartHomeControlError(400, '位置要是 0 ~ 100 的整数');
       }
-      return plan(domain, 'set_cover_position', { position: value }, `${value}%`);
+      return plan(domain, 'set_cover_position', { position: value }, value);
     }
     case 'vacuum': {
       if (action === 'start' || action === 'pause' || action === 'return_to_base') {
@@ -158,8 +153,7 @@ export function planCommand(
         return plan(domain, action);
       }
       if (action === 'set_fan_speed') {
-        const picked = choiceOf(value, control.fanSpeeds, '吸力档位');
-        return plan(domain, 'set_fan_speed', { fan_speed: picked.value }, picked.label);
+        return plan(domain, 'set_fan_speed', { fan_speed: inChoices(value, control.fanSpeeds, '吸力档位') }, String(value));
       }
       if (action !== 'clean_area' || !control.areas) throw wrong();
       const requested = Array.isArray(value) ? value : [];
@@ -168,7 +162,6 @@ export function planCommand(
       }
       const norm = (text: string) => text.trim().toLocaleLowerCase('zh-CN');
       const ids: string[] = [];
-      const names: string[] = [];
       for (const item of requested) {
         if (typeof item !== 'string' || !item.trim()) {
           throw new SmartHomeControlError(400, '只能选 Home Assistant 里对应过的房间');
@@ -179,34 +172,29 @@ export function planCommand(
         if (!matched) {
           throw new SmartHomeControlError(400, '只能选 Home Assistant 里对应过的房间');
         }
-        if (!ids.includes(matched.id)) {
-          ids.push(matched.id);
-          names.push(matched.name);
-        }
+        if (!ids.includes(matched.id)) ids.push(matched.id);
       }
-      return plan(domain, 'clean_area', { cleaning_area_id: ids }, names.join('、'));
+      return plan(domain, 'clean_area', { cleaning_area_id: ids }, ids.join(','));
     }
     case 'climate': {
       if (action === 'turn_on' || action === 'turn_off') return plan(domain, action);
       const legacyMode = LEGACY_HVAC[action];
       if (legacyMode || action === 'set_hvac_mode') {
         const mode = legacyMode ?? value;
-        const picked = mode === 'off' ? { value: 'off', label: '关闭' } : choiceOf(mode, control.hvacModes, '模式');
-        return plan(domain, 'set_hvac_mode', { hvac_mode: picked.value }, legacyMode ? undefined : picked.label);
+        if (mode !== 'off') inChoices(mode, control.hvacModes, '模式');
+        return plan(domain, 'set_hvac_mode', { hvac_mode: mode }, String(mode));
       }
       if (action === 'set_fan_mode') {
-        const picked = choiceOf(value, control.fanModes, '风速');
-        return plan(domain, 'set_fan_mode', { fan_mode: picked.value }, picked.label);
+        return plan(domain, 'set_fan_mode', { fan_mode: inChoices(value, control.fanModes, '风速') }, String(value));
       }
       if (action === 'set_swing_mode') {
-        const picked = choiceOf(value, control.swingModes, '摆风');
-        return plan(domain, 'set_swing_mode', { swing_mode: picked.value }, picked.label);
+        return plan(domain, 'set_swing_mode', { swing_mode: inChoices(value, control.swingModes, '摆风') }, String(value));
       }
       if (action === 'set_temperature') {
         if (typeof value !== 'number' || value < control.min || value > control.max || !aligned(value, control.min, control.step)) {
           throw new SmartHomeControlError(400, `温度要在 ${control.min}° ~ ${control.max}° 之间，每次 ${control.step}°`);
         }
-        return plan(domain, 'set_temperature', { temperature: value }, `${value}°C`);
+        return plan(domain, 'set_temperature', { temperature: value }, value);
       }
       if (action === 'temperature_up' || action === 'temperature_down') {
         const current = raw?.attributes?.temperature;
@@ -220,7 +208,7 @@ export function planCommand(
             action === 'temperature_up' ? `已经是最高的 ${control.max}° 了` : `已经是最低的 ${control.min}° 了`,
           );
         }
-        return plan(domain, 'set_temperature', { temperature: next }, `${next}°C`);
+        return plan(domain, 'set_temperature', { temperature: next }, next);
       }
       throw wrong();
     }

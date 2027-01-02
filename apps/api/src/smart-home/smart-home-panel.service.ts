@@ -197,12 +197,12 @@ export class SmartHomePanelService {
       excluded: excluded.sort(byName),
       pending: manager ? pending.sort(byName) : [],
       catalog,
-      recent: await this.recent(row),
+      recent: await this.recent(row, context.areaNames),
     };
   }
 
   /** 这台设备最近 3 条操作（全家可见，拍板 3）：只露成员名、动作、时间、成败。 */
-  private async recent(row: SmartHomeDevice): Promise<SmartHomeCommand[]> {
+  private async recent(row: SmartHomeDevice, areaNames?: ReadonlyMap<string, string>): Promise<SmartHomeCommand[]> {
     const rows = await this.commands.find({
       where: { householdId: row.householdId, deviceId: row.id },
       relations: { member: true, link: true },
@@ -224,7 +224,7 @@ export class SmartHomePanelService {
         replayed: false,
         source: one.source,
         linkName: one.link?.name ?? null,
-        valueLabel: extractSmartHomeServiceValue(action, one.service),
+        valueLabel: extractSmartHomeServiceValue(action, one.service, areaNames),
       };
     });
   }
