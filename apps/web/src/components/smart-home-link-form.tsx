@@ -26,7 +26,11 @@ const DAILY_CYCLES = [
   { value: 2, label: '周末（周六至周日）' },
 ] as const;
 
-function initialAreasText(link?: SmartHomeLink | null) {
+export type LinkSeed = Partial<
+  Pick<SmartHomeLink, 'name' | 'trigger' | 'keyword' | 'offsetMinutes' | 'targetDeviceId' | 'action' | 'value'>
+>;
+
+function initialAreasText(link?: Pick<SmartHomeLink, 'action' | 'value'> | LinkSeed | null) {
   if (link?.action !== 'clean_area') return '';
   if (Array.isArray(link.value)) return link.value.join('、');
   return typeof link.value === 'string' ? link.value : '';
@@ -35,61 +39,70 @@ function initialAreasText(link?: SmartHomeLink | null) {
 export function LinkForm({
   devices,
   editing = null,
+  seed = null,
+  onClearSeed,
   onDone,
 }: {
   devices: ControllableDevice[];
   editing?: SmartHomeLink | null;
+  seed?: LinkSeed | null;
+  onClearSeed?: () => void;
   onDone?: () => void;
 }) {
   const create = useCreateSmartHomeLink();
   const update = useUpdateSmartHomeLink();
   const pending = create.isPending || update.isPending;
-  const [name, setName] = useState(editing?.name ?? '');
-  const [trigger, setTrigger] = useState<SmartHomeLinkTrigger>(editing?.trigger ?? 'task_done');
-  const [keyword, setKeyword] = useState(editing && editing.trigger !== 'daily_time' ? editing.keyword : '');
+  const source = editing ?? seed;
+  const [name, setName] = useState(source?.name ?? '');
+  const [trigger, setTrigger] = useState<SmartHomeLinkTrigger>(source?.trigger ?? 'task_done');
+  const [keyword, setKeyword] = useState(source && source.trigger !== 'daily_time' ? (source.keyword ?? '') : '');
   const [dailyTime, setDailyTime] = useState(
-    editing?.trigger === 'daily_time' && /^([01]\d|2[0-3]):[0-5]\d$/.test(editing.keyword)
-      ? editing.keyword
+    source?.trigger === 'daily_time' && source.keyword && /^([01]\d|2[0-3]):[0-5]\d$/.test(source.keyword)
+      ? source.keyword
       : '23:00',
   );
   const [dailyCycle, setDailyCycle] = useState(
-    editing?.trigger === 'daily_time' && [0, 1, 2].includes(editing.offsetMinutes) ? editing.offsetMinutes : 0,
+    source?.trigger === 'daily_time' && source.offsetMinutes !== undefined && [0, 1, 2].includes(source.offsetMinutes)
+      ? source.offsetMinutes
+      : 0,
   );
-  const [offset, setOffset] = useState(editing?.trigger === 'calendar_before' ? editing.offsetMinutes : 10);
+  const [offset, setOffset] = useState(
+    source?.trigger === 'calendar_before' && typeof source.offsetMinutes === 'number' ? source.offsetMinutes : 10,
+  );
   const [target, setTarget] = useState(
-    (editing?.targetDeviceId && devices.some((d) => d.id === editing.targetDeviceId)
-      ? editing.targetDeviceId
+    (source?.targetDeviceId && devices.some((d) => d.id === source.targetDeviceId)
+      ? source.targetDeviceId
       : devices[0]?.id) ?? '',
   );
   const domain = devices.find((device) => device.id === target)?.primaryDomain ?? '';
   const actions = smartHomeLinkActionsFor(domain);
-  const [action, setAction] = useState<SmartHomeAction | ''>(editing?.action ?? '');
+  const [action, setAction] = useState<SmartHomeAction | ''>(source?.action ?? '');
   const chosen = action && actions.includes(action) ? action : actions[0] ?? '';
   const [temperature, setTemperature] = useState(
-    editing?.action === 'set_temperature' && typeof editing.value === 'number' ? editing.value : 26,
+    source?.action === 'set_temperature' && typeof source.value === 'number' ? source.value : 26,
   );
   const [position, setPosition] = useState(
-    editing?.action === 'set_position' && typeof editing.value === 'number' ? editing.value : 20,
+    source?.action === 'set_position' && typeof source.value === 'number' ? source.value : 20,
   );
   const [brightness, setBrightness] = useState(
-    editing?.action === 'set_brightness' && typeof editing.value === 'number' ? editing.value : 80,
+    source?.action === 'set_brightness' && typeof source.value === 'number' ? source.value : 80,
   );
   const [colorTemp, setColorTemp] = useState(
-    editing?.action === 'set_color_temp' && typeof editing.value === 'number' ? editing.value : 4000,
+    source?.action === 'set_color_temp' && typeof source.value === 'number' ? source.value : 4000,
   );
   const [fanPct, setFanPct] = useState(
-    editing?.action === 'set_fan_percentage' && typeof editing.value === 'number' ? editing.value : 50,
+    source?.action === 'set_fan_percentage' && typeof source.value === 'number' ? source.value : 50,
   );
   const [humidity, setHumidity] = useState(
-    editing?.action === 'set_humidity' && typeof editing.value === 'number' ? editing.value : 55,
+    source?.action === 'set_humidity' && typeof source.value === 'number' ? source.value : 55,
   );
   const [oscillating, setOscillating] = useState<'on' | 'off'>(
-    editing?.action === 'set_oscillating' && editing.value === 'off' ? 'off' : 'on',
+    source?.action === 'set_oscillating' && source.value === 'off' ? 'off' : 'on',
   );
   const [presetMode, setPresetMode] = useState(
-    editing?.action === 'set_preset_mode' && typeof editing.value === 'string' ? editing.value : 'sleep',
+    source?.action === 'set_preset_mode' && typeof source.value === 'string' ? source.value : 'sleep',
   );
-  const [areasText, setAreasText] = useState(() => initialAreasText(editing));
+  const [areasText, setAreasText] = useState(() => initialAreasText(source));
   const cleanAreas = areasText
     .split(/[,，、;；]+/)
     .map((item) => item.trim())
@@ -182,12 +195,26 @@ export function LinkForm({
               setName('');
               setKeyword('');
               setAreasText('');
+              onClearSeed?.();
             },
           },
         );
       }}
     >
-      <p className="text-[13px] font-medium">{editing ? '修改这条联动' : '新建一条'}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[13px] font-medium">
+          {editing ? '修改这条联动' : seed?.name ? '复制新建联动' : '新建一条'}
+        </p>
+        {!editing && seed && onClearSeed ? (
+          <button
+            type="button"
+            onClick={onClearSeed}
+            className="text-[12px] text-ink-soft hover:text-ink"
+          >
+            清除预填
+          </button>
+        ) : null}
+      </div>
       <Segmented<SmartHomeLinkTrigger> value={trigger} options={TRIGGERS} onChange={setTrigger} />
       {trigger === 'daily_time' ? (
         <div className="grid gap-2 sm:grid-cols-3">

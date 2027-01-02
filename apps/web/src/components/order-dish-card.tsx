@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { Dish, MealType } from '@family/contracts';
 import { MEAL_TYPES } from '@family/contracts';
 import { MEAL_LABELS, shiftDays } from '../lib/queries';
@@ -167,6 +168,58 @@ export function OrderDishCard({
       >
         {inCart || orderedByMe ? '✓' : '＋'}
       </button>
+    </div>
+  );
+}
+
+export function OrderSubmittedBanner({
+  date,
+  dateLabel,
+  mealType,
+  dishNames,
+  onOpenPoster,
+  onDismiss,
+}: {
+  date: string;
+  dateLabel: string;
+  mealType: MealType;
+  dishNames: string[];
+  onOpenPoster: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      data-order-submitted-banner
+      className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-card border border-accent/35 bg-accent-soft/55 px-3.5 py-2.5 text-[13px] text-ink"
+    >
+      <p className="min-w-0 flex-1 font-medium">
+        <span className="text-accent">✓</span> 已提交到{dateLabel}
+        {MEAL_LABELS[mealType]}：{dishNames.join('、')}
+      </p>
+      <div className="flex shrink-0 items-center gap-2">
+        <Link
+          to={`/eat/kitchen?date=${date}&meal=${mealType}`}
+          className="rounded-full bg-accent px-3 py-1 text-[12px] font-semibold text-on-accent transition-opacity hover:opacity-90"
+        >
+          去厨房看这一餐 →
+        </Link>
+        <button
+          type="button"
+          onClick={onOpenPoster}
+          className="rounded-full border border-accent/35 bg-surface px-2.5 py-1 text-[12px] font-medium text-accent hover:bg-muted"
+        >
+          导菜单图
+        </button>
+        <button
+          type="button"
+          aria-label="关闭提交提示"
+          onClick={onDismiss}
+          className="grid size-7 place-items-center rounded-full text-ink-soft hover:bg-muted hover:text-ink"
+        >
+          ✕
+        </button>
+      </div>
     </div>
   );
 }

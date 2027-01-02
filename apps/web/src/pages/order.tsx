@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { DishCategory, MenuItem, RecipeDish } from '@family/contracts';
+import type { DishCategory, MealType, MenuItem, RecipeDish } from '@family/contracts';
 import { DISH_CATEGORIES } from '@family/contracts';
 import { isDateOnly } from '@family/shared';
 import { isMeal } from '../lib/meal-deep-link';
@@ -22,7 +22,7 @@ import { useHouseholdToday } from '../lib/use-household-today';
 import { MenuPosterDialog } from '../components/menu-poster-dialog';
 import { MenuShareDialog } from '../components/menu-share-dialog';
 import { OrderCartPanel } from '../components/order-cart-panel';
-import { OrderDishCard, OrderToolbar, upcomingSaturday } from '../components/order-dish-card';
+import { OrderDishCard, OrderSubmittedBanner, OrderToolbar, upcomingSaturday } from '../components/order-dish-card';
 import { QueryFrame } from '../components/query-state';
 import { ListSkeleton } from '../components/skeleton';
 import { Button, Input, Page, buttonClass, selectClass } from '../components/ui';
@@ -65,6 +65,11 @@ export function OrderPage() {
   const [cartOpen, setCartOpen] = useState(false);
   const [posterOpen, setPosterOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [lastSubmitted, setLastSubmitted] = useState<{
+    date: string;
+    mealType: MealType;
+    dishNames: string[];
+  } | null>(null);
 
   const dishes = useDishes();
   const recipes = useRecipes();
@@ -121,6 +126,9 @@ export function OrderPage() {
 
   function submit() {
     if (!menu.data || cart.entries.length === 0) return;
+    const dishNames = cart.entries.map((entry) => entry.dish.name);
+    const submitDate = cart.date;
+    const submitMeal = cart.mealType;
     addItems.mutate(
       {
         menuId: menu.data.id,
@@ -132,10 +140,12 @@ export function OrderPage() {
       },
       {
         onSuccess: () => {
-          const count = cart.entries.length;
+          const count = dishNames.length;
+          navigator.vibrate?.(12);
           cart.clear();
           setCartOpen(false);
-          pushToast(`${count} 道菜已加进${MEAL_LABELS[cart.mealType]}`, undefined, 'success');
+          setLastSubmitted({ date: submitDate, mealType: submitMeal, dishNames });
+          pushToast(`${count} 道菜已加进${MEAL_LABELS[submitMeal]}`, undefined, 'success');
         },
       },
     );
@@ -151,6 +161,10 @@ export function OrderPage() {
   const dayCount = (value: string) => counts.data?.find((row) => row.date === value)?.count ?? 0;
   const dateDisplay =
     cart.date === today ? '今天' : cart.date === tomorrow ? '明天' : cart.date.slice(5);
+  const activeSubmitted =
+    lastSubmitted && lastSubmitted.date === cart.date && lastSubmitted.mealType === cart.mealType
+      ? lastSubmitted
+      : null;
 
   const cartPanelNode = (
     <OrderCartPanel
@@ -217,6 +231,16 @@ export function OrderPage() {
     >
       <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
         <div className="min-w-0">
+          {activeSubmitted ? (
+            <OrderSubmittedBanner
+              date={cart.date}
+              dateLabel={dateDisplay}
+              mealType={activeSubmitted.mealType}
+              dishNames={activeSubmitted.dishNames}
+              onOpenPoster={() => setPosterOpen(true)}
+              onDismiss={() => setLastSubmitted(null)}
+            />
+          ) : null}
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-[180px] flex-1">
               <Input
@@ -348,7 +372,12 @@ export function OrderPage() {
         <div className="pointer-events-auto mx-auto max-w-[440px]">
           <Button
             variant={cart.entries.length > 0 ? 'primary' : 'outline'}
-            className="h-12 w-full rounded-full shadow-[0_12px_28px_-10px_oklch(0.18_0.02_240/0.35)]"
+            className={
+              'h-12 w-full rounded-full shadow-[0_12px_28px_-10px_oklch(0.18_0.02_240/0.35)] ' +
+              (!cartOpen && cart.entries.length === 0 && alreadyOrdered.length > 0
+                ? 'border-accent/45 bg-accent-soft font-semibold text-accent hover:bg-accent-soft/80'
+                : '')
+            }
             onClick={() => setCartOpen((open) => !open)}
           >
             {cartOpen
@@ -356,7 +385,7 @@ export function OrderPage() {
               : cart.entries.length > 0
                 ? `你的菜单 · ${cart.entries.length} 道`
                 : alreadyOrdered.length > 0
-                  ? `你的菜单 · 0 道（已点 ${alreadyOrdered.length} 道）`
+                  ? `✓ 本餐已点 ${alreadyOrdered.length} 道 · 查看或加菜`
                   : '你的菜单 · 0 道'}
           </Button>
         </div>
